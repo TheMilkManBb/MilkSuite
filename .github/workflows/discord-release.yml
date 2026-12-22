@@ -1,0 +1,110 @@
+# Posts finished release zips to a Discord channel.
+#  - A new or changed zip in releases/ on main is posted (the title comes from its version).
+#  - A published GitHub Release posts every .zip attached to it.
+#  - "Run workflow" (Actions tab) posts zips by hand: one file, or the newest version.
+# Setup: the DISCORD_WEBHOOK_URL repository secret (see docs/GUIDE.md).
+name: Post release zips to Discord
+
+on:
+  push:
+    branches: [main]
+    paths: ["releases/*.zip"]
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      file:
+        description: "A zip in releases/ to post (empty = every zip of the newest version)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: discord-release
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Find the zips
+        id: find
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          TAG: ${{ github.event.release.tag_name }}
+          REL_NAME: ${{ github.event.release.name }}
+          INPUT_FILE: ${{ github.event.inputs.file }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          : > out/list
+          if [ "$EVENT" = "release" ]; then
+            gh release download "$TAG" --repo "$REPO" --pattern '*.zip' --dir out/assets || true
+            ls out/assets/*.zip 2>/dev/null > out/list || true
+            echo "title=${REL_NAME:-$TAG}" >> "$GITHUB_OUTPUT"
+            echo "link=https://github.com/$REPO/releases/tag/$TAG" >> "$GITHUB_OUTPUT"
+            echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$EVENT" = "push" ]; then
+            if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+              echo "First push of the branch: nothing to compare with, skipping."
+            else
+              git diff --name-only --diff-filter=AM "$BEFORE" "$AFTER" -- 'releases/*.zip' > out/list
+            fi
+          else
+            if [ -n "$INPUT_FILE" ]; then
+              case "$INPUT_FILE" in releases/*) f="$INPUT_FILE" ;; *) f="releases/$INPUT_FILE" ;; esac
+              [ -f "$f" ] && echo "$f" > out/list || { echo "::error::$f not found"; exit 1; }
+            else
+              newest="$(ls releases/MilkSuite-[0-9]*.zip | sed -E 's/.*MilkSuite-([0-9.]+)\.zip/\1/' | sort -V | tail -1)"
+              echo "releases/MilkSuite-$newest.zip" > out/list
+              ls releases/MilkSuite-Log-app-*.zip 2>/dev/null | sort -V | tail -1 >> out/list || true
+            fi
+          fi
+          # Title: "MilkSuite 1.7.0", or "MilkSuite Log 1.3.1" when only the app changed
+          v="$(grep -oE 'MilkSuite-[0-9]+(\.[0-9]+)+\.zip' out/list | sed -E 's/MilkSuite-(.*)\.zip/\1/' | sort -V | tail -1 || true)"
+          if [ -n "$v" ]; then
+            echo "title=MilkSuite $v" >> "$GITHUB_OUTPUT"; echo "version=$v" >> "$GITHUB_OUTPUT"
+          else
+            a="$(grep -oE 'MilkSuite-Log-app-[0-9.]+[0-9]' out/list | sed 's/MilkSuite-Log-app-//' | sort -V | tail -1 || true)"
+            echo "title=MilkSuite Log app ${a}" >> "$GITHUB_OUTPUT"; echo "version=" >> "$GITHUB_OUTPUT"
+          fi
+          echo "link=https://github.com/$REPO/tree/main/releases" >> "$GITHUB_OUTPUT"
+          cat out/list
+
+      - name: What's new (from CHANGELOG.md)
+        id: notes
+        env:
+          VERSION: ${{ steps.find.outputs.version }}
+        run: |
+          set -euo pipefail
+          notes=""
+          if [ -n "$VERSION" ] && [ -f CHANGELOG.md ]; then
+            notes="$(awk -v v="$VERSION" '
+              /^## / { if (on) exit; on = (index($0, "## " v " ") == 1 || $0 == "## " v) ; next }
+              on' CHANGELOG.md | sed '/^[[:space:]]*$/d' | head -c 1500)"
+          fi
+          { echo "text<<NOTES_END"; echo "$notes"; echo "NOTES_END"; } >> "$GITHUB_OUTPUT"
+
+      - name: Post to Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TITLE: ${{ steps.find.outputs.title }}
+          NOTES: ${{ steps.notes.outputs.text }}
+          LINK: ${{ steps.find.outputs.link }}
+        run: |
+          set -euo pipefail
+          mapfile -t files < out/list
+          if [ "${#files[@]}" -eq 0 ] || [ -z "${files[0]}" ]; then echo "No zips to post."; exit 0; fi
+          .github/scripts/post-to-discord.sh "$TITLE" "${files[@]}"

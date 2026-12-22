@@ -49,6 +49,11 @@ dev/      developer rules (DEVELOPING.md), the fake-WoW test harness and run-tes
 releases/ downloadable zips for each version
 ```
 
+## Releases in Discord
+
+New release zips are posted to a Discord channel automatically, once a webhook is set up.
+See [guide section 14](docs/GUIDE.md#14-release-downloads-in-discord).
+
 ## Problems and debug logs
 
 Open an issue with **New issue > Bug report** and attach a log exported from the MilkSuite Log

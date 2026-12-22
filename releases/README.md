@@ -7,3 +7,5 @@
 | `MilkSuite-1.4.0.zip` | The oldest kept version, a single folder |
 
 The app installs a MilkSuite zip for you: "Install update..." and pick the zip.
+
+Every new zip added here is also posted to the MilkSuite Discord channel (see docs/GUIDE.md, section 14).

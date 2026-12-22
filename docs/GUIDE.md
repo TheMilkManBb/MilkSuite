@@ -23,6 +23,7 @@ It is written for Windows 10/11 and the **WoW Forever** client.
 11. [When something goes wrong](#11-when-something-goes-wrong)
 12. [Send a debug log on GitHub for review](#12-send-a-debug-log-on-github-for-review)
 13. [Where everything is](#13-where-everything-is)
+14. [Release downloads in Discord](#14-release-downloads-in-discord)
 
 ---
 
@@ -334,3 +335,57 @@ In-game commands:
 | `/mb` | MemeBoard; `/mb kill` and `/mb stop` for the kill switch |
 | `/gold` | GoldTrail |
 | `/ft` | FrameTune; `/ft headroom` runs the headroom test |
+
+## 14. Release downloads in Discord
+
+Every finished release can be posted automatically to a text channel on your Discord server:
+the version, what's new, and the **.zip files themselves**, so friends download straight from
+Discord. This is set up once. After that it runs by itself whenever:
+- a new zip is added to the [`releases`](../releases) folder on `main`; or
+- a GitHub Release is published. Every `.zip` attached to it is posted.
+
+### Step 1: Make a webhook for the channel (in Discord)
+
+You need the **Manage Webhooks** permission on the server. The server owner has it.
+
+1. In Discord, hover over the text channel and click the **gear** (Edit Channel).
+2. Go to **Integrations > Webhooks > New Webhook**.
+3. Click the new webhook. Give it a name, e.g. *MilkSuite Releases*, and optionally a picture.
+   Check that **Channel** is the one you want.
+4. Click **Copy Webhook URL**.
+
+**Keep that URL private.** Anyone who has it can post in that channel. Don't paste it in a
+chat, an issue or a file in the repository. If it ever leaks, delete the webhook in Discord
+and make a new one.
+
+### Step 2: Give the URL to GitHub as a secret (on GitHub)
+
+1. Open the repository on GitHub and go to **Settings** (top bar).
+2. In the left menu: **Secrets and variables > Actions**.
+3. Click **New repository secret**.
+4. **Name:** `DISCORD_WEBHOOK_URL`, exactly like that.
+5. **Secret:** paste the webhook URL.
+6. Click **Add secret**.
+
+GitHub never shows the secret again, not even to you, and it never appears in logs.
+
+### Step 3: Test it
+
+1. Open the repository's **Actions** tab. If GitHub asks, click to enable workflows.
+2. Click **Post release zips to Discord** on the left.
+3. Click **Run workflow**, keep the branch `main`, and leave the file box empty to post the
+   newest version. You can also type one zip's name, e.g. `MilkSuite-Log-app-1.3.1.zip`.
+4. Click the green **Run workflow** button. After about 30 seconds, the release appears in
+   your Discord channel with the zips attached.
+
+If it fails, click the run to see why. *"The DISCORD_WEBHOOK_URL secret isn't set"* means
+step 2 is missing or the name is misspelled. An HTTP 401 or 404 means the webhook was deleted:
+make a new one and update the secret.
+
+### Notes
+
+- Discord lets webhooks attach files up to **10 MB**, and MilkSuite's zips are well under that.
+  A bigger file gets a link to GitHub instead.
+- The post never pings anyone: `@everyone` and role mentions are switched off.
+- Changing a zip that's already in `releases/` posts it again. Deleting one posts nothing.
+- To stop the posts, delete the secret, or disable the workflow in the Actions tab.
