@@ -78,6 +78,18 @@ an upgrade run from it in `run-tests.sh`.
 - `MilkSuiteLog.exe --datatest <...\SavedVariables> <backup dir> backup|list|restore <n>`
 - `MilkSuiteLog.exe --selftest ...`: log collection
 
+One version number covers the app and every addon. To ship a version:
+
+1. Set it in every `.toc`, `Core.lua` (`Suite.VERSION`), `MainForm.cs` (`AppVersion`) and
+   `MilkSuiteLog.csproj`, and add a `## <version>` part to `CHANGELOG.md`.
+2. Build the app, then run `dev/package.ps1 -App build -Out out`. It makes the all-in-one
+   `MilkSuite-<version>.zip` and stops if any version differs. GitHub does the same on every
+   change (Actions > Build all-in-one zip).
+3. Put that zip in `releases/`. Adding it to `main` posts it to Discord.
+
+In the zip, everything is in one folder: `MilkSuiteLog.exe` with an `AddOns` folder beside it.
+The app offers those addons on its first start (`Bundle.cs`).
+
 The updater installs every folder in `## X-MilkSuite-Parts` and refuses a package missing one.
 Data backups count records with the same rules as `Suite.DATA` (`DataBackup.Count`); keep
 the two in step when adding a part.
