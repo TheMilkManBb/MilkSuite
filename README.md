@@ -18,7 +18,7 @@ addon's log, installs updates and backs up your saved data.
 
 ## Download and install
 
-Get the newest zip from [`releases/`](releases) (or the matching Git tag).
+Get the newest zip from [`releases/`](releases).
 
 1. **With the app (recommended):** unzip `MilkSuite-Log-app-*.zip`, run `MilkSuiteLog.exe`,
    and use it to install `MilkSuite-*.zip`. It backs up your old version and your saved data first.
@@ -52,4 +52,4 @@ releases/ downloadable zips for each version
 
 ## Versions
 
-See [CHANGELOG.md](CHANGELOG.md). Each version is a Git tag (`v1.4.0`, `v1.7.0`, ...).
+See [CHANGELOG.md](CHANGELOG.md). Each version is its own commit ("MilkSuite 1.4.0", "MilkSuite 1.7.0", ...), and its zips are in [`releases/`](releases).
