@@ -1,4 +1,4 @@
-MilkSuite Log 1.4.0
+MilkSuite Log 2.0.0
 ===================
 Collects the MilkSuite addon's log from WoW into one file you can share.
 Each time WoW saves (/reload, logging out, or exiting), the app picks up the
@@ -7,15 +7,17 @@ reloads as you like, until you export. It also keeps backups of MilkSuite's
 saved data (gold history, journeys, triggers...) and can put them back.
 
 SETUP
-  1. Put this folder anywhere (Documents, Desktop...) and run MilkSuiteLog.exe.
+  1. Extract the whole zip, keep the folder anywhere (Documents, Desktop...) and run
+     MilkSuiteLog.exe.
      It's not signed, so Windows may say "Windows protected your PC": click
      "More info", then "Run anyway". (If it won't start at all: right-click the
      zip > Properties > tick Unblock > OK, then unzip again.)
   2. It looks for your WoW folder by itself. If the top line says it couldn't find
      it, click "WoW folder..." and pick the folder that holds WoW
      (the one with _retail_ / _classic_ or WTF inside).
-  3. Make sure MilkSuite 1.2.0 or newer is installed. In game: /reload.
-     The log shows up in the app a couple of seconds later.
+  3. It offers to install the addons that came with it (the AddOns folder). Exit WoW and
+     click OK. Later: Update addon > Install the addons that came with this app.
+  4. In game: /reload. The log shows up in the app a couple of seconds later.
 
 EVERY DAY
   - Closing the window keeps it running by the clock (the hearthstone icon).
@@ -25,9 +27,11 @@ EVERY DAY
   - In game, /milk sendlog or the "Send to app" button on MilkSuite's Debug tab
     reloads so the app gets the latest lines right away.
 
-UPDATING THE ADDON
+UPDATING
   Drop the new MilkSuite .zip (or the unzipped folder) on the app's window,
   or use Update addon > Install from a .zip...
+  - The zip has the app too. After the addons, it offers to update itself and restarts.
+    Or unzip the new version and run its MilkSuiteLog.exe: it takes over from this one.
   - Exit WoW first. The app waits for you if it's still running.
   - MilkSuite 1.5 and newer comes as several addon folders (MilkSuite and the
     MilkSuite_ parts, 9 in 1.6). The app installs all of them at once, refuses a zip
@@ -44,6 +48,19 @@ UPDATING THE ADDON
     to copy their sounds and pictures over (once). Files MilkSuite already has
     are left alone. You can also do that any time: Update addon > Copy my files
     from the old MemeBoard / GoldTrail addons.
+
+MEMEBOARD CONVERTER
+  Click "MemeBoard Converter" (or right-click the hearthstone icon). It opens in its
+  own window, in Chrome or Edge, and turns sounds, videos and pictures into files
+  MemeBoard can use.
+  - Drop a file in, trim or crop it, then click Convert or Download. It saves
+    straight into MilkSuite and adds it to MemeBoard's list.
+  - Lots at once: drop many files, or a .zip of sounds and pictures, on the converter's
+    window. Then click "Save all pictures" (Images) and "Save all sounds" (Audio).
+  - Fully exit and restart WoW (/reload isn't enough for new files), then type /mb.
+    Your files are in the Library, ready to pick for a trigger.
+  - Everything happens on your PC. Only the AI cutout and "From a link" go online.
+  - Keep MilkSuite Log running while you use it.
 
 DATA BACKUPS
   Each time WoW saves MilkSuite's data (logout, /reload, exit), the app copies
