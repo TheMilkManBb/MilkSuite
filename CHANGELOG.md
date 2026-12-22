@@ -1,7 +1,53 @@
 # Changelog
 
-MilkSuite addon versions (with the MilkSuite Log desktop app version they shipped alongside).
+From 2.0.0 the addons and the MilkSuite Log app share one version number and come in one zip.
+Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
+
+## 2.0.0
+
+**Everything in one download.** One zip has the app, the MemeBoard Converter and all nine
+addons. Unzip it and run MilkSuiteLog.exe: it finds WoW and installs the addons for you.
+
+- One version number for the app and the addons from now on.
+- Drop a newer all-in-one zip on the app and it updates the addons, then itself.
+- A new version of the app takes over from an older one that's still running.
+- MemeBoard: **Shuffle** plays a random sound from your library.
+- MemeBoard Converter: built into the app, takes a .zip of sounds and pictures, and keeps
+  each picture's own name when you save them all.
+- Whatsit4 works for everyone, and GoldTrail handles a hidden AFK status.
+
+## App 1.5.1
+MilkSuite Log app, MemeBoard Converter:
+- Drop a .zip of sounds and pictures on it to load them all.
+- Saving all pictures at once keeps each picture's own name. They all got the same name.
+
+## 1.8.0 (app 1.5.0)
+
+- MemeBoard: new **Shuffle** choice in a trigger's sound list. It plays a random sound from
+  your library each time, never the same one twice in a row, and skips files that are missing.
+
+## App 1.5.0
+MilkSuite Log app:
+- The MemeBoard Converter is built in: new **MemeBoard Converter** button, also in the
+  hearthstone icon's menu. It finds MilkSuite by itself and saves straight into it, also when
+  WoW is in Program Files, which the old converter page couldn't do.
+
+## 1.7.2 (app 1.4.1)
+
+- Whatsit4: works for everyone. It crashed on every item for players who didn't also have an
+  addon that brings back an old game function.
+- Whatsit4: "Scan now" without a recipe list open tells you to open one.
+- Threat Callouts: chat callouts use the game's current chat function.
+- MilkMan's Journey: recognizes hearth, teleport and portal spells by name again.
+- MemeBoard: the test sound used by the starter triggers is included.
+
+## 1.7.1 (app 1.4.1)
+
+- GoldTrail: no more errors when the game hides your AFK status. It keeps using the last
+  status it could see.
+- MilkSuite Log app: the "Pop up on new errors" checkbox is no longer cut off. The buttons
+  move to a second row in a narrow window.
 
 ## App 1.4.0
 MilkSuite Log app:
