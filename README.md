@@ -6,7 +6,7 @@ addon's log, installs updates and backs up your saved data.
 
 | Part | What it does | Slash |
 |---|---|---|
-| MilkSuite (core) | The window, General and Debug tabs, saved data and its safeguards | `/ms` |
+| MilkSuite (core) | The window, General and Debug tabs, saved data and its safeguards | `/milk` |
 | Threat Callouts | Calls out group members who pull aggro off you, or are about to | |
 | MilkMan's Buffer | Watches group buffs and debuffs and asks the right player to fix them | |
 | MilkMan-ager | Clickable Cooldown Manager icons, and a marquee when a cooldown is ready | |
@@ -16,7 +16,13 @@ addon's log, installs updates and backs up your saved data.
 | Whatsit4 | Hold Shift over a reagent to see which recipes use it, and which you know | `/whatsit` |
 | FrameTune | FPS and latency monitor, tips, auto tuning, headroom test, max-quality mode | `/ft` |
 
-## Download and install
+## Step-by-step guide
+
+**New here? Follow [docs/GUIDE.md](docs/GUIDE.md).** It covers setting up the desktop app,
+installing the addons, adding your own sounds and pictures, updating, backups, fixing problems,
+and sending a debug log here for review.
+
+## Download and install (short version)
 
 Get the newest zip from [`releases/`](releases).
 
@@ -37,10 +43,17 @@ put `.ogg`/`.mp3` files in `MilkSuite\Media\MemeBoard\Sounds` and 32-bit `.tga` 
 
 ```
 addons/   the nine addon folders, as they go in Interface\AddOns
+docs/     the step-by-step guide
 app/      MilkSuite Log (C#, .NET Framework 4.8 WinForms): src/, assets/ (icon), README.txt
 dev/      developer rules (DEVELOPING.md), the fake-WoW test harness and run-tests.sh
 releases/ downloadable zips for each version
 ```
+
+## Problems and debug logs
+
+Open an issue with **New issue > Bug report** and attach a log exported from the MilkSuite Log
+app. [Guide section 12](docs/GUIDE.md#12-send-a-debug-log-on-github-for-review) explains how,
+step by step.
 
 ## Developing
 

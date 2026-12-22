@@ -1,0 +1,336 @@
+# MilkSuite: the complete setup and help guide
+
+This guide takes you from nothing to a working MilkSuite:
+1. the MilkSuite Log desktop app;
+2. the addons;
+3. your own sounds and pictures;
+4. how to find problems and send a debug log here on GitHub for review.
+
+It is written for Windows 10/11 and the **WoW Forever** client.
+
+**Contents**
+
+1. [What you need](#1-what-you-need)
+2. [Download the files](#2-download-the-files)
+3. [Set up the MilkSuite Log app](#3-set-up-the-milksuite-log-app)
+4. [Install the addons](#4-install-the-addons) (with the app, or by hand)
+5. [Check it worked in game](#5-check-it-worked-in-game)
+6. [Coming from the old separate addons](#6-coming-from-the-old-separate-addons)
+7. [First-time setup of each part](#7-first-time-setup-of-each-part)
+8. [Add your own sounds and pictures](#8-add-your-own-sounds-and-pictures)
+9. [Updating to a new version](#9-updating-to-a-new-version)
+10. [Your saved data and backups](#10-your-saved-data-and-backups)
+11. [When something goes wrong](#11-when-something-goes-wrong)
+12. [Send a debug log on GitHub for review](#12-send-a-debug-log-on-github-for-review)
+13. [Where everything is](#13-where-everything-is)
+
+---
+
+## 1. What you need
+
+- **Windows 10 or 11.** The app uses .NET Framework 4.8, which Windows already has.
+- **WoW Forever installed**, and you know where its folder is. It's the folder that contains
+  `_forever_`. Inside that are `Interface` and `WTF`.
+- **A free GitHub account**, only if you want to report problems
+  ([section 12](#12-send-a-debug-log-on-github-for-review)).
+
+## 2. Download the files
+
+1. Open the repository's **[`releases`](../releases)** folder.
+2. Download both:
+   - **`MilkSuite-<newest version>.zip`**: the addons, e.g. `MilkSuite-1.7.0.zip`.
+   - **`MilkSuite-Log-app-<version>.zip`**: the desktop app.
+
+   To download a file on GitHub, click its name, then click the **Download raw file** button
+   (the arrow pointing down, top right of the file view).
+3. Leave both zips in your Downloads folder for now. **Don't unzip the MilkSuite zip.** The
+   app installs it straight from the zip.
+
+## 3. Set up the MilkSuite Log app
+
+The app does three jobs:
+- **collects** MilkSuite's log every time WoW saves;
+- **installs** MilkSuite updates safely;
+- **backs up** your saved data: gold history, journeys, MemeBoard triggers and so on.
+
+You don't have to use it, but it makes installing, updating and reporting problems much
+easier.
+
+1. **Unblock the zip.** Right-click `MilkSuite-Log-app-<version>.zip`, choose **Properties**,
+   tick **Unblock** at the bottom if it's there, and click **OK**. If you skip this, Windows
+   may refuse to start the app.
+2. **Unzip it.** Right-click it, choose **Extract All...** and pick a lasting place, such as
+   `Documents`. You get a folder called **MilkSuite Log**.
+3. **Start it.** Open the folder and double-click **`MilkSuiteLog.exe`**. The app isn't
+   signed, so Windows may say *"Windows protected your PC"*. Click **More info**, then
+   **Run anyway**. This happens only the first time.
+4. **Point it at WoW.** The line at the top shows which WoW folder it's watching. If it says
+   *"Couldn't find your WoW folder"*:
+   1. Click **WoW folder...** at the top right.
+   2. Pick the main WoW folder, the one that contains `_forever_`.
+   3. The top line should now show your account, e.g. `_forever_ / YOURACCOUNT`.
+5. **Choose how it runs.** Closing the window doesn't quit the app; it keeps running as the
+   **hearthstone icon** by the clock. Right-click that icon for these options:
+   - **Start with Windows**: tick it if you want the app always ready.
+   - **Exit**: really quits.
+   - **Pop up on new errors** (in the main window): leave it ticked if you want the window
+     to open by itself when MilkSuite records an error.
+
+## 4. Install the addons
+
+### Option A: with the app (recommended)
+
+1. **Exit WoW completely.** If WoW is open, the app waits until it's closed.
+2. In the app, click **Update addon ▾**, then **Install from a .zip...**, and pick
+   `MilkSuite-<version>.zip`. You can also drag the zip onto the app window.
+3. If you have more than one WoW install, tick the one(s) to install into, then click **Install**.
+4. Wait for the message that says it was installed, e.g.
+   *"Installed MilkSuite 1.7.0 (9 addon folders)"*.
+
+The app first backs up any MilkSuite you already had, and your saved data. If anything goes
+wrong partway, it puts everything back the way it was.
+
+### Option B: by hand
+
+1. Exit WoW.
+2. Open `World of Warcraft\_forever_\Interface\AddOns\`. Create the `AddOns` folder if it
+   doesn't exist.
+3. Open the MilkSuite zip and copy **all nine folders** into `AddOns`:
+   `MilkSuite`, `MilkSuite_Threat`, `MilkSuite_Buffer`, `MilkSuite_Manager`, `MilkSuite_Journey`,
+   `MilkSuite_MemeBoard`, `MilkSuite_GoldTrail`, `MilkSuite_Whatsit`, `MilkSuite_FrameTune`.
+4. The result must be `AddOns\MilkSuite\MilkSuite.toc`, **not**
+   `AddOns\MilkSuite-1.7.0\MilkSuite\MilkSuite.toc`. An extra folder level means WoW won't see it.
+5. If you're replacing an older MilkSuite by hand, delete the old `MilkSuite` and
+   `MilkSuite_*` folders first. Keep a copy of `MilkSuite\Media\MemeBoard` and
+   `MilkSuite\Media\GoldTrail` if you added your own sounds or pictures, and put them back
+   afterwards. The app does this for you.
+
+## 5. Check it worked in game
+
+1. Start WoW. At the character screen, click **AddOns** (bottom left).
+2. Check that every **MilkSuite** entry is ticked. Depending on the client, the parts show
+   either nested under MilkSuite or as separate lines named "MilkSuite Threat Callouts",
+   "MilkSuite Buffer" and so on.
+3. Set the dropdown at the top of the AddOn list to **All characters** before ticking, so it
+   applies everywhere.
+4. Enter the world and type **`/milk`**. The MilkSuite window opens, with a tab per part on the
+   left.
+5. Open the **Debug** tab. The log should show each part loading and no red error lines.
+6. Type **`/reload`**. A few seconds later, the MilkSuite Log app should show the lines it
+   collected. That confirms the app and the addon are talking.
+
+## 6. Coming from the old separate addons
+
+If you used ThreatCallouts, MilkMansBuffer, MilkMan-ager, MilkMansJourney, MemeBoard,
+GoldTrail, Whatsit4 or FrameTune on their own before:
+
+- On the first login, MilkSuite **copies their settings and history over**. Nothing is
+  deleted, and it never overwrites data MilkSuite already has.
+- If the old addons are still turned on, MilkSuite shows *"These old addons are still turned
+  on"*. Both copies running means double sounds, double tracking and so on. To fix it:
+  1. Click **Turn off & reload**. This turns them off for the character you're on.
+  2. To cover every character at once instead, untick them in the AddOn list with
+     **All characters** selected.
+  3. Once they're off, you can delete their folders from `AddOns`. Their old saved files in
+     `WTF` are left alone either way.
+- If your old MemeBoard or GoldTrail folder is still in `AddOns`, the app offers to copy your
+  sounds and pictures into MilkSuite, once. You can do it again any time:
+  **Update addon ▾ > Copy my files from the old MemeBoard / GoldTrail addons**.
+
+## 7. First-time setup of each part
+
+Open `/milk` and go through the tabs. Each tab has its own settings, and hovering over an
+option shows what it does. Some quick starts:
+
+- **General:**
+  - Turn each part on or off. A part that's off stays installed and keeps its data. Turning
+    one off or on asks for a reload.
+  - Show or hide the minimap button, and choose whether a picture pops up when you point at a tab.
+- **MemeBoard** (`/mb`):
+  - The **Triggers** page says what plays when: level up, loot, low health, killing blows,
+    whispers, chat words, slash words, and more.
+  - The **Sound & image library** page lists your files; see
+    [section 8](#8-add-your-own-sounds-and-pictures).
+  - **Kill switch** (top right of the tab): click **Set a key...** and press a key, e.g.
+    Ctrl+K. Pressing it stops every MemeBoard sound and picture and turns MemeBoard off;
+    pressing it again turns it back on. `/mb kill` and `/mb stop` do the same from chat.
+- **GoldTrail** (`/gold`): starts tracking on its own. The **Settings** sub-tab chooses the
+  period (a rolling window like the last 24 hours, or a daily reset). The **Summary** sub-tab
+  has a gold goal.
+- **FrameTune** (`/ft`):
+  1. **Headroom** tab: type your monitor's refresh rate (for example `144`) and press Enter.
+     Leave **Keep the game's frame cap matched to my target** on.
+  2. Stand somewhere typical, out of combat, and click **Run headroom test**. It takes
+     15 seconds and puts your frame cap back afterwards.
+  3. Optional: **More frames** suggests a higher frame target your PC can hold.
+     **Max quality at a lower cap** raises graphics as far as a cap you choose still holds;
+     **Put my settings back** undoes all of it.
+  4. **Auto** tab: tick **Auto tune my graphics** if you want FrameTune to lower settings
+     when FPS drops, and give them back when there's room.
+- **Milkman's Journey, Threat Callouts, Buffer, MilkMan-ager, Whatsit4:** they work out of
+  the box. Their tabs hold their options.
+
+The full feature list and every slash command are in the
+[addon guide](../addons/MilkSuite/README.md). Type `/milk help` in game for the basics.
+
+## 8. Add your own sounds and pictures
+
+MilkSuite from GitHub comes with **no sounds** and only stand-in pictures. Add your own:
+
+1. **Sounds:** `.ogg` (best) or `.mp3` files go in
+   `World of Warcraft\_forever_\Interface\AddOns\MilkSuite\Media\MemeBoard\Sounds\`.
+   - `.wav` often doesn't play in this client; convert it to `.ogg` first.
+   - Free tools for that include Audacity: File > Export > Export as OGG.
+2. **Pictures:** 32-bit `.tga` files with sides of 32, 64, 128, 256 or 512 pixels go in
+   `...\MilkSuite\Media\MemeBoard\Images\`.
+   - Free tools such as GIMP can save TGA: File > Export As > `.tga`, with RLE off and alpha on.
+3. **Fully restart WoW.** Exit the game, not just `/reload`: WoW only finds new files at startup.
+4. In game, open `/mb` and go to **Sound & image library**. Type the file name exactly as it
+   is on disk (e.g. `air horn.ogg`) in the box under the list and click **Add**.
+   - Spaces vs underscores and the file type matter. MemeBoard tries close matches,
+     but an exact name is safest.
+5. Click **Play** or **Show** next to the file to test it.
+6. Use the file in a trigger on the **Triggers** page.
+
+Updating MilkSuite, with the app or by hand as described above, never deletes or replaces
+your sounds and pictures.
+
+To replace the tab pop-up pictures or GoldTrail's picture with your own, save yours over the
+file with the same name:
+- the tab pop-ups are `pop_rockon.tga`, `pop_cat.tga`, `pop_cheers.tga`, `pop_cringe.tga`,
+  `pop_shrug.tga` and `pop_dance.tga` in `Media\MemeBoard\Images`;
+- GoldTrail's picture is `partyguy.tga` in `Media\GoldTrail`.
+
+They must be 256 × 256, 32-bit TGA.
+
+## 9. Updating to a new version
+
+1. Download the new `MilkSuite-<version>.zip` from [`releases`](../releases).
+2. Exit WoW.
+3. In the app: **Update addon ▾ > Install from a .zip...**, or drag the zip onto the window.
+
+The app backs up the old version (the last 10 are kept) and your saved data first.
+To undo an update: **Update addon ▾ > Go back to a backup...**
+
+## 10. Your saved data and backups
+
+MilkSuite keeps all its data in WoW's saved files:
+- the account file `WTF\Account\<ACCOUNT>\SavedVariables\MilkSuite.lua`;
+- one per character, `WTF\Account\<ACCOUNT>\<Realm>\<Character>\SavedVariables\MilkSuite.lua`.
+
+WoW writes these when you log out, `/reload` or exit.
+
+Three safeguards protect them:
+1. **In game:** if a save would suddenly lose a big part of your data, such as half your gold
+   history, MilkSuite puts it back and tells you.
+2. **The app's data backups:** every time WoW saves, the app keeps a copy. It keeps the last
+   20, plus one a day for 30 days.
+   - If a save has much less data than the one before, it warns you and keeps the earlier
+     copy for good.
+   - **Data backups ▾ > Back up now** makes a copy right away.
+3. **Restoring:**
+   1. Exit WoW. A restore while you're logged in would be overwritten at logout.
+   2. **Data backups ▾ > Restore a backup...**
+   3. Pick the account and a copy. Each copy shows what's in it, e.g. "GoldTrail entries 412".
+   4. Click **Restore this one**. What was there before is backed up first, so a restore can
+      be undone.
+
+## 11. When something goes wrong
+
+Work down this list:
+
+1. **Is it really loaded?** At the character screen, check the AddOn list:
+   - all nine MilkSuite entries are ticked;
+   - **Load out of date AddOns** is ticked, if WoW calls them out of date.
+2. **Read the Debug tab.** `/milk debug` opens it. Errors from every part are recorded there
+   in red, even with debug logging off.
+3. **Turn on detail.** On the Debug tab, tick **Debug logging**, then do the thing that goes
+   wrong again. The log now records much more about what each part is doing.
+4. **Common fixes:**
+
+   | What you see | Try |
+   |---|---|
+   | `/milk` does nothing | The `MilkSuite` folder is missing, nested one level too deep, or unticked ([section 4](#4-install-the-addons)) |
+   | A tab is missing | That part is turned off on the General tab, or its `MilkSuite_*` folder is missing |
+   | A MemeBoard sound won't play | Exact file name; `.ogg` not `.wav`; WoW fully restarted after adding it; WoW's sound on, with Master volume up. The Debug tab says where it looked |
+   | A picture is a green or black box | Not 32-bit TGA, or not a power-of-two size, or WoW not restarted |
+   | Everything happens twice | The old separate addons are still on ([section 6](#6-coming-from-the-old-separate-addons)) |
+   | Numbers look wrong (gold, journey) | Send a debug log ([section 12](#12-send-a-debug-log-on-github-for-review)). Don't delete anything; the data backups can put things back |
+
+5. **Undo a bad update:** **Update addon ▾ > Go back to a backup...**
+
+## 12. Send a debug log on GitHub for review
+
+The best way to get a problem looked at is a GitHub **issue** with a log attached.
+
+### Step 1: Capture the problem in the log
+
+1. In game, open `/milk debug` and tick **Debug logging**.
+2. Make the problem happen again: play the sound, log in again, open the tab, and so on.
+3. Note roughly what time it happened.
+4. Type **`/milk sendlog`** in chat, or click **Send to app** on the Debug tab. This reloads
+   the UI so WoW saves the log to disk and the app collects it straight away.
+
+### Step 2: Export the log from the app
+
+1. Open the MilkSuite Log app. You can double-click the hearthstone icon by the clock.
+2. Click **Export ▾** and choose:
+   - **Everything**: best for "something isn't working right";
+   - **Errors only**: when there are red error lines and the full log is huge;
+   - **New since the last export**: if you've already sent a log before.
+3. The app saves a `.txt` file in `Documents\MilkSuite Logs\` and opens that folder with the
+   file selected.
+
+**No app?** Open the Debug tab, click **Select all**, press **Ctrl+C**, and paste the text
+into the issue instead.
+
+### Step 3: Check it before posting
+
+Issues on this repository are **public**. A log can contain your **character names, realm
+and zone names**, and the names of your sound and picture files. Open the `.txt` in
+Notepad and replace anything you'd rather not share. For example, use Ctrl+H to replace
+your character's name with `MyChar`.
+
+### Step 4: Open the issue
+
+1. Sign in to GitHub and open this repository's **Issues** tab.
+2. Click **New issue** and choose **Bug report**.
+3. Fill in the form:
+   - what you expected and what happened;
+   - the steps to make it happen;
+   - your MilkSuite version (shown as "MilkSuite v1.7.0" in the MilkSuite window, and at the top of every exported log);
+   - whether you came from the old separate addons.
+4. **Attach the log:** drag the `.txt` file into the **Debug log** box, or click the box and
+   paste. GitHub uploads it and puts a link in.
+5. Screenshots help a lot. Drag them in the same way.
+6. Click **Create**. You'll get an email when someone replies. Keep the log file in case a
+   new one is asked for.
+
+To collect a fresh log for a new problem, click **Start fresh** in the app. The old
+collection is moved to the Archive folder, not deleted.
+
+## 13. Where everything is
+
+| What | Where |
+|---|---|
+| The addons | `World of Warcraft\_forever_\Interface\AddOns\MilkSuite` and `MilkSuite_*` |
+| Your MemeBoard sounds / pictures | `...\AddOns\MilkSuite\Media\MemeBoard\Sounds` / `Images` |
+| GoldTrail picture | `...\AddOns\MilkSuite\Media\GoldTrail` |
+| Saved data | `World of Warcraft\_forever_\WTF\Account\<ACCOUNT>\...\SavedVariables\MilkSuite.lua` |
+| Exported logs | `Documents\MilkSuite Logs\` |
+| App collection and settings | `Documents\MilkSuite Logs\App data\` |
+| Logs put aside by "Start fresh" | `Documents\MilkSuite Logs\Archive\` |
+| Old MilkSuite versions (before each update) | `Documents\MilkSuite Logs\Addon backups\` |
+| Saved-data backups | `Documents\MilkSuite Logs\Data backups\` |
+
+In-game commands:
+
+| Command | What it does |
+|---|---|
+| `/milk` | Opens the window |
+| `/milk debug` | Opens the Debug tab |
+| `/milk sendlog` | Saves the log so the app can collect it |
+| `/milk help` | Lists the commands |
+| `/mb` | MemeBoard; `/mb kill` and `/mb stop` for the kill switch |
+| `/gold` | GoldTrail |
+| `/ft` | FrameTune; `/ft headroom` runs the headroom test |

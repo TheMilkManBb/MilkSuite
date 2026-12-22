@@ -1,0 +1,82 @@
+name: Bug report
+description: Something in MilkSuite or the MilkSuite Log app isn't working right. Please attach a debug log.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! How to capture and export a log, step by step:
+        [docs/GUIDE.md, section 12](https://github.com/TheMilkManBb/MilkSuite/blob/main/docs/GUIDE.md#12-send-a-debug-log-on-github-for-review).
+        **Issues are public:** check the log for character names or anything else you'd rather not share before attaching it.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part?
+      multiple: true
+      options:
+        - General / the MilkSuite window
+        - Threat Callouts
+        - MilkMan's Buffer
+        - MilkMan-ager
+        - Milkman's Journey
+        - MemeBoard
+        - GoldTrail
+        - Whatsit4
+        - FrameTune
+        - MilkSuite Log desktop app
+        - Installing or updating
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      placeholder: "The gold summary shows +3g earned while offline, but I only have 1g 54s."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen
+      placeholder: |
+        1. Log in
+        2. Open /gold
+        3. ...
+  - type: input
+    id: version
+    attributes:
+      label: MilkSuite version
+      description: Shown as "MilkSuite v..." in the MilkSuite window, and in the exported log.
+      placeholder: "1.7.0"
+    validations:
+      required: true
+  - type: input
+    id: appversion
+    attributes:
+      label: MilkSuite Log app version (if you use it)
+      placeholder: "1.3.1"
+  - type: dropdown
+    id: legacy
+    attributes:
+      label: Did you use the old separate addons before (MemeBoard, GoldTrail, FrameTune...)?
+      options:
+        - "No"
+        - "Yes, and they're turned off now"
+        - "Yes, and they may still be turned on"
+        - Not sure
+  - type: textarea
+    id: log
+    attributes:
+      label: Debug log
+      description: |
+        In the app: Export ▾ > Everything (or Errors only), then drag the .txt file from Documents\MilkSuite Logs into this box.
+        No app? In game, /milk debug > Select all > Ctrl+C, and paste here.
+      placeholder: Drag the exported .txt file here.
+    validations:
+      required: true
+  - type: textarea
+    id: screens
+    attributes:
+      label: Screenshots (optional)
+      description: Drag images here.
