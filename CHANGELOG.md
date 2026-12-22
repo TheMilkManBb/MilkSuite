@@ -3,6 +3,14 @@
 MilkSuite addon versions (with the MilkSuite Log desktop app version they shipped alongside).
 Versions before 1.4.0 were not kept.
 
+## App 1.4.0
+MilkSuite Log app:
+- New **Report on GitHub** button, also in the hearthstone icon's menu. Pick the part and say
+  what happened, and MilkSuite's bug report form opens in the browser already filled in: your
+  versions, the recent errors and the newest log lines.
+- The full log is saved to attach. Character, realm and account names and the Windows user
+  name are removed first.
+
 ## 1.7.0 (app 1.3.1)
 FrameTune 1.1.0:
 - The target and the game's frame cap stay matched (option, on by default).

@@ -15,6 +15,7 @@ namespace MilkSuiteLog
             if (args.Length > 0 && args[0] == "--selftest") return SelfTest(args);
             if (args.Length > 0 && args[0] == "--updatetest") return UpdateTest(args);
             if (args.Length > 0 && args[0] == "--datatest") return DataTest(args);
+            if (args.Length > 0 && args[0] == "--reporttest") return ReportTest(args);
 
             bool first;
             using (var mutex = new Mutex(true, @"Local\MilkSuiteLog.Running", out first))
@@ -87,6 +88,21 @@ namespace MilkSuiteLog
                     return ok ? 0 : 1;
             }
             return 2;
+        }
+
+        // MilkSuiteLog.exe --reporttest <data dir> <account> <windows user> <MilkSuite.lua> [...]
+        // Imports the files, then builds a "Report on GitHub" link and report file.
+        static int ReportTest(string[] args)
+        {
+            string dir = args[1], account = args[2], user = args[3];
+            var store = new Store(Path.Combine(dir, "collected.json"));
+            for (int k = 4; k < args.Length; k++) store.Import(File.ReadAllText(args[k], new UTF8Encoding(false)), account);
+            var r = Reporter.Build(store, MainForm.AppVersion, "GoldTrail", "Gold summary is way off for " + user + "'s Milkman\nsecond line",
+                "1. Log in\n2. Open /gold", true, user, "MilkSuite report test.txt");
+            File.WriteAllText(Path.Combine(dir, "report-url.txt"), r.Url);
+            File.WriteAllText(Path.Combine(dir, "report-log.txt"), r.FullLog ?? "");
+            Console.WriteLine("url length " + r.Url.Length + ", log lines in link " + r.LogLinesInLink);
+            return 0;
         }
 
         // MilkSuiteLog.exe --selftest <data dir> <account> <MilkSuite.lua> [<MilkSuite.lua> ...]

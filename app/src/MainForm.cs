@@ -13,7 +13,7 @@ namespace MilkSuiteLog
     public sealed class MainForm : Form
     {
         public const string AppName = "MilkSuite Log";
-        public static readonly string AppVersion = "1.3.1";
+        public static readonly string AppVersion = "1.4.0";
 
         readonly string logsDir, dataDir, archiveDir, backupDir, settingsFile;
         readonly Store store;
@@ -173,6 +173,11 @@ namespace MilkSuiteLog
             bar.Controls.Add(fresh);
             bar.Controls.Add(update);
             bar.Controls.Add(dataBtn);
+            var report = new Button { Text = "Report on GitHub", AutoSize = true };
+            report.Click += (s, e) => ReportOnGitHub();
+            tips.SetToolTip(report, "Open a bug report on MilkSuite's GitHub page with your versions, recent errors and log filled in. " +
+                "Character, realm and account names are removed first.");
+            bar.Controls.Add(report);
             bar.Controls.Add(notifyBox);
 
             // --- list -----------------------------------------------------
@@ -233,6 +238,7 @@ namespace MilkSuiteLog
             menu.Items.Add("Export everything", null, (s, e) => Export(ExportKind.Everything, false));
             menu.Items.Add("Export errors only", null, (s, e) => Export(ExportKind.ErrorsOnly, false));
             menu.Items.Add("Open logs folder", null, (s, e) => OpenFolder(logsDir));
+            menu.Items.Add("Report a problem on GitHub...", null, (s, e) => { ShowMain(); ReportOnGitHub(); });
             menu.Items.Add(new ToolStripSeparator());
             startupItem.Checked = Startup.IsOn();
             startupItem.Click += (s, e) => { Startup.Set(!Startup.IsOn()); startupItem.Checked = Startup.IsOn(); };
@@ -621,6 +627,105 @@ namespace MilkSuiteLog
             store.Data.LastExportAdded = store.Data.AddedCounter;
             store.Data.LastExportAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             try { store.Save(); } catch { }
+        }
+
+        // "Report on GitHub": a short form, then MilkSuite's Bug report opens in the
+        // browser with everything filled in, and the full log (names removed) is
+        // saved as a file to drag into it.
+        void ReportOnGitHub()
+        {
+            Collect(false);
+            using (var f = new Form())
+            {
+                f.Text = "Report a problem on GitHub";
+                f.StartPosition = FormStartPosition.CenterParent;
+                f.Size = new Size(560, 520);
+                f.MinimumSize = new Size(480, 460);
+                f.Font = Font;
+                var intro = new Label
+                {
+                    Text = "This opens MilkSuite's bug report form on GitHub in your browser, already filled in. " +
+                           "You need a free GitHub account. Check the form there, then click Create.",
+                    Dock = DockStyle.Top, Height = 40, Padding = new Padding(10, 8, 10, 0)
+                };
+                var body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(10, 4, 10, 4) };
+                body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                body.RowStyles.Add(new RowStyle(SizeType.Percent, 60));
+                body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                body.RowStyles.Add(new RowStyle(SizeType.Percent, 40));
+                body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                var partBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
+                partBox.Items.AddRange(Reporter.Parts);
+                partBox.SelectedIndex = 0;
+                var what = new TextBox { Multiline = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, AcceptsReturn = true };
+                var steps = new TextBox { Multiline = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, AcceptsReturn = true };
+                var withLog = new CheckBox { Text = "Include my log (character, realm and account names are removed)", AutoSize = true, Checked = store.Data.Entries.Count > 0, Enabled = store.Data.Entries.Count > 0 };
+                body.Controls.Add(new Label { Text = "Which part?", AutoSize = true, Margin = new Padding(0, 6, 0, 2) });
+                body.Controls.Add(partBox);
+                body.Controls.Add(new Label { Text = "What happened, and what did you expect?", AutoSize = true, Margin = new Padding(0, 10, 0, 2) });
+                body.Controls.Add(what);
+                body.Controls.Add(new Label { Text = "Steps to make it happen (optional)", AutoSize = true, Margin = new Padding(0, 10, 0, 2) });
+                body.Controls.Add(steps);
+                body.Controls.Add(withLog);
+                var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, Height = 40, Padding = new Padding(8, 4, 8, 4) };
+                var go = new Button { Text = "Open GitHub", AutoSize = true };
+                var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, AutoSize = true };
+                buttons.Controls.Add(cancel);
+                buttons.Controls.Add(go);
+                f.Controls.Add(body);
+                f.Controls.Add(buttons);
+                f.Controls.Add(intro);
+                f.CancelButton = cancel;
+                go.Click += (s, e) =>
+                {
+                    if (what.Text.Trim().Length == 0)
+                    {
+                        MessageBox.Show(f, "Please say what happened first.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        what.Focus();
+                        return;
+                    }
+                    string file = null;
+                    string fileName = withLog.Checked ? "MilkSuite report " + DateTime.Now.ToString("yyyy-MM-dd HHmm") + ".txt" : null;
+                    Reporter.Result r;
+                    try
+                    {
+                        r = Reporter.Build(store, AppVersion, (string)partBox.SelectedItem, what.Text, steps.Text, withLog.Checked,
+                            Environment.UserName, fileName);
+                        if (r.FullLog != null)
+                        {
+                            string dir = Path.Combine(logsDir, "Reports");
+                            Directory.CreateDirectory(dir);
+                            file = Path.Combine(dir, fileName);
+                            File.WriteAllText(file, r.FullLog.Replace("\r\n", "\n").Replace("\n", "\r\n"), new UTF8Encoding(true));
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show(f, "Couldn't make the report:\n" + ex.Message, AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+                    try { Process.Start(r.Url); }
+                    catch (Exception ex)
+                    {
+                        try { Clipboard.SetText(r.Url); } catch { }
+                        MessageBox.Show(f, "Couldn't open your browser (" + ex.Message + "). The link is copied: paste it into your browser's address bar.",
+                            AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    }
+                    if (file != null)
+                    {
+                        try { Process.Start("explorer.exe", "/select,\"" + file + "\""); } catch { }
+                        MessageBox.Show(f, "GitHub is opening with your report filled in.\n\n" +
+                            "Your full log (names removed) is saved as:\n" + file + "\n\n" +
+                            "Drag that file into the \"Debug log\" box on GitHub, check everything, then click Create.",
+                            AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+                    SetStatus("Opened a GitHub report" + (file != null ? "; log saved to " + file : "") + ".");
+                    f.DialogResult = DialogResult.OK;
+                };
+                f.ShowDialog(this);
+            }
         }
 
         void StartFresh()

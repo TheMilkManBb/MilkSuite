@@ -84,7 +84,7 @@ jobs:
             echo "title=MilkSuite $v" >> "$GITHUB_OUTPUT"; echo "version=$v" >> "$GITHUB_OUTPUT"
           else
             a="$(grep -oE 'MilkSuite-Log-app-[0-9.]+[0-9]' out/list | sed 's/MilkSuite-Log-app-//' | sort -V | tail -1 || true)"
-            echo "title=MilkSuite Log app ${a}" >> "$GITHUB_OUTPUT"; echo "version=" >> "$GITHUB_OUTPUT"
+            echo "title=MilkSuite Log app ${a}" >> "$GITHUB_OUTPUT"; echo "version=${a:+App $a}" >> "$GITHUB_OUTPUT"
           fi
           echo "link=https://github.com/$REPO/tree/main/releases" >> "$GITHUB_OUTPUT"
           cat out/list

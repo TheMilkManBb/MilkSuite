@@ -1,4 +1,4 @@
-MilkSuite Log 1.3.1
+MilkSuite Log 1.4.0
 ===================
 Collects the MilkSuite addon's log from WoW into one file you can share.
 Each time WoW saves (/reload, logging out, or exiting), the app picks up the
@@ -62,11 +62,24 @@ SHARING A LOG
   "New since the last export" only has what came in after your last export.
   "Start fresh" puts the current collection in the Archive folder and starts over.
 
+REPORTING A PROBLEM ON GITHUB
+  Click "Report on GitHub" (or right-click the hearthstone icon > Report a
+  problem on GitHub...). Pick the part, say what happened, and click Open GitHub.
+  - MilkSuite's bug report form opens in your browser with your versions, the
+    recent errors and the newest log lines already filled in. You need a free
+    GitHub account; check the form and click Create.
+  - Your full log is saved in Documents\MilkSuite Logs\Reports\ and Explorer
+    opens on it: drag that file into the "Debug log" box on GitHub.
+  - Character, realm and account names and your Windows user name are replaced
+    (Character1, Realm1, ACCOUNT1, USER) in everything that goes to GitHub.
+    Reports there are public, so still have a quick look before you click Create.
+
 WHERE THINGS ARE
   Documents\MilkSuite Logs\              your exports
   Documents\MilkSuite Logs\App data\     the collection and settings
   Documents\MilkSuite Logs\Archive\      collections put aside by "Start fresh"
   Documents\MilkSuite Logs\Addon backups\  MilkSuite versions saved before each update
   Documents\MilkSuite Logs\Data backups\   copies of your MilkSuite saved data
+  Documents\MilkSuite Logs\Reports\       logs saved for GitHub reports (names removed)
 
 Needs Windows 10 or 11 (it uses .NET Framework 4.8, which Windows already has).

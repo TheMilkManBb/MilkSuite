@@ -272,6 +272,22 @@ The best way to get a problem looked at is a GitHub **issue** with a log attache
 4. Type **`/milk sendlog`** in chat, or click **Send to app** on the Debug tab. This reloads
    the UI so WoW saves the log to disk and the app collects it straight away.
 
+### Quickest way: the Report on GitHub button (app 1.4.0 and newer)
+
+1. In the MilkSuite Log app, click **Report on GitHub**. You can also right-click the hearthstone
+   icon and choose **Report a problem on GitHub...**
+2. Pick **Which part?**, write **What happened**, and optionally the **Steps**. Leave **Include my
+   log** ticked.
+3. Click **Open GitHub**. Your browser opens MilkSuite's **Bug report** form with your versions,
+   the recent errors and the newest log lines already filled in. Sign in if GitHub asks.
+4. Explorer opens on your full log, saved in `Documents\MilkSuite Logs\Reports\`. Drag that file
+   into the form's **Debug log** box.
+5. Look over the form, then click **Create**.
+
+The app replaces your character, realm and account names and your Windows user name with
+`Character1`, `Realm1`, `ACCOUNT1` and `USER` everywhere, both in the form and in the saved
+file. Steps 2–4 below are the manual way, if you'd rather not use the button.
+
 ### Step 2: Export the log from the app
 
 1. Open the MilkSuite Log app. You can double-click the hearthstone icon by the clock.
@@ -323,6 +339,7 @@ collection is moved to the Archive folder, not deleted.
 | Logs put aside by "Start fresh" | `Documents\MilkSuite Logs\Archive\` |
 | Old MilkSuite versions (before each update) | `Documents\MilkSuite Logs\Addon backups\` |
 | Saved-data backups | `Documents\MilkSuite Logs\Data backups\` |
+| Logs saved for GitHub reports (names removed) | `Documents\MilkSuite Logs\Reports\` |
 
 In-game commands:
 
