@@ -1,8 +1,9 @@
 # MilkSuite
 
 My World of Warcraft addons in one window with tabs, for the **WoW Forever** client
-(Interface 16001). It comes with **MilkSuite Log**, a small Windows app that collects the
-addon's log, installs updates and backs up your saved data.
+(Interface 16001). It comes with **MilkSuite Log**, a small Windows app that installs the
+addons, collects their log, backs up your saved data and turns your own sounds and pictures
+into MemeBoard files. **One zip has everything.**
 
 | Part | What it does | Slash |
 |---|---|---|
@@ -24,20 +25,23 @@ and sending a debug log here for review.
 
 ## Download and install (short version)
 
-Get the newest zip from [`releases/`](releases).
+Get the newest `MilkSuite-<version>.zip` from [`releases/`](releases). It has the app, the
+MemeBoard Converter and all nine addons.
 
-1. **With the app (recommended):** unzip `MilkSuite-Log-app-*.zip`, run `MilkSuiteLog.exe`,
-   and use it to install `MilkSuite-*.zip`. It backs up your old version and your saved data first.
-2. **By hand:** copy every folder from the MilkSuite zip into
-   `World of Warcraft\_forever_\Interface\AddOns\`. There are nine folders: `MilkSuite` plus
-   eight `MilkSuite_*` parts.
+1. **With the app (recommended):** exit WoW, extract the whole zip, and run `MilkSuiteLog.exe`.
+   It finds WoW and offers to install the addons. It backs up your old version and your saved
+   data first.
+2. **By hand:** copy the nine folders inside the zip's `AddOns` folder into
+   `World of Warcraft\_forever_\Interface\AddOns\`: `MilkSuite` plus eight `MilkSuite_*` parts.
+
+**Updating:** drop the new zip on the app. It updates the addons, then itself.
 
 The full addon guide is in [`addons/MilkSuite/README.md`](addons/MilkSuite/README.md), and the app
 guide is in [`app/README.txt`](app/README.txt).
 
-**MemeBoard ships with no sounds**, and the pictures included are simple stand-ins. Add your own:
-put `.ogg`/`.mp3` files in `MilkSuite\Media\MemeBoard\Sounds` and 32-bit `.tga` pictures in
-`...\Images`, then fully restart WoW. Updating never overwrites your own sounds or pictures.
+**MemeBoard ships with one test sound**, and the pictures included are simple stand-ins. Add your
+own: click **MemeBoard Converter** in the app, drop your sounds, videos, pictures or a zip of
+them in, save, then fully restart WoW. Updating never overwrites your own sounds or pictures.
 
 ## Repository layout
 
@@ -66,7 +70,9 @@ step by step.
   never lost: only the core declares SavedVariables, every saved table is in the data guard,
   and deliberate deletes go through `Suite:AllowShrink`.
 - Tests: `dev/run-tests.sh` needs Lua 5.1 and runs every part in a fake WoW.
-- Build the app: `cd app/src && dotnet build -c Release -o ../build`.
+- Build the app: `dotnet build app/src -c Release -o build`.
+- Make the all-in-one zip: `dev/package.ps1 -App build -Out out`. GitHub does the tests, the
+  build and the zip on every change (Actions > **Build all-in-one zip**).
 
 ## Versions
 

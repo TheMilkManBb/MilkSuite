@@ -12,6 +12,7 @@ namespace MilkSuiteLog
         [DataMember] public bool NotifyErrors = true;
         [DataMember] public bool ToldAboutTray;
         [DataMember] public int Filter;
+        [DataMember] public string SkippedAddon;   // bundled addon version the user said no to
         [DataMember] public List<string> OfferedMemeCopy = new List<string>();
 
         public static Settings Load(string file)

@@ -31,7 +31,8 @@ They share one settings window (`/milk`) with a tab for each:
 
 ## Install
 
-1. Copy **all nine folders** from the zip into `World of Warcraft\_<version>_\Interface\AddOns\`:
+1. Run `MilkSuiteLog.exe` from the download and let it install the addons. Or by hand: copy
+   **all nine folders** inside the zip's `AddOns` folder into `World of Warcraft\_<version>_\Interface\AddOns\`:
    `MilkSuite`, `MilkSuite_Threat`, `MilkSuite_Buffer`, `MilkSuite_Manager`, `MilkSuite_Journey`,
    `MilkSuite_MemeBoard`, `MilkSuite_GoldTrail`, `MilkSuite_Whatsit` and `MilkSuite_FrameTune`. Each must contain its
    own `.toc` directly (e.g. `AddOns\MilkSuite_Threat\MilkSuite_Threat.toc`). The MilkSuite Log
@@ -45,8 +46,8 @@ They share one settings window (`/milk`) with a tab for each:
 5. **MemeBoard users:** before you delete the old `MemeBoard` folder, copy everything in
    `MemeBoard\Media\` (the `Sounds` and `Images` folders and `Library.lua`) into
    `MilkSuite\Media\MemeBoard\`, replacing what's there, then fully restart WoW.
-   Your triggers come over in step 3; this moves the files they play. From now on, when the
-   MemeBoard Media Converter asks where to save, pick `MilkSuite\Media\MemeBoard`.
+   Your triggers come over in step 3; this moves the files they play. From now on, the
+   MemeBoard Converter in the MilkSuite Log app saves straight into `MilkSuite\Media\MemeBoard`.
 6. **GoldTrail users:** copy your own pictures from `GoldTrail\Media\` into
    `MilkSuite\Media\GoldTrail\` (or let the MilkSuite Log app do it), then fully restart WoW.
    Your gold history, notes and alts come over in step 3.

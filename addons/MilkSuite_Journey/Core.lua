@@ -285,6 +285,16 @@ function MMJ:AddMarker(kind, m, x, y, idx, spell)
     return mk
 end
 
+-- The spell's name, or nil if it's unknown or hidden by the game.
+-- Newer clients moved GetSpellInfo into C_Spell.
+local function SpellName(spellID)
+    local get = (C_Spell and C_Spell.GetSpellName) or GetSpellInfo
+    if not get then return nil end
+    local ok, name = pcall(get, spellID)
+    if not ok or (issecretvalue and issecretvalue(name)) or type(name) ~= "string" then return nil end
+    return name
+end
+
 -- A hearth/teleport spell finished casting: remember where we were.
 function MMJ:UNIT_SPELLCAST_SUCCEEDED(unit, _, spellID)
     if unit ~= "player" or not spellID or not self.db then return end
@@ -294,7 +304,7 @@ function MMJ:UNIT_SPELLCAST_SUCCEEDED(unit, _, spellID)
     elseif PORTAL_SPELLS[spellID] then
         kind = "portal"
     else
-        local name = GetSpellInfo and GetSpellInfo(spellID)
+        local name = SpellName(spellID)
         if name and (name == "Hearthstone" or name:find("Recall")) then
             kind = "hearth"
         elseif name and (name:find("^Teleport") or name:find("^Portal") or name:find("Transporter")) then
@@ -313,7 +323,7 @@ function MMJ:UNIT_SPELLCAST_SUCCEEDED(unit, _, spellID)
     end
     self.pendingSpell = {
         kind = kind, m = mapID, x = Round(x), y = Round(y), idx = math.max(1, #pts),
-        name = GetSpellInfo and GetSpellInfo(spellID) or nil, time = GetTime(),
+        name = SpellName(spellID), time = GetTime(),
     }
 end
 

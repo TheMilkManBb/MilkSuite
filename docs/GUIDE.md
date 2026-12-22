@@ -38,30 +38,30 @@ It is written for Windows 10/11 and the **WoW Forever** client.
 ## 2. Download the files
 
 1. Open the repository's **[`releases`](../releases)** folder.
-2. Download both:
-   - **`MilkSuite-<newest version>.zip`**: the addons, e.g. `MilkSuite-1.7.0.zip`.
-   - **`MilkSuite-Log-app-<version>.zip`**: the desktop app.
+2. Download **`MilkSuite-<newest version>.zip`**, e.g. `MilkSuite-2.0.0.zip`. It has
+   everything: the desktop app, the MemeBoard Converter and all nine addons.
 
    To download a file on GitHub, click its name, then click the **Download raw file** button
    (the arrow pointing down, top right of the file view).
-3. Leave both zips in your Downloads folder for now. **Don't unzip the MilkSuite zip.** The
-   app installs it straight from the zip.
+   From 2.0.0 there's one zip. The older `MilkSuite-Log-app-*.zip` files aren't needed anymore.
 
 ## 3. Set up the MilkSuite Log app
 
-The app does three jobs:
+The app does four jobs:
 - **collects** MilkSuite's log every time WoW saves;
-- **installs** MilkSuite updates safely;
+- **installs** the addons and their updates safely;
+- **converts** your own sounds, videos and pictures for MemeBoard;
 - **backs up** your saved data: gold history, journeys, MemeBoard triggers and so on.
 
 You don't have to use it, but it makes installing, updating and reporting problems much
 easier.
 
-1. **Unblock the zip.** Right-click `MilkSuite-Log-app-<version>.zip`, choose **Properties**,
+1. **Unblock the zip.** Right-click `MilkSuite-<version>.zip`, choose **Properties**,
    tick **Unblock** at the bottom if it's there, and click **OK**. If you skip this, Windows
    may refuse to start the app.
 2. **Unzip it.** Right-click it, choose **Extract All...** and pick a lasting place, such as
-   `Documents`. You get a folder called **MilkSuite Log**.
+   `Documents`. You get a folder called
+   **MilkSuite App and Addons**. Extract everything, and don't run the app from inside the zip.
 3. **Start it.** Open the folder and double-click **`MilkSuiteLog.exe`**. The app isn't
    signed, so Windows may say *"Windows protected your PC"*. Click **More info**, then
    **Run anyway**. This happens only the first time.
@@ -82,11 +82,11 @@ easier.
 ### Option A: with the app (recommended)
 
 1. **Exit WoW completely.** If WoW is open, the app waits until it's closed.
-2. In the app, click **Update addon ▾**, then **Install from a .zip...**, and pick
-   `MilkSuite-<version>.zip`. You can also drag the zip onto the app window.
+2. Start the app. When it finds WoW, it offers to install the addons that came with it.
+   Click **OK**. To do it later: **Update addon ▾ > Install the addons that came with this app**.
 3. If you have more than one WoW install, tick the one(s) to install into, then click **Install**.
 4. Wait for the message that says it was installed, e.g.
-   *"Installed MilkSuite 1.7.0 (9 addon folders)"*.
+   *"Installed MilkSuite 2.0.0 (9 addon folders)"*.
 
 The app first backs up any MilkSuite you already had, and your saved data. If anything goes
 wrong partway, it puts everything back the way it was.
@@ -96,11 +96,11 @@ wrong partway, it puts everything back the way it was.
 1. Exit WoW.
 2. Open `World of Warcraft\_forever_\Interface\AddOns\`. Create the `AddOns` folder if it
    doesn't exist.
-3. Open the MilkSuite zip and copy **all nine folders** into `AddOns`:
+3. Open the `AddOns` folder in the download and copy **all nine folders** inside it into WoW's `AddOns`:
    `MilkSuite`, `MilkSuite_Threat`, `MilkSuite_Buffer`, `MilkSuite_Manager`, `MilkSuite_Journey`,
    `MilkSuite_MemeBoard`, `MilkSuite_GoldTrail`, `MilkSuite_Whatsit`, `MilkSuite_FrameTune`.
 4. The result must be `AddOns\MilkSuite\MilkSuite.toc`, **not**
-   `AddOns\MilkSuite-1.7.0\MilkSuite\MilkSuite.toc`. An extra folder level means WoW won't see it.
+   `AddOns\AddOns\MilkSuite\MilkSuite.toc`. An extra folder level means WoW won't see it.
 5. If you're replacing an older MilkSuite by hand, delete the old `MilkSuite` and
    `MilkSuite_*` folders first. Keep a copy of `MilkSuite\Media\MemeBoard` and
    `MilkSuite\Media\GoldTrail` if you added your own sounds or pictures, and put them back
@@ -176,7 +176,19 @@ The full feature list and every slash command are in the
 
 ## 8. Add your own sounds and pictures
 
-MilkSuite from GitHub comes with **no sounds** and only stand-in pictures. Add your own:
+MilkSuite from GitHub comes with **one test sound** and only stand-in pictures. Add your own.
+
+### The easy way: the MemeBoard Converter
+
+1. In the app, click **MemeBoard Converter**. It opens in its own window.
+2. Drop in sounds, videos or pictures, or a `.zip` of them.
+3. Trim or crop if you like, then save. **Save all pictures** (Images tab) and **Save all
+   sounds** (Audio tab) do everything at once. It all goes straight into MilkSuite.
+4. **Fully restart WoW**, then type `/mb`. Your files are in the library.
+
+To play a random one, pick **Shuffle** as a trigger's sound.
+
+### By hand
 
 1. **Sounds:** `.ogg` (best) or `.mp3` files go in
    `World of Warcraft\_forever_\Interface\AddOns\MilkSuite\Media\MemeBoard\Sounds\`.
@@ -208,7 +220,11 @@ They must be 256 × 256, 32-bit TGA.
 
 1. Download the new `MilkSuite-<version>.zip` from [`releases`](../releases).
 2. Exit WoW.
-3. In the app: **Update addon ▾ > Install from a .zip...**, or drag the zip onto the window.
+3. Drag the zip onto the app's window, or use **Update addon ▾ > Install from a .zip...**
+4. When it asks to update the app too, click **Yes**. It restarts by itself.
+
+From app 1.5.1 or older, step 4 doesn't happen: exit the old app (right-click its hearthstone
+icon > **Exit**), extract the new zip, and run the `MilkSuiteLog.exe` in it.
 
 The app backs up the old version (the last 10 are kept) and your saved data first.
 To undo an update: **Update addon ▾ > Go back to a backup...**
@@ -391,7 +407,7 @@ GitHub never shows the secret again, not even to you, and it never appears in lo
 1. Open the repository's **Actions** tab. If GitHub asks, click to enable workflows.
 2. Click **Post release zips to Discord** on the left.
 3. Click **Run workflow**, keep the branch `main`, and leave the file box empty to post the
-   newest version. You can also type one zip's name, e.g. `MilkSuite-Log-app-1.3.1.zip`.
+   newest version. You can also type one zip's name, e.g. `MilkSuite-1.7.0.zip`.
 4. Click the green **Run workflow** button. After about 30 seconds, the release appears in
    your Discord channel with the zips attached.
 

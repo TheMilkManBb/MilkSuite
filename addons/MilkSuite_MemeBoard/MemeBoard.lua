@@ -297,9 +297,40 @@ local function Variants(name)
 end
 MB.SoundVariants = Variants
 
+-- "Shuffle" in a trigger's sound list. "?" can't be in a file name, so this can
+-- never be mistaken for a real sound.
+MB.SHUFFLE = "?shuffle"
+
+-- Plays a random sound from the library: not the one it picked last time, and
+-- a file that's missing is skipped for another one. The test beep only counts
+-- when there's nothing else.
+local lastShuffled
+function MB:PlayRandom(channel)
+  local pool, spare = {}, {}
+  for _, n in ipairs(self.db.lib.sounds) do
+    if n == lastShuffled or n:lower() == "test.ogg" then spare[#spare + 1] = n else pool[#pool + 1] = n end
+  end
+  table.sort(spare, function(a, b) return a:lower() ~= "test.ogg" and b:lower() == "test.ogg" end)
+  while #pool > 0 or #spare > 0 do
+    local n = #pool > 0 and table.remove(pool, math.random(1, #pool)) or table.remove(spare, 1)
+    if self:PlaySound(n, channel, true) then
+      lastShuffled = n
+      return true
+    end
+  end
+  Suite:Log("MemeBoard", "shuffle: no sound in the library could be played", "error")
+  if not self.shuffleWarned then
+    self.shuffleWarned = true
+    MB.Print("Shuffle found no sound it could play. Add some on the Sound & image library tab.")
+  end
+  return false
+end
+
 local warned = {}
-function MB:PlaySound(name, channel)
+-- quiet = don't report a file that can't be played (shuffle tries another one)
+function MB:PlaySound(name, channel, quiet)
   if not name or name == "" then return end
+  if name == MB.SHUFFLE then return self:PlayRandom(channel) end
   channel = channel or "Master"
   local fix = self.db and self.db.soundFix
   -- 1. the name as given (or the file that worked for it last time)
@@ -327,6 +358,7 @@ function MB:PlaySound(name, channel)
     end
   end
   if self.db and self.db.soundFix then self.db.soundFix[name] = nil end
+  if quiet then return false end
   local ext = MB.Ext(name)
   local why = (ext == "wav") and " .wav files often don't play in this client: convert it to .ogg (the MemeBoard Media Converter does this)." or ""
   Suite:Log("MemeBoard", ("couldn't play \"%s\" on the %s channel. Looked for it (and %d near names) in %sSounds"):format(

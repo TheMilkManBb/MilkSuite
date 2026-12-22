@@ -1,0 +1,24 @@
+MilkSuite 2.0: everything in one download
+=========================================
+
+1. Extract the whole zip first (right-click it > Extract All...), to a place you'll
+   keep, such as Documents. Don't run the app from inside the zip.
+2. Exit WoW.
+3. Open the "MilkSuite App and Addons" folder and run MilkSuiteLog.exe.
+   Windows may say "Windows protected your PC": click More info > Run anyway.
+4. It finds WoW and asks to install the addons. Click OK.
+   Can't find WoW? Click "WoW folder..." and pick your World of Warcraft folder.
+5. Start WoW and type /milk
+
+Updating from an older version? Exit the old app first: right-click its hearthstone
+icon by the clock > Exit. Your settings, saved data, sounds and pictures are kept.
+
+What's in here
+  MilkSuiteLog.exe   the app: installs the addons, collects logs, backs up your saved
+                     data, and has the MemeBoard Converter for your sounds and pictures
+  AddOns             the nine addon folders. To install by hand, copy the nine folders
+                     INSIDE it into World of Warcraft\_forever_\Interface\AddOns
+  README.txt         the full app guide
+
+MemeBoard comes with one test sound and stand-in pictures. Click MemeBoard Converter in
+the app to add your own.

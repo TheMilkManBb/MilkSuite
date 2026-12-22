@@ -250,14 +250,17 @@ local function BuildTriggers(tp)
   Place(paramE, at, 6)
 
   _, at = Row("Play sound")
+  local SHUFFLE_TEXT = "|cff66ccffShuffle|r (random sound)"
   local function mediaItems(kind)
     local items = { { text = "(none)", value = "" } }
+    if kind == "sounds" then items[2] = { text = SHUFFLE_TEXT, value = MB.SHUFFLE } end
     for _, n in ipairs(MB.db.lib[kind]) do items[#items + 1] = { text = n, value = n } end
     return items
   end
   local soundP = Picker(ed, 160, function() return mediaItems("sounds") end,
     function(v) selected.sound = v; UI.RefreshTriggers() end)
   Place(soundP, at)
+  W.Tooltip(soundP, "Play sound", "Pick one sound, or Shuffle to play a random one from your library each time. Shuffle never plays the same sound twice in a row.")
   local chanP = Picker(ed, 84, function()
     local items = {}
     for _, c in ipairs(MB.CHANNELS) do items[#items + 1] = { text = c, value = c } end
@@ -332,9 +335,9 @@ local function BuildTriggers(tp)
     paramL:SetText(def.param or "")
     paramE:SetShown(def.param ~= nil)
     setEdit(paramE, t.param)
-    local missingS = t.sound ~= "" and not MB.IndexOf(MB.db.lib.sounds, t.sound)
+    local missingS = t.sound ~= "" and t.sound ~= MB.SHUFFLE and not MB.IndexOf(MB.db.lib.sounds, t.sound)
     local missingI = t.image ~= "" and not MB.IndexOf(MB.db.lib.images, t.image)
-    soundP:SetText(t.sound == "" and "(none)" or (t.sound .. (missingS and " |cffff5555(missing)" or "")))
+    soundP:SetText(t.sound == "" and "(none)" or t.sound == MB.SHUFFLE and SHUFFLE_TEXT or (t.sound .. (missingS and " |cffff5555(missing)" or "")))
     imgP:SetText(t.image == "" and "(none)" or (t.image .. (missingI and " |cffff5555(missing)" or "")))
     chanP:SetText(t.channel or "Master")
     setEdit(sizeE, t.size)
@@ -360,8 +363,8 @@ end
 ---------------------------------------------------------------------------
 local function BuildLibrary(lp)
   local intro = Label(lp,
-    "|cffffd100MemeBoard Media Converter:|r when it asks where to save, pick the " ..
-    "|cffffffffMilkSuite\\Media\\MemeBoard|r folder. New files show up here (marked |cff66ccffauto|r) " ..
+    "|cffffd100MemeBoard Converter|r (a button in the MilkSuite Log app): turns sounds and pictures into files " ..
+    "MemeBoard can use and saves them for you. New files show up here (marked |cff66ccffauto|r) " ..
     "the next time you start WoW.\n" ..
     "|cffffd100By hand:|r put .ogg/.mp3 files in MilkSuite\\Media\\MemeBoard\\Sounds and 32-bit .tga files " ..
     "(32, 64, 128, 256 or 512 px sides) in ...\\MemeBoard\\Images, fully restart WoW (/reload isn't enough " ..

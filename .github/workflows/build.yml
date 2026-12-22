@@ -1,0 +1,43 @@
+# Tests the addons, builds the app and makes the all-in-one zip.
+# Get the zip from the finished run's page (Artifacts), or from releases/.
+name: Build all-in-one zip
+
+on:
+  push:
+    branches: [main]
+    paths: ["addons/**", "app/**", "dev/**", ".github/workflows/build.yml"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1
+      - run: bash dev/run-tests.sh
+
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the app
+        run: dotnet build app/src -c Release -o build
+      - name: Make the zip
+        shell: pwsh
+        run: ./dev/package.ps1 -App build -Out out
+      - name: Install from the zip into an empty AddOns folder
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force t/AddOns, t/backup | Out-Null
+          $zip = (Get-ChildItem out/*.zip).FullName
+          $p = Start-Process build/MilkSuiteLog.exe -ArgumentList '--updatetest', "`"$pwd\t\AddOns`"", "`"$pwd\t\backup`"", "`"$zip`"" -RedirectStandardOutput t/out.txt -Wait -PassThru
+          Get-Content t/out.txt
+          if ($p.ExitCode -ne 0 -or (Get-ChildItem t/AddOns -Directory).Count -ne 9) { throw "The zip didn't install." }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: MilkSuite-all-in-one
+          path: out/*.zip

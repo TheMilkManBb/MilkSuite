@@ -2,7 +2,7 @@
 ## Title: |cffffffffMilk|r|cff40c0ffSuite|r FrameTune
 ## Notes: Performance monitor (FPS, latency, hitches), graphics tips, optional auto tuning toward a target FPS, and every hidden graphics setting. Part of MilkSuite (/milk).
 ## Author: MilkMan
-## Version: 1.7.0
+## Version: 2.0.0
 ## IconTexture: Interface\Icons\INV_Gizmo_02
 ## Group: MilkSuite
 ## Dependencies: MilkSuite
