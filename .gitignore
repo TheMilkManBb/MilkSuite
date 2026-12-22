@@ -1,0 +1,4 @@
+app/src/obj/
+app/src/bin/
+build/
+*.user
