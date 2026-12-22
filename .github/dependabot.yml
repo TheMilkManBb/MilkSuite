@@ -1,0 +1,25 @@
+# Dependabot keeps the repository's dependencies up to date by opening pull requests.
+# The addons are plain Lua with no packages, so there's nothing to watch there.
+version: 2
+updates:
+  # Actions used by the workflows (e.g. actions/checkout in discord-release.yml)
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "Actions"
+
+  # NuGet packages of the MilkSuite Log app (app/src/MilkSuiteLog.csproj)
+  - package-ecosystem: "nuget"
+    directory: "/app/src"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    commit-message:
+      prefix: "App"
+    open-pull-requests-limit: 5
