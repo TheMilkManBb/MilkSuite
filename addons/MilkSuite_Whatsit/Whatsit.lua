@@ -13,6 +13,10 @@ local ns = Suite:Module("whatsit", {
 local W = Suite.W
 local WhatsitData = ns.Data   -- Whatsit_Data.lua loads first
 
+-- This client only has C_Item.GetItemInfo. The old global is missing unless
+-- some other addon puts it back, so never rely on it.
+local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo or function() end
+
 -- WoW's fonts have no heart character (it shows as a pink box), so the
 -- hearts are a small picture shipped in MilkSuite\Media.
 local HEART = "|TInterface\\AddOns\\MilkSuite\\Media\\heart:14:14:0:0|t"
@@ -177,7 +181,13 @@ local function ScanNow(manual)
     end
 
     if recipes == nil then
-        if manual then Say("This client's profession API was not found.") end
+        if manual then
+            if C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs then
+                Say("Open a profession's recipe list first (for example Leatherworking), then scan again.")
+            else
+                Say("This client's profession API was not found.")
+            end
+        end
         return
     end
 

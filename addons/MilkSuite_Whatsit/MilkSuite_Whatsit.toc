@@ -2,7 +2,7 @@
 ## Title: |cffffffffMilk|r|cff40c0ffSuite|r Whatsit4
 ## Notes: Hold Shift over a reagent to see which recipes use it. Part of MilkSuite (/milk).
 ## Author: MilkMan
-## Version: 1.7.0
+## Version: 2.0.0
 ## IconTexture: Interface\Icons\INV_Misc_Note_01
 ## Group: MilkSuite
 ## Dependencies: MilkSuite
