@@ -217,10 +217,21 @@ end
 
 function GT.IsCounting() return curSeg ~= nil end
 
+-- The game sometimes hides your AFK status from addons (a "secret value").
+-- Testing a hidden value is an error, so the last status it did show is used.
+local issecret = issecretvalue or function() return false end
+local lastAFK = false
+local function IsAFK()
+  if not UnitIsAFK then return false end
+  local v = UnitIsAFK("player")
+  if not issecret(v) then lastAFK = v and true or false end
+  return lastAFK
+end
+
 function GT.Heartbeat()
   if not GT.char or not GT.db.settings.enabled then return end
   local t = now()
-  local afk = GT.db.settings.pauseAFK and UnitIsAFK and UnitIsAFK("player")
+  local afk = GT.db.settings.pauseAFK and IsAFK()
   if afk then
     CloseSegment(t)
   else
