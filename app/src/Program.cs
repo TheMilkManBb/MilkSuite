@@ -1,0 +1,116 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Windows.Forms;
+
+namespace MilkSuiteLog
+{
+    static class Program
+    {
+        [STAThread]
+        static int Main(string[] args)
+        {
+            if (args.Length > 0 && args[0] == "--selftest") return SelfTest(args);
+            if (args.Length > 0 && args[0] == "--updatetest") return UpdateTest(args);
+            if (args.Length > 0 && args[0] == "--datatest") return DataTest(args);
+
+            bool first;
+            using (var mutex = new Mutex(true, @"Local\MilkSuiteLog.Running", out first))
+            using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\MilkSuiteLog.Show"))
+            {
+                if (!first)
+                {
+                    // already running: bring that one up
+                    show.Set();
+                    return 0;
+                }
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+                bool tray = args.Any(a => a == "--tray");
+                string dataRoot = null;
+                int d = Array.IndexOf(args, "--data");
+                if (d >= 0 && d + 1 < args.Length) dataRoot = args[d + 1];
+                var form = new MainForm(tray, dataRoot);
+                var waiter = new Thread(() =>
+                {
+                    while (true)
+                    {
+                        show.WaitOne();
+                        try { form.BeginInvoke((Action)form.ShowMain); } catch { return; }
+                    }
+                }) { IsBackground = true };
+                waiter.Start();
+                Application.Run(form);
+                GC.KeepAlive(mutex);
+            }
+            return 0;
+        }
+
+        // MilkSuiteLog.exe --updatetest <AddOns dir> <backup dir> <zip or folder>
+        static int UpdateTest(string[] args)
+        {
+            var a = new AddOnsFolder { Path = args[1], Label = "test" };
+            a.Installed = Updater.VersionIn(a.MilkSuite);
+            string error;
+            string staged = Updater.Stage(args[3], Path.Combine(Path.GetTempPath(), "MilkSuiteLog-test"), out error);
+            if (staged == null) { Console.WriteLine("stage failed: " + error); return 1; }
+            Console.WriteLine("staged version " + Updater.StagedVersion(staged) + " from " + staged);
+            var r = Updater.Install(staged, a, args[2]);
+            Console.WriteLine((r.Ok ? "OK: " : "FAILED: ") + r.Message);
+            Console.WriteLine("kept sounds=" + r.KeptSounds + " images=" + r.KeptImages + " library=" + r.KeptLibrary + " gold=" + r.KeptGoldPictures + " backup=" + (r.Backup ?? "-"));
+            int n;
+            Console.WriteLine(Updater.CopyOldMemeBoard(a, out n));
+            Console.WriteLine(Updater.CopyOldGoldTrail(a, out n));
+            return r.Ok ? 0 : 1;
+        }
+
+        // MilkSuiteLog.exe --datatest <SavedVariables dir> <backup root> backup|list|restore <n>
+        static int DataTest(string[] args)
+        {
+            var w = new Watched { Folder = args[1], Account = "test/ACCT" };
+            switch (args[3])
+            {
+                case "backup":
+                    var r = DataBackup.Snapshot(args[2], w);
+                    Console.WriteLine("saved=" + (r.Saved != null ? Path.GetFileName(r.Saved.Dir) : "-") + " error=" + (r.Error ?? "-") +
+                                      " shrank=" + (r.Shrank.Count == 0 ? "-" : string.Join(" | ", r.Shrank)));
+                    return 0;
+                case "list":
+                    foreach (var s in DataBackup.List(args[2], w)) Console.WriteLine(s + "  :: " + DataBackup.Summary(s));
+                    return 0;
+                case "restore":
+                    var snap = DataBackup.List(args[2], w)[int.Parse(args[4])];
+                    bool ok;
+                    Console.WriteLine(DataBackup.Restore(args[2], w, snap, out ok));
+                    return ok ? 0 : 1;
+            }
+            return 2;
+        }
+
+        // MilkSuiteLog.exe --selftest <data dir> <account> <MilkSuite.lua> [<MilkSuite.lua> ...]
+        // Imports each file in turn (like a reload each) and prints the results and exports.
+        static int SelfTest(string[] args)
+        {
+            string dir = args[1], account = args[2];
+            var store = new Store(Path.Combine(dir, "collected.json"));
+            for (int k = 3; k < args.Length; k++)
+            {
+                if (args[k] == "--fresh") { Console.WriteLine("start fresh -> " + Path.GetFileName(store.StartFresh(Path.Combine(dir, "Archive")))); continue; }
+                if (args[k] == "--markexport") { store.Data.LastExportAdded = store.Data.AddedCounter; Console.WriteLine("marked export"); continue; }
+                var res = store.Import(File.ReadAllText(args[k], new UTF8Encoding(false)), account);
+                Console.WriteLine(string.Format("{0}: found={1} added={2} updated={3} newErrors={4} lost={5} error={6}",
+                    Path.GetFileName(args[k]), res.Found, res.Added, res.Updated, res.NewErrors, res.Lost, res.Error ?? "-"));
+                store.Save();
+            }
+            // reload from disk to prove the saved collection round-trips
+            store = new Store(Path.Combine(dir, "collected.json"));
+            Console.WriteLine("total lines: " + store.Data.Entries.Count + ", sessions: " + store.Data.Sessions.Count);
+            File.WriteAllText(Path.Combine(dir, "export-all.txt"), Exporter.Build(store, ExportKind.Everything, "test"));
+            File.WriteAllText(Path.Combine(dir, "export-errors.txt"), Exporter.Build(store, ExportKind.ErrorsOnly, "test"));
+            File.WriteAllText(Path.Combine(dir, "export-new.txt"), Exporter.Build(store, ExportKind.SinceLastExport, "test"));
+            return 0;
+        }
+    }
+}

@@ -1,0 +1,8 @@
+<Bindings>
+	<Binding name="MILKSUITE_MEMEBOARD_KILL" header="MILKSUITE" category="ADDONS">
+		MilkSuite_MemeBoardKillSwitch()
+	</Binding>
+	<Binding name="MILKSUITE_MEMEBOARD_STOP" category="ADDONS">
+		MilkSuite_MemeBoardStopAll()
+	</Binding>
+</Bindings>

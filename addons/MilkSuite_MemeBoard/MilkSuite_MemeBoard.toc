@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: |cffffffffMilk|r|cff40c0ffSuite|r MemeBoard
+## Notes: Plays your own sounds and pops up your own pictures when things happen in game. Part of MilkSuite (/milk).
+## Author: MilkMan
+## Version: 1.7.0
+## IconTexture: Interface\Icons\INV_Misc_Drum_01
+## Group: MilkSuite
+## Dependencies: MilkSuite
+## X-MilkSuite-Module: meme
+## X-MilkSuite-Data: kept by the MilkSuite core addon (see its Core.lua, DATA). Never declare SavedVariables here.
+
+MemeBoard.lua
+MemeBoard_UI.lua

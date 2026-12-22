@@ -1,0 +1,939 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Windows.Forms;
+
+namespace MilkSuiteLog
+{
+    public sealed class MainForm : Form
+    {
+        public const string AppName = "MilkSuite Log";
+        public static readonly string AppVersion = "1.3.1";
+
+        readonly string logsDir, dataDir, archiveDir, backupDir, settingsFile;
+        readonly Store store;
+        readonly Settings settings;
+        readonly bool startHidden;
+        bool reallyExit;
+
+        string dataBackupDir;
+        List<Watched> watched = new List<Watched>();
+        readonly List<FileSystemWatcher> fsws = new List<FileSystemWatcher>();
+        readonly System.Windows.Forms.Timer debounce = new System.Windows.Forms.Timer { Interval = 2000 };
+        readonly System.Windows.Forms.Timer poll = new System.Windows.Forms.Timer { Interval = 15000 };
+
+        // UI
+        readonly NotifyIcon tray = new NotifyIcon();
+        readonly ListView list = new ListView();
+        readonly ComboBox filter = new ComboBox();
+        readonly TextBox search = new TextBox();
+        readonly Label watchLabel = new Label();
+        readonly Label emptyLabel = new Label();
+        readonly ToolStripStatusLabel status = new ToolStripStatusLabel();
+        readonly ToolStripStatusLabel counts = new ToolStripStatusLabel();
+        readonly ToolTip tips = new ToolTip();
+        readonly ToolStripMenuItem startupItem = new ToolStripMenuItem("Start with Windows");
+        readonly CheckBox notifyBox = new CheckBox();
+        List<Entry> view = new List<Entry>();
+        string lastCollected = "";
+
+        static readonly Color ErrorBack = Color.FromArgb(255, 232, 232);
+        static readonly Color ErrorFore = Color.FromArgb(150, 0, 0);
+        static readonly Color GapBack = Color.FromArgb(255, 243, 214);
+        static readonly Color DebugFore = Color.FromArgb(120, 120, 120);
+
+        public static Icon AppIcon()
+        {
+            try
+            {
+                using (var s = typeof(MainForm).Assembly.GetManifestResourceStream("hearthstone.ico"))
+                    if (s != null) return new Icon(s);
+            }
+            catch { }
+            return SystemIcons.Application;
+        }
+
+        public MainForm(bool startHidden, string dataRoot = null)
+        {
+            this.startHidden = startHidden;
+            logsDir = dataRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "MilkSuite Logs");
+            dataDir = Path.Combine(logsDir, "App data");
+            archiveDir = Path.Combine(logsDir, "Archive");
+            backupDir = Path.Combine(logsDir, "Addon backups");
+            dataBackupDir = Path.Combine(logsDir, "Data backups");
+            settingsFile = Path.Combine(dataDir, "settings.json");
+            Directory.CreateDirectory(dataDir);
+            settings = Settings.Load(settingsFile);
+            store = new Store(Path.Combine(dataDir, "collected.json"));
+
+            BuildUi();
+            debounce.Tick += (s, e) => { debounce.Stop(); Collect(false); };
+            poll.Tick += (s, e) => Collect(false);
+        }
+
+        // ------------------------------------------------------------------
+        // Window
+        // ------------------------------------------------------------------
+        void BuildUi()
+        {
+            Text = AppName;
+            Icon = AppIcon();
+            Font = new Font("Segoe UI", 9f);
+            AutoScaleMode = AutoScaleMode.Font;
+            ClientSize = new Size(1110, 640);
+            MinimumSize = new Size(800, 420);
+            StartPosition = FormStartPosition.CenterScreen;
+
+            // --- header ---------------------------------------------------
+            var header = new Panel { Dock = DockStyle.Top, Height = 46, Padding = new Padding(10, 8, 10, 4) };
+            var logo = new PictureBox { Image = new Icon(Icon, 32, 32).ToBitmap(), SizeMode = PictureBoxSizeMode.Zoom, Size = new Size(32, 32), Location = new Point(10, 7) };
+            var title = new Label { Text = AppName, AutoSize = true, Font = new Font("Segoe UI", 13f, FontStyle.Bold), Location = new Point(48, 10) };
+            var pick = new Button { Text = "WoW folder...", AutoSize = true, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            pick.Click += (s, e) => PickFolder();
+            tips.SetToolTip(pick, "Pick your World of Warcraft folder if it wasn't found, or to add another one.");
+            watchLabel.AutoSize = false;
+            watchLabel.AutoEllipsis = true;
+            watchLabel.TextAlign = ContentAlignment.MiddleLeft;
+            watchLabel.ForeColor = Color.FromArgb(70, 70, 70);
+            watchLabel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            header.Controls.AddRange(new Control[] { logo, title, watchLabel, pick });
+            header.Layout += (s, e) =>
+            {
+                pick.Location = new Point(header.ClientSize.Width - pick.Width - 10, 10);
+                int x = title.Right + 16;
+                watchLabel.SetBounds(x, 12, Math.Max(50, pick.Left - x - 10), 22);
+            };
+
+            // --- toolbar --------------------------------------------------
+            var bar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 38, Padding = new Padding(8, 4, 8, 2), WrapContents = false };
+            filter.DropDownStyle = ComboBoxStyle.DropDownList;
+            filter.Items.AddRange(new object[] { "Everything", "Errors only", "Errors and debug", "Hide debug lines" });
+            filter.SelectedIndex = Math.Max(0, Math.Min(3, settings.Filter));
+            filter.Width = 140;
+            filter.SelectedIndexChanged += (s, e) => { settings.Filter = filter.SelectedIndex; settings.Save(settingsFile); RefreshView(false); };
+            search.Width = 220;
+            search.TextChanged += (s, e) => RefreshView(false);
+            tips.SetToolTip(search, "Search messages, sources, characters and zones.");
+
+            var export = new Button { Text = "Export \u25BE", AutoSize = true };
+            var exportMenu = new ContextMenuStrip();
+            exportMenu.Items.Add("Everything", null, (s, e) => Export(ExportKind.Everything, false));
+            exportMenu.Items.Add("Errors only", null, (s, e) => Export(ExportKind.ErrorsOnly, false));
+            exportMenu.Items.Add("New since the last export", null, (s, e) => Export(ExportKind.SinceLastExport, false));
+            exportMenu.Items.Add(new ToolStripSeparator());
+            exportMenu.Items.Add("Copy everything to the clipboard", null, (s, e) => Export(ExportKind.Everything, true));
+            exportMenu.Items.Add("Copy errors to the clipboard", null, (s, e) => Export(ExportKind.ErrorsOnly, true));
+            export.Click += (s, e) => exportMenu.Show(export, new Point(0, export.Height));
+            tips.SetToolTip(export, "Save everything collected so far into one text file you can share.");
+
+            var open = new Button { Text = "Open logs folder", AutoSize = true };
+            open.Click += (s, e) => OpenFolder(logsDir);
+            var fresh = new Button { Text = "Start fresh", AutoSize = true };
+            fresh.Click += (s, e) => StartFresh();
+            tips.SetToolTip(fresh, "Put what's collected in the Archive folder and start an empty collection.");
+
+            var update = new Button { Text = "Update addon \u25BE", AutoSize = true };
+            var updateMenu = new ContextMenuStrip();
+            updateMenu.Items.Add("Install from a .zip...", null, (s, e) => PickAndInstall(false));
+            updateMenu.Items.Add("Install from a folder...", null, (s, e) => PickAndInstall(true));
+            updateMenu.Items.Add(new ToolStripSeparator());
+            updateMenu.Items.Add("Go back to a backup...", null, (s, e) => RollBack());
+            updateMenu.Items.Add("Open backups folder", null, (s, e) => OpenFolder(backupDir));
+            updateMenu.Items.Add(new ToolStripSeparator());
+            updateMenu.Items.Add("Copy my files from the old MemeBoard / GoldTrail addons", null, (s, e) => CopyOldMemeBoard(true));
+            update.Click += (s, e) => updateMenu.Show(update, new Point(0, update.Height));
+
+            var dataBtn = new Button { Text = "Data backups \u25BE", AutoSize = true };
+            var dataMenu = new ContextMenuStrip();
+            dataMenu.Items.Add("Back up now", null, (s, e) => BackUpDataNow());
+            dataMenu.Items.Add("Restore a backup...", null, (s, e) => RestoreData());
+            dataMenu.Items.Add("Open data backups folder", null, (s, e) => OpenFolder(dataBackupDir));
+            dataBtn.Click += (s, e) => dataMenu.Show(dataBtn, new Point(0, dataBtn.Height));
+            tips.SetToolTip(update, "Install a new MilkSuite .zip (or drop it on this window). " +
+                "Your MemeBoard sounds and pictures and your GoldTrail pictures are kept, and the old version is backed up first.");
+
+            notifyBox.Text = "Pop up on new errors";
+            notifyBox.AutoSize = true;
+            notifyBox.Checked = settings.NotifyErrors;
+            notifyBox.Margin = new Padding(12, 6, 3, 3);
+            notifyBox.CheckedChanged += (s, e) => { settings.NotifyErrors = notifyBox.Checked; settings.Save(settingsFile); };
+
+            bar.Controls.Add(new Label { Text = "Show", AutoSize = true, Margin = new Padding(3, 7, 3, 3) });
+            bar.Controls.Add(filter);
+            bar.Controls.Add(new Label { Text = "Search", AutoSize = true, Margin = new Padding(12, 7, 3, 3) });
+            bar.Controls.Add(search);
+            bar.Controls.Add(new Label { Width = 8 });
+            bar.Controls.Add(export);
+            bar.Controls.Add(open);
+            bar.Controls.Add(fresh);
+            bar.Controls.Add(update);
+            bar.Controls.Add(dataBtn);
+            bar.Controls.Add(notifyBox);
+
+            // --- list -----------------------------------------------------
+            list.Dock = DockStyle.Fill;
+            list.View = View.Details;
+            list.FullRowSelect = true;
+            list.HideSelection = false;
+            list.VirtualMode = true;
+            list.Columns.Add("Time", 130);
+            list.Columns.Add("Character", 140);
+            list.Columns.Add("Level", 56);
+            list.Columns.Add("Source", 110);
+            list.Columns.Add("Message", 470);
+            list.Columns.Add("Repeats", 120);
+            list.RetrieveVirtualItem += (s, e) => e.Item = MakeItem(e.ItemIndex);
+            list.DoubleClick += (s, e) => ShowDetails();
+            list.KeyDown += (s, e) =>
+            {
+                if (e.Control && e.KeyCode == Keys.C) { CopySelected(); e.Handled = true; }
+                if (e.KeyCode == Keys.Enter) { ShowDetails(); e.Handled = true; }
+            };
+            var listMenu = new ContextMenuStrip();
+            listMenu.Items.Add("Details...", null, (s, e) => ShowDetails());
+            listMenu.Items.Add("Copy line(s)", null, (s, e) => CopySelected());
+            list.ContextMenuStrip = listMenu;
+
+            emptyLabel.Text = "Nothing collected yet.\n\nIn WoW, type /reload (or /milk sendlog, or click \"Send to app\" on MilkSuite's Debug tab).\n" +
+                              "WoW saves the log when you reload, log out or exit, and it shows up here.\n\n" +
+                              "Tip: drop a MilkSuite .zip on this window to install or update the addon.";
+            emptyLabel.TextAlign = ContentAlignment.MiddleCenter;
+            emptyLabel.ForeColor = Color.Gray;
+            emptyLabel.BackColor = SystemColors.Window;
+            emptyLabel.Dock = DockStyle.Fill;
+            emptyLabel.Font = new Font("Segoe UI", 10.5f);
+
+            var listHost = new Panel { Dock = DockStyle.Fill };
+            listHost.Controls.Add(list);
+            listHost.Controls.Add(emptyLabel);
+            emptyLabel.BringToFront();
+
+            // --- status ---------------------------------------------------
+            var strip = new StatusStrip();
+            status.Spring = true;
+            status.TextAlign = ContentAlignment.MiddleLeft;
+            strip.Items.Add(status);
+            strip.Items.Add(counts);
+
+            Controls.Add(listHost);
+            Controls.Add(bar);
+            Controls.Add(header);
+            Controls.Add(strip);
+
+            // --- tray -----------------------------------------------------
+            tray.Icon = Icon;
+            tray.Text = AppName;
+            var menu = new ContextMenuStrip();
+            menu.Items.Add("Open " + AppName, null, (s, e) => ShowMain());
+            menu.Items.Add("Export everything", null, (s, e) => Export(ExportKind.Everything, false));
+            menu.Items.Add("Export errors only", null, (s, e) => Export(ExportKind.ErrorsOnly, false));
+            menu.Items.Add("Open logs folder", null, (s, e) => OpenFolder(logsDir));
+            menu.Items.Add(new ToolStripSeparator());
+            startupItem.Checked = Startup.IsOn();
+            startupItem.Click += (s, e) => { Startup.Set(!Startup.IsOn()); startupItem.Checked = Startup.IsOn(); };
+            menu.Items.Add(startupItem);
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("Exit", null, (s, e) => ExitApp());
+            tray.ContextMenuStrip = menu;
+            tray.DoubleClick += (s, e) => ShowMain();
+            tray.BalloonTipClicked += (s, e) => ShowMain();
+            tray.Visible = true;
+
+            // drop a .zip or folder anywhere on the window to install it
+            AllowDrop = true;
+            foreach (Control c in new Control[] { this, list, emptyLabel, listHost })
+            {
+                c.AllowDrop = true;
+                c.DragEnter += (s, e) => { e.Effect = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; };
+                c.DragDrop += (s, e) =>
+                {
+                    var files = e.Data.GetData(DataFormats.FileDrop) as string[];
+                    if (files != null && files.Length > 0) BeginInvoke((Action)(() => InstallFrom(files[0])));
+                };
+            }
+
+            Shown += (s, e) => Begin();
+            if (startHidden) Load += (s, e) => Begin();
+        }
+
+        bool begun;
+        void Begin()
+        {
+            if (begun) return;
+            begun = true;
+            RefreshView(true);
+            SetStatus("Looking for your WoW folder...");
+            FindAndWatch();
+            poll.Start();
+        }
+
+        protected override void SetVisibleCore(bool value)
+        {
+            if (startHidden && !IsHandleCreated)
+            {
+                CreateHandle();
+                value = false;
+                Begin();
+            }
+            base.SetVisibleCore(value);
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (!reallyExit && e.CloseReason == CloseReason.UserClosing)
+            {
+                e.Cancel = true;
+                Hide();
+                if (!settings.ToldAboutTray)
+                {
+                    settings.ToldAboutTray = true;
+                    settings.Save(settingsFile);
+                    tray.ShowBalloonTip(6000, AppName + " is still running",
+                        "It keeps collecting in the background. Right-click the hearthstone by the clock to export or exit.", ToolTipIcon.Info);
+                }
+                return;
+            }
+            tray.Visible = false;
+            try { store.Save(); } catch { }
+            base.OnFormClosing(e);
+        }
+
+        public void ShowMain()
+        {
+            Show();
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            Activate();
+            BringToFront();
+        }
+
+        void ExitApp()
+        {
+            reallyExit = true;
+            Close();
+            Application.Exit();
+        }
+
+        void SetStatus(string text) { status.Text = text; }
+
+        // ------------------------------------------------------------------
+        // Finding and watching MilkSuite.lua
+        // ------------------------------------------------------------------
+        void FindAndWatch()
+        {
+            var extra = settings.ExtraFolders.ToList();
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                List<Watched> found;
+                try { found = Finder.FindAll(extra); } catch { found = new List<Watched>(); }
+                try { BeginInvoke((Action)(() => Watch(found))); } catch { }
+            });
+        }
+
+        void Watch(List<Watched> found)
+        {
+            foreach (var f in fsws) { f.EnableRaisingEvents = false; f.Dispose(); }
+            fsws.Clear();
+            watched = found;
+            foreach (var w in watched)
+            {
+                try
+                {
+                    var fsw = new FileSystemWatcher(w.Folder, "MilkSuite.lua")
+                    {
+                        NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size | NotifyFilters.CreationTime,
+                        SynchronizingObject = this,
+                    };
+                    fsw.Changed += (s, e) => Poke();
+                    fsw.Created += (s, e) => Poke();
+                    fsw.Renamed += (s, e) => Poke();
+                    fsw.EnableRaisingEvents = true;
+                    fsws.Add(fsw);
+                }
+                catch { }
+            }
+            UpdateWatchLabel();
+            Collect(true);
+        }
+
+        void Poke() { debounce.Stop(); debounce.Start(); }
+
+        void UpdateWatchLabel()
+        {
+            if (watched.Count == 0)
+            {
+                watchLabel.Text = "Couldn't find your WoW folder. Click \"WoW folder...\" and pick it.";
+                watchLabel.ForeColor = Color.FromArgb(170, 60, 0);
+                tips.SetToolTip(watchLabel, null);
+                SetStatus("Not watching anything yet.");
+                return;
+            }
+            int withFile = watched.Count(w => File.Exists(w.File));
+            watchLabel.ForeColor = Color.FromArgb(70, 70, 70);
+            string names = string.Join(", ", watched.Select(w => w.Account));
+            watchLabel.Text = withFile == 0
+                ? "Watching " + names + "  (waiting for MilkSuite.lua: /reload in game once)"
+                : "Watching " + names;
+            tips.SetToolTip(watchLabel, string.Join("\n", watched.Select(w => w.File)));
+        }
+
+        static string ReadShared(string file)
+        {
+            for (int tries = 0; ; tries++)
+            {
+                try
+                {
+                    using (var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                    using (var r = new StreamReader(fs, new UTF8Encoding(false)))
+                        return r.ReadToEnd();
+                }
+                catch (IOException)
+                {
+                    if (tries >= 4) throw;
+                    Thread.Sleep(300);
+                }
+            }
+        }
+
+        /// <summary>Reads every watched MilkSuite.lua that changed and adds the new lines.</summary>
+        void Collect(bool force)
+        {
+            int added = 0, updated = 0, newErrors = 0, lost = 0;
+            string problem = null, from = null;
+            Entry firstError = null;
+            foreach (var w in watched)
+            {
+                FileInfo fi;
+                try { fi = new FileInfo(w.File); if (!fi.Exists) continue; } catch { continue; }
+                if (!force && fi.LastWriteTimeUtc == w.LastWrite && fi.Length == w.LastSize) continue;
+                string text;
+                try { text = ReadShared(w.File); }
+                catch (Exception ex) { problem = "Couldn't open " + w.Account + "'s MilkSuite.lua yet (" + ex.Message + "). Trying again soon."; continue; }
+                long before = store.Data.AddedCounter;
+                var res = store.Import(text, w.Account);
+                if (res.Error != null)
+                {
+                    // probably caught WoW halfway through writing it; the next poll tries again
+                    problem = "Couldn't read " + w.Account + "'s MilkSuite.lua yet (" + res.Error + "). Trying again soon.";
+                    continue;
+                }
+                w.LastWrite = fi.LastWriteTimeUtc;
+                w.LastSize = fi.Length;
+                BackUpData(w);
+                if (!res.Found) continue;
+                added += res.Added; updated += res.Updated; newErrors += res.NewErrors; lost += res.Lost;
+                if (res.Changed) from = w.Account;
+                if (res.NewErrors > 0 && firstError == null)
+                    firstError = store.Data.Entries.Where(e => e.Added > before && e.IsError).OrderBy(e => e.Added).FirstOrDefault();
+            }
+
+            if (added > 0 || updated > 0)
+            {
+                try { store.Save(); }
+                catch (Exception ex) { problem = "Couldn't save the collection: " + ex.Message; }
+                lastCollected = DateTime.Now.ToString("HH:mm:ss");
+                RefreshView(true);
+                if (newErrors > 0 && settings.NotifyErrors && (!Visible || !ContainsFocus))
+                {
+                    tray.ShowBalloonTip(6000, "MilkSuite: " + newErrors + " new error" + (newErrors == 1 ? "" : "s"),
+                        firstError != null ? Exporter.OneLine("[" + firstError.Source + "] " + firstError.Message) : "Open MilkSuite Log to see them.",
+                        ToolTipIcon.Warning);
+                }
+            }
+            UpdateWatchLabel();
+            if (problem != null) SetStatus(problem);
+            else if (added > 0 || updated > 0)
+                SetStatus("Collected " + added + " new line" + (added == 1 ? "" : "s") +
+                          (updated > 0 ? ", " + updated + " updated" : "") + (lost > 0 ? ", " + lost + " lost (see GAP line)" : "") +
+                          " at " + lastCollected + " from " + from + ".");
+            else if (watched.Count > 0)
+                SetStatus(lastCollected == "" ? "Watching. Waiting for WoW to save (reload, log out or exit)." : "Up to date. Last collected at " + lastCollected + ".");
+        }
+
+        void PickFolder()
+        {
+            using (var dlg = new FolderBrowserDialog())
+            {
+                dlg.Description = "Pick your World of Warcraft folder (the one that has _retail_, _classic_ or WTF in it).";
+                dlg.ShowNewFolderButton = false;
+                if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                var found = Finder.FindUnder(dlg.SelectedPath);
+                if (found.Count == 0)
+                {
+                    MessageBox.Show(this, "No WTF\\Account folders were found in:\n" + dlg.SelectedPath +
+                        "\n\nPick the folder that holds WoW itself (it has a WTF folder, or _retail_ / _classic_ folders).",
+                        AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+                if (!settings.ExtraFolders.Contains(dlg.SelectedPath, StringComparer.OrdinalIgnoreCase))
+                    settings.ExtraFolders.Add(dlg.SelectedPath);
+                settings.Save(settingsFile);
+                SetStatus("Found " + found.Count + " account folder(s). Watching them now.");
+                FindAndWatch();
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // List
+        // ------------------------------------------------------------------
+        bool Matches(Entry e)
+        {
+            switch (filter.SelectedIndex)
+            {
+                case 1: if (!e.IsError && !e.IsGap) return false; break;
+                case 2: if (!e.IsError && !e.IsGap && e.Level != "debug") return false; break;
+                case 3: if (e.Level == "debug") return false; break;
+            }
+            string q = search.Text.Trim();
+            if (q.Length == 0) return true;
+            var s = store.GetSession(e);
+            return Has(e.Message, q) || Has(e.Source, q) || Has(e.Stack, q) ||
+                   (s != null && (Has(s.Who, q) || Has(s.Zone, q)));
+        }
+
+        static bool Has(string hay, string q) { return hay != null && hay.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0; }
+
+        void RefreshView(bool scrollToEnd)
+        {
+            view = store.Ordered().Where(Matches).ToList();
+            list.VirtualListSize = view.Count;
+            list.Invalidate();
+            bool empty = store.Data.Entries.Count == 0;
+            emptyLabel.Visible = empty;
+            if (scrollToEnd && view.Count > 0) { try { list.EnsureVisible(view.Count - 1); } catch { } }
+            int errors = store.Data.Entries.Where(e => e.IsError).Sum(e => Math.Max(1, e.C));
+            int sessions = store.Data.Entries.Select(e => e.SessionKey).Distinct().Count();
+            counts.Text = store.Data.Entries.Count + " lines  |  " + errors + " error" + (errors == 1 ? "" : "s") +
+                          "  |  " + sessions + " session" + (sessions == 1 ? "" : "s") +
+                          (view.Count != store.Data.Entries.Count ? "  |  showing " + view.Count : "");
+            tray.Text = errors > 0 ? AppName + " (" + errors + " errors)" : AppName;
+        }
+
+        ListViewItem MakeItem(int index)
+        {
+            if (index < 0 || index >= view.Count) return new ListViewItem("");
+            var e = view[index];
+            var s = store.GetSession(e);
+            var item = new ListViewItem(Exporter.Local(e.T).ToString("MMM dd  HH:mm:ss"));
+            item.SubItems.Add(s != null ? s.Who : "");
+            item.SubItems.Add(Exporter.LevelText(e));
+            item.SubItems.Add(e.Source);
+            item.SubItems.Add(Exporter.OneLine(e.Message));
+            item.SubItems.Add(Exporter.CountText(e));
+            if (e.IsError) { item.BackColor = ErrorBack; item.ForeColor = ErrorFore; }
+            else if (e.IsGap) item.BackColor = GapBack;
+            else if (e.Level == "debug") item.ForeColor = DebugFore;
+            return item;
+        }
+
+        IEnumerable<Entry> Selected()
+        {
+            foreach (int i in list.SelectedIndices) if (i >= 0 && i < view.Count) yield return view[i];
+        }
+
+        string Describe(Entry e, bool full)
+        {
+            var sb = new StringBuilder();
+            sb.Append(Exporter.Local(e.T).ToString("yyyy-MM-dd HH:mm:ss")).Append("  ").Append(Exporter.LevelText(e))
+              .Append("  [").Append(e.Source).Append("] ").Append(e.Message.Replace("\r", ""));
+            if (e.C > 1) sb.Append("   (").Append(Exporter.CountText(e)).Append(")");
+            if (full)
+            {
+                sb.AppendLine();
+                if (!string.IsNullOrEmpty(e.Stack)) sb.AppendLine().AppendLine("Stack:").AppendLine(e.Stack.Replace("\r", ""));
+                sb.AppendLine().AppendLine(Exporter.SessionTitle(store.GetSession(e)));
+            }
+            return sb.ToString().Replace("\n", Environment.NewLine);
+        }
+
+        void CopySelected()
+        {
+            var lines = Selected().Select(e => Describe(e, false)).ToList();
+            if (lines.Count == 0) return;
+            try { Clipboard.SetText(string.Join(Environment.NewLine, lines)); SetStatus("Copied " + lines.Count + " line(s)."); } catch { }
+        }
+
+        void ShowDetails()
+        {
+            var e = Selected().FirstOrDefault();
+            if (e == null) return;
+            using (var f = new Form())
+            {
+                f.Text = "Line details";
+                f.Icon = Icon;
+                f.Font = Font;
+                f.StartPosition = FormStartPosition.CenterParent;
+                f.ClientSize = new Size(720, 380);
+                f.MinimizeBox = false;
+                var box = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = true, Dock = DockStyle.Fill,
+                                        Font = new Font("Consolas", 9.5f), Text = Describe(e, true), BackColor = SystemColors.Window };
+                var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 40, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(6) };
+                var close = new Button { Text = "Close", DialogResult = DialogResult.OK, AutoSize = true };
+                var copy = new Button { Text = "Copy", AutoSize = true };
+                copy.Click += (s, a) => { try { Clipboard.SetText(box.Text); } catch { } };
+                buttons.Controls.Add(close);
+                buttons.Controls.Add(copy);
+                f.Controls.Add(box);
+                f.Controls.Add(buttons);
+                f.AcceptButton = close;
+                box.Select(0, 0);
+                f.ShowDialog(this);
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // Export / start fresh
+        // ------------------------------------------------------------------
+        void Export(ExportKind kind, bool toClipboard)
+        {
+            Collect(false);
+            if (store.Data.Entries.Count == 0)
+            {
+                MessageBox.Show(this, "Nothing has been collected yet. Reload in WoW first (/reload).", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            string text = Exporter.Build(store, kind, AppVersion).Replace("\r\n", "\n").Replace("\n", "\r\n");
+            if (toClipboard)
+            {
+                try { Clipboard.SetText(text); SetStatus("Copied the export to the clipboard."); } catch (Exception ex) { SetStatus("Couldn't copy: " + ex.Message); }
+            }
+            else
+            {
+                string suffix = kind == ExportKind.ErrorsOnly ? " (errors)" : kind == ExportKind.SinceLastExport ? " (new)" : "";
+                string file = Path.Combine(logsDir, "MilkSuite log " + DateTime.Now.ToString("yyyy-MM-dd HHmm") + suffix + ".txt");
+                try
+                {
+                    Directory.CreateDirectory(logsDir);
+                    File.WriteAllText(file, text, new UTF8Encoding(true));
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, "Couldn't save the export:\n" + ex.Message, AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                SetStatus("Exported to " + file);
+                try { Process.Start("explorer.exe", "/select,\"" + file + "\""); } catch { }
+            }
+            store.Data.LastExportAdded = store.Data.AddedCounter;
+            store.Data.LastExportAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            try { store.Save(); } catch { }
+        }
+
+        void StartFresh()
+        {
+            if (MessageBox.Show(this, "Start a fresh collection?\n\nWhat's collected now is saved in the Archive folder first, " +
+                "and lines already collected won't come back in.", AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            try
+            {
+                string archive = store.StartFresh(archiveDir);
+                SetStatus("Started fresh. The old collection is in " + archive);
+            }
+            catch (Exception ex) { SetStatus("Couldn't start fresh: " + ex.Message); }
+            RefreshView(true);
+        }
+
+        // ------------------------------------------------------------------
+        // Installing / updating the addon
+        // ------------------------------------------------------------------
+        void PickAndInstall(bool folder)
+        {
+            if (folder)
+            {
+                using (var dlg = new FolderBrowserDialog { Description = "Pick the unzipped MilkSuite folder (or the folder that holds it).", ShowNewFolderButton = false })
+                    if (dlg.ShowDialog(this) == DialogResult.OK) InstallFrom(dlg.SelectedPath);
+            }
+            else
+            {
+                using (var dlg = new OpenFileDialog { Filter = "MilkSuite zip (*.zip)|*.zip", Title = "Pick the MilkSuite .zip" })
+                {
+                    try { dlg.InitialDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"); } catch { }
+                    if (dlg.ShowDialog(this) == DialogResult.OK) InstallFrom(dlg.FileName);
+                }
+            }
+        }
+
+        void RollBack()
+        {
+            Directory.CreateDirectory(backupDir);
+            using (var dlg = new OpenFileDialog { Filter = "MilkSuite backup (*.zip)|*.zip", Title = "Pick the backup to go back to", InitialDirectory = backupDir })
+                if (dlg.ShowDialog(this) == DialogResult.OK) InstallFrom(dlg.FileName);
+        }
+
+        List<AddOnsFolder> AddOnsOrComplain()
+        {
+            var addons = Updater.FindAddOns(watched);
+            if (addons.Count == 0)
+                MessageBox.Show(this, "Couldn't find your WoW AddOns folder.\n\nClick \"WoW folder...\" at the top right and pick your WoW folder first.",
+                    AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return addons;
+        }
+
+        bool WaitForWowToClose()
+        {
+            while (true)
+            {
+                var running = Updater.WowRunning();
+                if (running.Length == 0) return true;
+                var r = MessageBox.Show(this, "WoW is running (" + string.Join(", ", running) + ").\n\n" +
+                    "Exit WoW first: swapping the addon's files while the game has them loaded can break it.\n\nClick Retry once WoW is closed.",
+                    AppName, MessageBoxButtons.RetryCancel, MessageBoxIcon.Warning);
+                if (r != DialogResult.Retry) return false;
+            }
+        }
+
+        List<AddOnsFolder> ChooseTargets(List<AddOnsFolder> addons, string newVersion)
+        {
+            if (addons.Count == 1) return addons;
+            using (var f = new Form())
+            {
+                f.Text = "Install MilkSuite " + newVersion;
+                f.Icon = Icon; f.Font = Font;
+                f.StartPosition = FormStartPosition.CenterParent;
+                f.ClientSize = new Size(640, 260);
+                f.MinimizeBox = false; f.MaximizeBox = false;
+                var label = new Label { Text = "Install into which WoW install(s)?", Dock = DockStyle.Top, Height = 28, Padding = new Padding(8, 8, 8, 0) };
+                var box = new CheckedListBox { Dock = DockStyle.Fill, CheckOnClick = true, IntegralHeight = false };
+                bool any = addons.Any(a => a.Installed != null);
+                foreach (var a in addons) box.Items.Add(a, any ? a.Installed != null : true);
+                var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 40, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(6) };
+                var ok = new Button { Text = "Install", DialogResult = DialogResult.OK, AutoSize = true };
+                var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, AutoSize = true };
+                buttons.Controls.Add(cancel); buttons.Controls.Add(ok);
+                f.Controls.Add(box); f.Controls.Add(label); f.Controls.Add(buttons);
+                f.AcceptButton = ok; f.CancelButton = cancel;
+                if (f.ShowDialog(this) != DialogResult.OK) return new List<AddOnsFolder>();
+                return box.CheckedItems.Cast<AddOnsFolder>().ToList();
+            }
+        }
+
+        public void InstallFrom(string source)
+        {
+            ShowMain();
+            var addons = AddOnsOrComplain();
+            if (addons.Count == 0) return;
+
+            string temp = Path.Combine(Path.GetTempPath(), "MilkSuiteLog");
+            string error;
+            string staged;
+            Cursor = Cursors.WaitCursor;
+            try { staged = Updater.Stage(source, temp, out error); }
+            finally { Cursor = Cursors.Default; }
+            try
+            {
+                if (staged == null)
+                {
+                    MessageBox.Show(this, "Couldn't use " + Path.GetFileName(source) + ":\n\n" + error, AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                string version = Updater.StagedVersion(staged);
+                var targets = ChooseTargets(addons, version);
+                if (targets.Count == 0) return;
+
+                string where = string.Join("\n", targets.Select(a => "  " + a.Label + (a.Installed != null ? "  (now " + a.Installed + ")" : "  (not installed yet)")));
+                if (MessageBox.Show(this, "Install MilkSuite " + version + " into:\n" + where + "\n\n" +
+                        "Your MemeBoard sounds, pictures and converter list, and your GoldTrail pictures, are kept as they are, and the current version is backed up first.",
+                        AppName, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+                if (!WaitForWowToClose()) return;
+                foreach (var w in watched) DataBackup.Snapshot(dataBackupDir, w, true, "before update to " + version);
+
+                var lines = new List<string>();
+                bool allOk = true;
+                Cursor = Cursors.WaitCursor;
+                try
+                {
+                    foreach (var a in targets)
+                    {
+                        var r = Updater.Install(staged, a, backupDir);
+                        allOk &= r.Ok;
+                        lines.Add(r.Message);
+                        if (r.Ok && (r.KeptSounds > 0 || r.KeptImages > 0 || r.KeptLibrary))
+                            lines.Add("   Kept your MemeBoard files: " + r.KeptSounds + " sound(s), " + r.KeptImages + " picture(s)" +
+                                      (r.KeptLibrary ? " and your converter list" : "") + ".");
+                        if (r.Ok && r.KeptGoldPictures > 0)
+                            lines.Add("   Kept your GoldTrail picture(s): " + r.KeptGoldPictures + ".");
+                        if (r.Backup != null) lines.Add("   Backup of the old version: " + Path.GetFileName(r.Backup));
+                    }
+                }
+                finally { Cursor = Cursors.Default; }
+                PruneBackups();
+                SetStatus(lines[0]);
+                MessageBox.Show(this, string.Join("\n", lines) + (allOk ? "\n\nStart WoW and you're on the new version." : ""),
+                    AppName, MessageBoxButtons.OK, allOk ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                if (allOk) CopyOldMemeBoard(false, targets);
+            }
+            finally
+            {
+                try { Directory.Delete(temp, true); } catch { }
+            }
+        }
+
+        /// <summary>Offers to bring sounds and pictures over from the old MemeBoard and GoldTrail addon folders.</summary>
+        void CopyOldMemeBoard(bool asked, List<AddOnsFolder> only = null)
+        {
+            var addons = only ?? AddOnsOrComplain();
+            var withOld = addons.Where(a => (Updater.OldMemeBoardMedia(a) != null || Updater.OldGoldTrailMedia(a) != null)
+                                            && Directory.Exists(a.MilkSuite)).ToList();
+            if (withOld.Count == 0)
+            {
+                if (asked) MessageBox.Show(this, "There's no old MemeBoard or GoldTrail addon folder next to MilkSuite, so there's nothing to copy.",
+                    AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (!asked)
+            {
+                // only offer once per install (and set of old addons), and only if it would copy something
+                var key = string.Join("|", withOld.Select(a => a.Path +
+                    (Updater.OldMemeBoardMedia(a) != null ? "+meme" : "") + (Updater.OldGoldTrailMedia(a) != null ? "+gold" : "")));
+                if (settings.OfferedMemeCopy.Contains(key)) return;
+                settings.OfferedMemeCopy.Add(key);
+                settings.Save(settingsFile);
+            }
+            bool meme = withOld.Any(a => Updater.OldMemeBoardMedia(a) != null);
+            bool gold = withOld.Any(a => Updater.OldGoldTrailMedia(a) != null);
+            string which = meme && gold ? "MemeBoard and GoldTrail addon folders are" : (meme ? "MemeBoard addon folder is" : "GoldTrail addon folder is");
+            if (MessageBox.Show(this, "Your old " + which + " still there.\n\n" +
+                    "Copy " + (meme ? "the sounds and pictures" : "the pictures") + " into MilkSuite now? Files MilkSuite already has are left alone, " +
+                    "and nothing in the old folder is changed.", AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            var lines = new List<string>();
+            foreach (var a in withOld)
+            {
+                int n;
+                if (Updater.OldMemeBoardMedia(a) != null) lines.Add(a.Label + ": " + Updater.CopyOldMemeBoard(a, out n));
+                if (Updater.OldGoldTrailMedia(a) != null) lines.Add(a.Label + ": " + Updater.CopyOldGoldTrail(a, out n));
+            }
+            MessageBox.Show(this, string.Join("\n\n", lines), AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        // ------------------------------------------------------------------
+        // Saved-data backups (gold history, journey, MemeBoard triggers ...)
+        // ------------------------------------------------------------------
+        /// <summary>Copies the account's MilkSuite saved files if they changed, and warns if records vanished.</summary>
+        void BackUpData(Watched w)
+        {
+            var r = DataBackup.Snapshot(dataBackupDir, w);
+            if (r.Shrank.Count == 0) return;
+            string text = "Less MilkSuite data was saved than last time (" + w.Account + "):\n" + string.Join("\n", r.Shrank.Select(x => "  " + x)) +
+                          "\n\nIf you didn't clear this yourself, close WoW and use Data backups > Restore. The copy from before is kept.";
+            SetStatus("Warning: less MilkSuite data than last time (" + string.Join("; ", r.Shrank) + "). See Data backups.");
+            if (!Visible || !ContainsFocus)
+                tray.ShowBalloonTip(10000, "MilkSuite: saved data got smaller", string.Join("; ", r.Shrank), ToolTipIcon.Warning);
+            BeginInvoke((Action)(() => MessageBox.Show(this, text, AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning)));
+        }
+
+        void BackUpDataNow()
+        {
+            if (watched.Count == 0) { AddOnsOrComplain(); return; }
+            var lines = new List<string>();
+            foreach (var w in watched)
+            {
+                var r = DataBackup.Snapshot(dataBackupDir, w, true, "manual");
+                lines.Add(w.Account + ": " + (r.Error != null ? "couldn't back up (" + r.Error + ")" :
+                          r.Saved != null ? "saved " + r.Saved.When.ToString("HH:mm:ss") : "no MilkSuite files yet"));
+            }
+            MessageBox.Show(this, string.Join("\n", lines), AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        void RestoreData()
+        {
+            if (watched.Count == 0) { AddOnsOrComplain(); return; }
+            using (var f = new Form())
+            {
+                f.Text = "Restore MilkSuite saved data";
+                f.Icon = Icon; f.Font = Font;
+                f.StartPosition = FormStartPosition.CenterParent;
+                f.ClientSize = new Size(760, 420);
+                f.MinimizeBox = false; f.MaximizeBox = false;
+                var top = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 36, Padding = new Padding(6) };
+                var acct = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 300 };
+                foreach (var w in watched) acct.Items.Add(w.Account);
+                top.Controls.Add(new Label { Text = "Account", AutoSize = true, Margin = new Padding(3, 7, 3, 3) });
+                top.Controls.Add(acct);
+                var list = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false };
+                var info = new Label { Dock = DockStyle.Bottom, Height = 54, Padding = new Padding(8, 4, 8, 4) };
+                var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 40, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(6) };
+                var ok = new Button { Text = "Restore this one", AutoSize = true, Enabled = false };
+                var cancel = new Button { Text = "Close", DialogResult = DialogResult.Cancel, AutoSize = true };
+                buttons.Controls.Add(cancel); buttons.Controls.Add(ok);
+                acct.SelectedIndexChanged += (s, e) =>
+                {
+                    list.Items.Clear();
+                    foreach (var snap in DataBackup.List(dataBackupDir, watched[acct.SelectedIndex])) list.Items.Add(snap);
+                    info.Text = list.Items.Count == 0 ? "No backups for this account yet. They're made each time WoW saves (log out or /reload)." : "";
+                };
+                list.SelectedIndexChanged += (s, e) =>
+                {
+                    var snap = list.SelectedItem as DataSnapshot;
+                    ok.Enabled = snap != null;
+                    info.Text = snap == null ? "" : "In this backup: " + DataBackup.Summary(snap);
+                };
+                ok.Click += (s, e) =>
+                {
+                    var snap = list.SelectedItem as DataSnapshot;
+                    if (snap == null) return;
+                    var w = watched[acct.SelectedIndex];
+                    if (MessageBox.Show(f, "Put back MilkSuite's saved data from " + snap.When.ToString("yyyy-MM-dd HH:mm") + " for " + w.Account + "?\n\n" +
+                            "What's there now is backed up first, so you can undo this.", AppName, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+                    if (!WaitForWowToClose()) return;
+                    bool done;
+                    string msg = DataBackup.Restore(dataBackupDir, w, snap, out done);
+                    MessageBox.Show(f, msg, AppName, MessageBoxButtons.OK, done ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                    acct.SelectedIndex = acct.SelectedIndex; // refresh the list
+                    list.Items.Clear();
+                    foreach (var x in DataBackup.List(dataBackupDir, w)) list.Items.Add(x);
+                };
+                f.Controls.Add(list); f.Controls.Add(top); f.Controls.Add(info); f.Controls.Add(buttons);
+                f.CancelButton = cancel;
+                acct.SelectedIndex = 0;
+                f.ShowDialog(this);
+            }
+        }
+
+        void PruneBackups()
+        {
+            try
+            {
+                foreach (var f in new DirectoryInfo(backupDir).GetFiles("*.zip").OrderByDescending(f => f.CreationTimeUtc).Skip(10))
+                    f.Delete();
+            }
+            catch { }
+        }
+
+        static void OpenFolder(string dir)
+        {
+            try { Directory.CreateDirectory(dir); Process.Start("explorer.exe", "\"" + dir + "\""); } catch { }
+        }
+    }
+
+    /// <summary>"Start with Windows" (HKCU Run key, starts in the tray).</summary>
+    public static class Startup
+    {
+        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
+        public static bool IsOn()
+        {
+            try
+            {
+                using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey))
+                    return k != null && k.GetValue(MainForm.AppName) != null;
+            }
+            catch { return false; }
+        }
+
+        public static void Set(bool on)
+        {
+            try
+            {
+                using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey))
+                {
+                    if (on) k.SetValue(MainForm.AppName, "\"" + Application.ExecutablePath + "\" --tray");
+                    else k.DeleteValue(MainForm.AppName, false);
+                }
+            }
+            catch { }
+        }
+    }
+}

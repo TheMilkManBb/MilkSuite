@@ -1,0 +1,4 @@
+Put your own picture for the end of the graph line here.
+- 32-bit TGA (or BLP), sides a power of two: 32x32, 64x64, 128x128...
+- Then in MilkSuite > GoldTrail > Settings > "Or your own", type the file name without the extension, e.g. mypic
+- Restart the game fully (not just /reload) after adding a new file.

@@ -1,41 +1,15 @@
 ## Interface: 16001
 ## Title: |cffffffffMilk|r|cff40c0ffSuite|r
-## Notes: Threat Callouts, MilkMans Buffer, MilkMan-ager, MilkMan's Journey, MemeBoard, GoldTrail and Whatsit4 in one addon, with one tabbed settings window. Type /milk
+## Notes: The core of MilkSuite: one tabbed settings window (/milk) for Threat Callouts, MilkMans Buffer, MilkMan-ager, MilkMan's Journey, MemeBoard, GoldTrail, Whatsit4 and FrameTune. Each of those is its own addon in this list and can be turned on or off.
 ## Author: MilkMan
-## Version: 1.4.0
-## SavedVariables: MilkSuiteDB, MilkSuite_ThreatDB, MilkSuite_BufferDB, MilkSuite_BufferPlayers, MilkSuite_ManagerDB, MilkSuite_MemeDB, MilkSuite_GoldDB, MilkSuite_WhatsitDB, MilkSuite_Log
+## Version: 1.7.0
+## SavedVariables: MilkSuiteDB, MilkSuite_ThreatDB, MilkSuite_BufferDB, MilkSuite_BufferPlayers, MilkSuite_ManagerDB, MilkSuite_MemeDB, MilkSuite_GoldDB, MilkSuite_WhatsitDB, MilkSuite_Log, MilkSuite_FrameTuneDB
 ## SavedVariablesPerCharacter: MilkSuite_JourneyDB
+## X-MilkSuite-Parts: MilkSuite_Threat, MilkSuite_Buffer, MilkSuite_Manager, MilkSuite_Journey, MilkSuite_MemeBoard, MilkSuite_GoldTrail, MilkSuite_Whatsit, MilkSuite_FrameTune
 ## IconTexture: Interface\Icons\INV_Drink_Milk_01
+## X-MilkSuite-Core: yes. Owns every SavedVariable of every module, so turning a module off or splitting it never moves your data.
 
 Core.lua
 Widgets.lua
-
-Modules\ThreatCallouts.lua
-Modules\ThreatCallouts_UI.lua
-
-Modules\Buffer.lua
-Modules\Buffer_UI.lua
-
-Modules\Manager.lua
-
-Modules\Journey\Core.lua
-Modules\Journey\MapOverlay.lua
-Modules\Journey\Timeline.lua
-Modules\Journey\MinimapButton.lua
-Modules\Journey\Debug.lua
-Modules\Journey\Journey_UI.lua
-
 Media\MemeBoard\Library.lua
-Modules\MemeBoard\MemeBoard.lua
-Modules\MemeBoard\MemeBoard_UI.lua
-
-Modules\GoldTrail\Core.lua
-Modules\GoldTrail\AutoNotes.lua
-Modules\GoldTrail\Widgets.lua
-Modules\GoldTrail\Graph.lua
-Modules\GoldTrail\UI.lua
-
-Modules\Whatsit\Whatsit_Data.lua
-Modules\Whatsit\Whatsit.lua
-
 UI\MainWindow.lua

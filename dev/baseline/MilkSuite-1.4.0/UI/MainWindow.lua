@@ -1,0 +1,610 @@
+--[[
+    MilkSuite - UI/MainWindow.lua
+    The one settings window: tabs down the left (General, one per module,
+    Debug), the MilkSuite minimap button, the Interface Options entry and
+    the /milk command.
+]]
+
+local _, Suite = ...
+local W = Suite.W
+
+local WIN_W, WIN_H = 900, 580
+local NAV_W        = 146
+
+local window, content
+local navButtons, pages = {}, {}
+local current
+local minimapButton
+
+local TABS  -- built in CreateWindow: { key, label, icon, module }
+
+local MODULE_INFO = {
+    threat  = { desc = "Calls out group members who pull aggro off you, or are about to. For tanks.",
+                cmd = "/tc", onLabel = "Enabled" },
+    buffer  = { desc = "Watches group buffs and debuffs and asks the right player to fix them.",
+                cmd = "/mmb", onLabel = "Enabled" },
+    manager = { desc = "Clickable Cooldown Manager icons, and a marquee when a cooldown is ready.",
+                cmd = "/milkman", onLabel = "Enabled" },
+    journey = { desc = "Draws your path and deaths on the world map, with a replay timeline. Saved per character.",
+                cmd = "/mmj", onLabel = "Recording" },
+    meme    = { desc = "Plays your own sounds and pops up your own pictures when things happen in game.",
+                cmd = "/mb", onLabel = "Enabled" },
+    gold    = { desc = "Tracks your gold: gains and losses, gold per played hour, where it came from, and a graph with notes.",
+                cmd = "/gold", onLabel = "Tracking" },
+    whatsit = { desc = "Hold Shift over a reagent to see which recipes use it, and which of them you know.",
+                cmd = "/whatsit", onLabel = "Enabled" },
+}
+
+local TAB_ALIASES = {
+    general = "general", gen = "general", main = "general",
+    threat = "threat", tc = "threat", threatcallouts = "threat", threats = "threat",
+    buffer = "buffer", buff = "buffer", buffs = "buffer", mmb = "buffer",
+    manager = "manager", mmgr = "manager", milkman = "manager", cooldowns = "manager", cd = "manager",
+    journey = "journey", mmj = "journey", map = "journey",
+    meme = "meme", memeboard = "meme", mb = "meme", memes = "meme", sounds = "meme",
+    gold = "gold", goldtrail = "gold", gtrail = "gold", money = "gold",
+    whatsit = "whatsit", whatsit4 = "whatsit", wsit = "whatsit", recipes = "whatsit",
+    debug = "debug", log = "debug",
+}
+
+local function OnOff(v) return v and "|cff40ff40on|r" or "|cffff4040off|r" end
+
+------------------------------------------------------------------------
+-- Refreshing
+------------------------------------------------------------------------
+local function RefreshNav()
+    for _, t in ipairs(TABS) do
+        local b = navButtons[t.key]
+        local label = t.label
+        if t.module and t.module.IsEnabled and not t.module.IsEnabled() then
+            label = "|cff888888" .. label .. "|r"
+        elseif t.key == current then
+            label = "|cff40ff40" .. label .. "|r"
+        end
+        b:SetText(label)
+        if t.key == current then b:LockHighlight() else b:UnlockHighlight() end
+        if b.icon then b.icon:SetDesaturated(t.module and t.module.IsEnabled and not t.module.IsEnabled()) end
+    end
+end
+
+-- Refresh the tab that is showing. With onlyTab, only if that tab is showing.
+function Suite:RefreshWindow(onlyTab)
+    if not window or not window:IsShown() or not current then return end
+    if onlyTab and onlyTab ~= current then return end
+    local page = pages[current]
+    if page then
+        W.RefreshPage(page)
+        if page.module and page.module.RefreshPage then
+            Suite:SafeCall(page.module.title or current, page.module.RefreshPage)
+        end
+    end
+    RefreshNav()
+    if minimapButton then minimapButton.icon:SetDesaturated(false) end
+end
+
+------------------------------------------------------------------------
+-- Pages
+------------------------------------------------------------------------
+local function ModuleHeader(page, t)
+    local info = MODULE_INFO[t.key] or {}
+    local icon = page:CreateTexture(nil, "ARTWORK")
+    icon:SetTexture(t.icon)
+    icon:SetSize(32, 32)
+    icon:SetPoint("TOPLEFT", 0, 0)
+    local title = W.Label(page, t.module.title or t.label, "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", icon, "TOPRIGHT", 8, -1)
+    local desc = W.Label(page, "|cffaaaaaa" .. (info.desc or "") .. "|r", "GameFontHighlightSmall", 440)
+    desc:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
+
+    local cb = W.Check(page, info.onLabel or "Enabled", "Turn this module on or off.",
+        function() return t.module.IsEnabled and t.module.IsEnabled() end,
+        function(v) if t.module.SetEnabled then t.module.SetEnabled(v) end end)
+    cb:SetPoint("TOPRIGHT", page, "TOPRIGHT", -cb.label:GetStringWidth() - 6, -2)
+    if info.cmd then
+        local cmd = W.Label(page, "|cff888888" .. info.cmd .. "|r", "GameFontHighlightSmall")
+        cmd:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, -28)
+    end
+
+    local line = page:CreateTexture(nil, "ARTWORK")
+    W.SetColor(line, 1, 1, 1, 0.12)
+    line:SetHeight(1)
+    line:SetPoint("TOPLEFT", 0, -40)
+    line:SetPoint("TOPRIGHT", 0, -40)
+end
+
+local function BuildGeneral(page)
+    local y = 0
+    W.Header(page, "Modules", 0, y, 710)
+    y = -22
+    for _, key in ipairs(Suite.MODULE_ORDER) do
+        local ns = Suite.modules[key]
+        if ns then
+            local info = MODULE_INFO[key] or {}
+            local icon = page:CreateTexture(nil, "ARTWORK")
+            icon:SetTexture(ns.icon)
+            icon:SetSize(24, 24)
+            icon:SetPoint("TOPLEFT", 4, y)
+            local name = W.Label(page, ns.title or key, "GameFontNormal")
+            name:SetPoint("LEFT", icon, "RIGHT", 8, 0)
+            local cb = W.Check(page, info.onLabel or "Enabled", "Turn " .. (ns.title or key) .. " on or off.",
+                function() return ns.IsEnabled and ns.IsEnabled() end,
+                function(v) if ns.SetEnabled then ns.SetEnabled(v) end end, 200, y)
+            local status = W.LiveText(page, "GameFontHighlightSmall", 230, function()
+                local lines = ns.GetStatusLines and ns.GetStatusLines()
+                return "|cffaaaaaa" .. ((lines and lines[1]) or "") .. "|r"
+            end)
+            status:SetPoint("TOPLEFT", 300, y - 6)
+            status:SetWordWrap(false)
+            local open = W.Button(page, "Settings", 70, 22, function() Suite:Open(key) end)
+            open:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, y - 1)
+            y = y - 32
+        end
+    end
+
+    y = y - 10
+    W.Header(page, "MilkSuite", 0, y, 710)
+    y = y - 18
+    W.Check(page, "Show the MilkSuite minimap button", "Left-click opens this window, right-click opens your journey map.",
+        function() return not Suite.db.minimap.hide end,
+        function(v) Suite.db.minimap.hide = not v; Suite:UpdateMinimapButton() end, 0, y)
+    W.Check(page, "Also show each module's own minimap button", "The old per-addon buttons (Threat Callouts, Buffer, Journey, GoldTrail's coin).",
+        function() return Suite.db.moduleButtons end,
+        function(v) Suite.db.moduleButtons = v; Suite:ApplyModuleButtons() end, 0, y - 24)
+    W.Check(page, "Open this window when I log in", nil,
+        function() return Suite.db.openOnLogin end,
+        function(v) Suite.db.openOnLogin = v end, 0, y - 48)
+
+    W.Slider(page, function(v) return ("Window size: %d%%"):format(v * 100 + 0.5) end,
+        "Scale of this window.", 0.7, 1.3, 0.05, 220,
+        function() return Suite.db.scale end,
+        function(v) Suite.db.scale = v; if window then window:SetScale(v) end end, 340, y - 16)
+    local resetPos = W.Button(page, "Reset window position", 160, 22, function()
+        Suite.db.pos = nil
+        Suite.db.scale = 1
+        window:SetScale(1)
+        window:ClearAllPoints()
+        window:SetPoint("CENTER")
+        Suite:RefreshWindow()
+    end)
+    resetPos:SetPoint("TOPLEFT", 370, y - 56)
+
+    y = y - 86
+    W.Header(page, "Chat commands", 0, y, 710)
+    local cmds = W.Label(page,
+        "|cffffff00/milk|r  open or close this window   (|cffffff00/milk debug|r, |cffffff00/milk journey|r ... open a tab)\n" ..
+        "|cffffff00/tc|r  Threat Callouts     |cffffff00/mmb|r  MilkMans Buffer     " ..
+        "|cffffff00/milkman|r or |cffffff00/mmgr|r  MilkMan-ager     |cffffff00/mmj|r or |cffffff00/journey|r  MilkMan's Journey     " ..
+        "|cffffff00/mb|r  MemeBoard     |cffffff00/gold|r  GoldTrail     |cffffff00/whatsit|r  Whatsit4\n" ..
+        "|cffaaaaaaEach one opens its tab here. Add |r|cffffff00help|r|cffaaaaaa to list its chat commands, e.g. /tc help.|r",
+        "GameFontHighlightSmall", 710)
+    cmds:SetPoint("TOPLEFT", 4, y - 20)
+    cmds:SetSpacing(3)
+
+    local legacy = W.LiveText(page, "GameFontHighlightSmall", 610, function()
+        local list = Suite:LoadedLegacy()
+        if #list == 0 then return "" end
+        local names = {}
+        for _, L in ipairs(list) do names[#names + 1] = L.title end
+        return "|cffff8040The old separate addons are still turned on: " .. table.concat(names, ", ") ..
+            ". Turn them off in the AddOns list (or click below) so nothing runs twice.|r"
+    end)
+    legacy:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 30)
+    local legacyBtn = W.Button(page, "Turn off old addons & reload", 200, 22, function() Suite:DisableLegacy() end)
+    legacyBtn:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 0)
+    W.Register(page, function() legacyBtn:SetShown(#Suite:LoadedLegacy() > 0) end)
+
+    local ver = W.Label(page, "|cff888888MilkSuite v" .. Suite.VERSION .. "|r", "GameFontHighlightSmall")
+    ver:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 4)
+    page.liveRefresh = true
+end
+
+StaticPopupDialogs["MILKSUITE_RESET_ALL"] = {
+    text = "MilkSuite: reset the settings of every module to their defaults?\n\n" ..
+           "Your journey, remembered players, tank list, MemeBoard triggers and gold history are kept.",
+    button1 = YES or "Yes",
+    button2 = NO or "No",
+    OnAccept = function() Suite:ResetAllSettings() end,
+    timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
+
+function Suite:ResetAllSettings()
+    self:EachModule(function(ns)
+        if ns.ResetSettings then self:SafeCall(ns.title or ns.key, ns.ResetSettings) end
+    end)
+    local keep = { imported = self.db.imported, minimap = self.db.minimap, lastTab = self.db.lastTab }
+    for k in pairs(self.db) do self.db[k] = nil end
+    for k, v in pairs(keep) do self.db[k] = v end
+    self.CopyDefaults(self.DeepCopy(self.DEFAULTS), self.db)
+    if window then window:SetScale(1) end
+    self:ApplyModuleButtons()
+    self:Log("Suite", "all settings reset to defaults")
+    self:Print("all settings reset to defaults.")
+    self:RefreshWindow()
+end
+
+local function BuildDebug(page)
+    W.Header(page, "Debug", 0, 0, 710)
+    W.Check(page, "Debug logging", "Record extra detail from the modules in the log below. Errors are always recorded.",
+        function() return Suite.db.debug end, function(v) Suite.db.debug = v end, 0, -18)
+    W.Check(page, "Print debug lines & errors in chat", nil,
+        function() return Suite.db.debugChat end, function(v) Suite.db.debugChat = v end, 150, -18)
+    W.Check(page, "Save the log for the MilkSuite Log app",
+        "Keeps the log in WTF\\Account\\<account>\\SavedVariables\\MilkSuite.lua. WoW writes that file when you " ..
+        "reload, log out or exit, and the MilkSuite Log desktop app collects it into one file you can share.",
+        function() return Suite.db.saveLog ~= false end, function(v) Suite.db.saveLog = v end, 372, -18)
+
+    W.Header(page, "Module status", 0, -50, 710)
+    local status = W.LiveText(page, "GameFontHighlightSmall", 610, function()
+        local out = {}
+        local client = select(4, GetBuildInfo())
+        out[#out + 1] = ("|cffaaaaaaMilkSuite v%s   Game interface %s   Player %s|r"):format(
+            Suite.VERSION, tostring(client), UnitName("player") or "?")
+        Suite:EachModule(function(ns, key)
+            local errs = Suite.errors[ns.title] or 0
+            local short = ({ threat = "Threat", buffer = "Buffer", manager = "Manager", journey = "Journey", meme = "MemeBoard" })[key]
+            errs = errs + (short and Suite.errors[short] or 0)
+            out[#out + 1] = ("|cffffd100%s|r  %s%s"):format(ns.title or key,
+                OnOff(ns.IsEnabled and ns.IsEnabled()),
+                errs > 0 and ("   |cffff5050" .. errs .. " error" .. (errs == 1 and "" or "s") .. "|r") or "")
+            local ok, lines = pcall(function() return ns.GetStatusLines and ns.GetStatusLines() or {} end)
+            if ok then
+                for _, l in ipairs(lines) do out[#out + 1] = "     " .. l end
+            else
+                out[#out + 1] = "     |cffff5050status failed: " .. tostring(lines) .. "|r"
+            end
+        end)
+        local legacy = Suite:LoadedLegacy()
+        if #legacy > 0 then
+            local names = {}
+            for _, L in ipairs(legacy) do names[#names + 1] = L.addon end
+            out[#out + 1] = "|cffff8040Old addons still loaded: " .. table.concat(names, ", ") .. "|r"
+        end
+        return table.concat(out, "\n")
+    end)
+    status:SetPoint("TOPLEFT", 4, -68)
+    status:SetSpacing(2)
+    page.liveRefresh = true
+
+    -- Log (an edit box, so it can be selected and copied)
+    W.Header(page, "Log", 0, -292, 710)
+    local scroll = W.TryCreate("ScrollFrame", "MilkSuiteLogScroll", page, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", 4, -312)
+    scroll:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -26, 30)
+    local bg = page:CreateTexture(nil, "BACKGROUND")
+    bg:SetPoint("TOPLEFT", scroll, -4, 4)
+    bg:SetPoint("BOTTOMRIGHT", scroll, 24, -4)
+    W.SetColor(bg, 0, 0, 0, 0.4)
+
+    local box = CreateFrame("EditBox", nil, scroll)
+    box:SetMultiLine(true)
+    box:SetAutoFocus(false)
+    box:SetFontObject("GameFontHighlightSmall")
+    box:SetWidth(570)
+    box:SetScript("OnEscapePressed", box.ClearFocus)
+    -- read-only: put the log back if the text is edited
+    box:SetScript("OnTextChanged", function(self, userInput)
+        if userInput then page.UpdateLog() end
+    end)
+    scroll:SetScrollChild(box)
+
+    function page.UpdateLog()
+        if #Suite.log == 0 then
+            box:SetText("Nothing logged yet.")
+        else
+            box:SetText(table.concat(Suite.log, "\n"))
+        end
+        if scroll.UpdateScrollChildRect then scroll:UpdateScrollChildRect() end
+        C_Timer.After(0, function()
+            local max = scroll:GetVerticalScrollRange() or 0
+            scroll:SetVerticalScroll(max)
+        end)
+    end
+    Suite.OnLogChanged = function()
+        if page:IsVisible() then page.UpdateLog() end
+    end
+    page:SetScript("OnShow", page.UpdateLog)
+
+    local clear = W.Button(page, "Clear log", 80, 22, function()
+        wipe(Suite.log)
+        wipe(Suite.errors)
+        Suite:ClearSavedLog()
+        page.UpdateLog()
+        Suite:RefreshWindow()
+    end)
+    clear:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 0)
+    W.Tooltip(clear, "Clear log", "Empties this log and the saved one. The MilkSuite Log app keeps everything it already collected.")
+    local selectBtn = W.Button(page, "Select all", 80, 22, function()
+        box:SetFocus()
+        box:HighlightText()
+    end)
+    selectBtn:SetPoint("LEFT", clear, "RIGHT", 6, 0)
+    W.Tooltip(selectBtn, "Select all", "Selects the whole log. Then press Ctrl+C to copy it.")
+    local send = W.Button(page, "Send to app", 100, 22, function() ReloadUI() end)
+    send:SetPoint("LEFT", selectBtn, "RIGHT", 6, 0)
+    W.Tooltip(send, "Send to the MilkSuite Log app",
+        "Reloads the UI so WoW writes the log to disk, and the app picks it up. Same as /reload or /milk sendlog.")
+
+    local reload = W.Button(page, "Reload UI", 80, 22, function() ReloadUI() end)
+    reload:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
+    local resetAll = W.Button(page, "Reset all settings", 120, 22, function() StaticPopup_Show("MILKSUITE_RESET_ALL") end)
+    resetAll:SetPoint("RIGHT", reload, "LEFT", -6, 0)
+    W.Tooltip(resetAll, "Reset all settings", "Every module back to its default settings. Your journey, remembered players, tank list, MemeBoard triggers and gold history are kept.")
+end
+
+local function GetPage(t)
+    if pages[t.key] then return pages[t.key] end
+    local page = CreateFrame("Frame", nil, content)
+    page:SetAllPoints(content)
+    page.title = t.label
+    page:Hide()
+    pages[t.key] = page
+
+    local ok, err
+    if t.key == "general" then
+        ok, err = pcall(BuildGeneral, page)
+    elseif t.key == "debug" then
+        ok, err = pcall(BuildDebug, page)
+    else
+        ModuleHeader(page, t)
+        local inner = CreateFrame("Frame", nil, page)
+        inner:SetPoint("TOPLEFT", 0, -50)
+        inner:SetPoint("BOTTOMRIGHT", 0, 0)
+        page.module = t.module
+        page.inner = inner
+        if t.module.BuildPage then
+            ok, err = pcall(t.module.BuildPage, inner)
+            -- the module's widgets registered on `inner`; refresh both
+            local refreshers = inner.refreshers
+            if refreshers then
+                for _, fn in ipairs(refreshers) do W.Register(page, fn) end
+            end
+            page.liveRefresh = inner.liveRefresh
+        else
+            ok, err = false, "this module has no settings page"
+        end
+    end
+    if not ok then
+        Suite:Error(t.label, "page failed to build: " .. tostring(err))
+        local msg = W.Label(page, "|cffff5050This tab failed to build:|r\n" .. tostring(err) ..
+            "\n\nSee the Debug tab for details.", "GameFontHighlight", 600)
+        msg:SetPoint("TOPLEFT", 0, -60)
+    end
+    return page
+end
+
+local function ShowTab(key)
+    local tab
+    for _, t in ipairs(TABS) do if t.key == key then tab = t end end
+    if not tab then tab = TABS[1] end
+    current = tab.key
+    Suite.db.lastTab = current
+    for k, p in pairs(pages) do if k ~= current then p:Hide() end end
+    GetPage(tab):Show()
+    Suite:RefreshWindow()
+end
+
+------------------------------------------------------------------------
+-- Window
+------------------------------------------------------------------------
+local function CreateWindow()
+    TABS = { { key = "general", label = "General", icon = "Interface\\Icons\\INV_Drink_Milk_01" } }
+    for _, key in ipairs(Suite.MODULE_ORDER) do
+        local ns = Suite.modules[key]
+        if ns then
+            local label = ({ threat = "Threat Callouts", buffer = "Buffer", manager = "MilkMan-ager",
+                             journey = "Milkman's Journey", meme = "MemeBoard" })[key] or ns.title
+            TABS[#TABS + 1] = { key = key, label = label, icon = ns.icon, module = ns }
+        end
+    end
+    TABS[#TABS + 1] = { key = "debug", label = "Debug", icon = "Interface\\Icons\\INV_Misc_Gear_01" }
+
+    local f, templated = W.TryCreate("Frame", "MilkSuiteFrame", UIParent, "BasicFrameTemplateWithInset")
+    f:SetSize(WIN_W, WIN_H)
+    if not templated then
+        local bg = f:CreateTexture(nil, "BACKGROUND")
+        W.SetColor(bg, 0.05, 0.05, 0.07, 0.94)
+        bg:SetAllPoints()
+        local bar = f:CreateTexture(nil, "ARTWORK")
+        W.SetColor(bar, 0.1, 0.3, 0.45, 0.9)
+        bar:SetPoint("TOPLEFT"); bar:SetPoint("TOPRIGHT"); bar:SetHeight(24)
+        local close = W.TryCreate("Button", nil, f, "UIPanelCloseButton")
+        close:SetSize(24, 24)
+        close:SetPoint("TOPRIGHT", 2, 2)
+        if not close:GetNormalTexture() then
+            close:SetNormalTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Up")
+            close:SetPushedTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Down")
+            close:SetHighlightTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Highlight", "ADD")
+        end
+        close:SetScript("OnClick", function() f:Hide() end)
+    end
+    f:SetFrameStrata("DIALOG")
+    f:SetToplevel(true)
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local point, _, relPoint, x, y = self:GetPoint()
+        Suite.db.pos = { point, relPoint, x, y }
+    end)
+    local p = Suite.db.pos
+    if p then f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else f:SetPoint("CENTER") end
+    f:SetScale(Suite.db.scale or 1)
+    f:Hide()
+    tinsert(UISpecialFrames, "MilkSuiteFrame")  -- Escape closes it
+
+    local title = f.TitleText or f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    if not f.TitleText then title:SetPoint("TOP", 0, -5) end
+    title:SetText("|cffffffffMilk|r|cff40c0ffSuite|r")
+
+    -- left navigation
+    local navBg = f:CreateTexture(nil, "BORDER")
+    W.SetColor(navBg, 0, 0, 0, 0.25)
+    navBg:SetPoint("TOPLEFT", 8, -28)
+    navBg:SetPoint("BOTTOMLEFT", 8, 8)
+    navBg:SetWidth(NAV_W + 8)
+
+    local y = -36
+    for i, t in ipairs(TABS) do
+        if t.key == "debug" then y = y - 12 end  -- small gap before Debug
+        local b = W.Button(f, t.label, NAV_W - 4, 26, function() ShowTab(t.key) end)
+        b:SetPoint("TOPLEFT", 12, y)
+        local fs = b:GetFontString()
+        if fs then
+            fs:ClearAllPoints()
+            fs:SetPoint("LEFT", 28, 0)
+            fs:SetJustifyH("LEFT")
+        end
+        local icon = b:CreateTexture(nil, "OVERLAY")
+        icon:SetTexture(t.icon)
+        icon:SetSize(18, 18)
+        icon:SetPoint("LEFT", 6, 0)
+        b.icon = icon
+        navButtons[t.key] = b
+        y = y - 30
+        if i == 1 then y = y - 8 end         -- small gap after General
+    end
+
+    content = CreateFrame("Frame", nil, f)
+    content:SetPoint("TOPLEFT", NAV_W + 26, -36)
+    content:SetPoint("BOTTOMRIGHT", -16, 14)
+
+    -- live refresh for status lines on the showing tab
+    local tick = 0
+    f:SetScript("OnUpdate", function(_, elapsed)
+        tick = tick + elapsed
+        if tick < 0.5 then return end
+        tick = 0
+        local page = current and pages[current]
+        if page and page.liveRefresh then Suite:RefreshWindow() end
+    end)
+    f:SetScript("OnShow", function() Suite:RefreshWindow() end)
+
+    window = f
+end
+
+function Suite:Open(tab)
+    if not self.db then return end
+    if not window then
+        local ok, err = pcall(CreateWindow)
+        if not ok then
+            window = nil
+            self:Error("Window", "failed to build: " .. tostring(err))
+            self:Print("|cffff5050the settings window failed to build: " .. tostring(err) .. "|r")
+            return
+        end
+    end
+    window:Show()
+    ShowTab(TAB_ALIASES[tab or ""] or tab or self.db.lastTab or "general")
+end
+
+function Suite:Hide()
+    if window then window:Hide() end
+end
+
+-- Opens the window on `tab`; closes it if it's already showing that tab.
+function Suite:Toggle(tab)
+    if window and window:IsShown() and (not tab or current == (TAB_ALIASES[tab] or tab)) then
+        window:Hide()
+    else
+        self:Open(tab)
+    end
+end
+
+------------------------------------------------------------------------
+-- MilkSuite minimap button
+------------------------------------------------------------------------
+function Suite:UpdateMinimapButton()
+    if minimapButton then minimapButton:SetShown(not self.db.minimap.hide) end
+end
+
+local function CreateMinimapButton()
+    minimapButton = W.MinimapButton({
+        name = "MilkSuiteMinimapButton",
+        icon = "Interface\\Icons\\INV_Drink_Milk_01",
+        getAngle = function() return Suite.db.minimap.angle end,
+        setAngle = function(a) Suite.db.minimap.angle = a end,
+        onClick = function(button)
+            if button == "RightButton" then
+                local j = Suite.modules.journey
+                if j and j.MMJ and j.MMJ.db then
+                    Suite:Hide()
+                    j.MMJ:OpenJourney()
+                end
+            else
+                Suite:Toggle()
+            end
+        end,
+        onTooltip = function(tt)
+            tt:SetText("|cffffffffMilk|r|cff40c0ffSuite|r")
+            Suite:EachModule(function(ns)
+                tt:AddDoubleLine(ns.title or ns.key, OnOff(ns.IsEnabled and ns.IsEnabled()), 1, 1, 1)
+            end)
+            tt:AddLine(" ")
+            tt:AddLine("|cffffff00Left-click|r settings", 0.8, 0.8, 0.8)
+            tt:AddLine("|cffffff00Right-click|r replay your journey", 0.8, 0.8, 0.8)
+            tt:AddLine("|cffffff00Drag|r move this button", 0.8, 0.8, 0.8)
+        end,
+    })
+    Suite:UpdateMinimapButton()
+end
+
+------------------------------------------------------------------------
+-- Interface Options > AddOns entry (a button that opens the window)
+------------------------------------------------------------------------
+local function RegisterOptionsPanel()
+    local panel = CreateFrame("Frame")
+    panel.name = "MilkSuite"
+    local t = W.Label(panel, "MilkSuite", "GameFontNormalLarge")
+    t:SetPoint("TOPLEFT", 16, -16)
+    local d = W.Label(panel, "Threat Callouts, MilkMans Buffer, MilkMan-ager, MilkMan's Journey and MemeBoard.", "GameFontHighlight")
+    d:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -8)
+    local b = W.Button(panel, "Open settings", 140, 24, function()
+        if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+        if InterfaceOptionsFrame and InterfaceOptionsFrame:IsShown() then HideUIPanel(InterfaceOptionsFrame) end
+        Suite:Open()
+    end)
+    b:SetPoint("TOPLEFT", d, "BOTTOMLEFT", 0, -12)
+
+    if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
+        local cat = Settings.RegisterCanvasLayoutCategory(panel, panel.name)
+        Settings.RegisterAddOnCategory(cat)
+    elseif InterfaceOptions_AddCategory then
+        InterfaceOptions_AddCategory(panel)
+    end
+end
+
+-- Called by Core.lua once everything has loaded.
+function Suite.InitUI()
+    Suite:SafeCall("Window", CreateMinimapButton)
+    Suite:SafeCall("Window", RegisterOptionsPanel)
+end
+
+------------------------------------------------------------------------
+-- /milk
+------------------------------------------------------------------------
+SLASH_MILKSUITE1 = "/milk"
+SLASH_MILKSUITE2 = "/milksuite"
+SlashCmdList["MILKSUITE"] = function(msg)
+    msg = (msg or ""):lower():match("^%s*(.-)%s*$")
+    if msg == "" then
+        Suite:Toggle()
+    elseif msg == "help" then
+        Suite:Print("/milk - open or close the settings window")
+        Suite:Print("/milk general | threat | buffer | manager | journey | meme | debug - open a tab")
+        Suite:Print("/milk minimap - show or hide the MilkSuite minimap button")
+        Suite:Print("/milk sendlog - reload so the MilkSuite Log app gets the latest log")
+    elseif msg == "sendlog" then
+        ReloadUI()
+    elseif msg == "minimap" then
+        Suite.db.minimap.hide = not Suite.db.minimap.hide
+        Suite:UpdateMinimapButton()
+        Suite:Print("minimap button " .. (Suite.db.minimap.hide and "hidden" or "shown") .. ".")
+    elseif TAB_ALIASES[msg] then
+        Suite:Open(TAB_ALIASES[msg])
+    else
+        Suite:Print("unknown option '" .. msg .. "'. Type /milk help.")
+    end
+end

@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: |cffffffffMilk|r|cff40c0ffSuite|r MilkMan-ager
+## Notes: Clickable Cooldown Manager icons, and a marquee when a cooldown is ready. Part of MilkSuite (/milk).
+## Author: MilkMan
+## Version: 1.7.0
+## IconTexture: Interface\Icons\Ability_Warrior_PunishingBlow
+## Group: MilkSuite
+## Dependencies: MilkSuite
+## X-MilkSuite-Module: manager
+## X-MilkSuite-Data: kept by the MilkSuite core addon (see its Core.lua, DATA). Never declare SavedVariables here.
+
+Manager.lua

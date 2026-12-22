@@ -1,0 +1,20 @@
+## Interface: 16001
+## Title: |cffffffffMilk|r|cff40c0ffSuite|r FrameTune
+## Notes: Performance monitor (FPS, latency, hitches), graphics tips, optional auto tuning toward a target FPS, and every hidden graphics setting. Part of MilkSuite (/milk).
+## Author: MilkMan
+## Version: 1.7.0
+## IconTexture: Interface\Icons\INV_Gizmo_02
+## Group: MilkSuite
+## Dependencies: MilkSuite
+## X-MilkSuite-Module: frametune
+## X-MilkSuite-Data: kept by the MilkSuite core addon (see its Core.lua, DATA). Never declare SavedVariables here.
+
+Data.lua
+Core.lua
+Widgets.lua
+Monitor.lua
+Advisor.lua
+Auto.lua
+Headroom.lua
+Quality.lua
+UI.lua

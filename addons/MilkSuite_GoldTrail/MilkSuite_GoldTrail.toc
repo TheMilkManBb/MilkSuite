@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: |cffffffffMilk|r|cff40c0ffSuite|r GoldTrail
+## Notes: Tracks your gold: gains and losses, gold per played hour, history and a graph with notes. Part of MilkSuite (/milk).
+## Author: MilkMan
+## Version: 1.7.0
+## IconTexture: Interface\Icons\INV_Misc_Coin_01
+## Group: MilkSuite
+## Dependencies: MilkSuite
+## X-MilkSuite-Module: gold
+## X-MilkSuite-Data: kept by the MilkSuite core addon (see its Core.lua, DATA). Never declare SavedVariables here.
+
+Core.lua
+AutoNotes.lua
+Widgets.lua
+Graph.lua
+UI.lua

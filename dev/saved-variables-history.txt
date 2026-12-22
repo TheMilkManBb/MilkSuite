@@ -1,0 +1,15 @@
+# Every SavedVariable name MilkSuite has ever shipped.
+# Add new names at the bottom. Never remove or rename a line:
+# the manifest test fails if any of these is missing from MilkSuite.toc.
+# name                     kind
+MilkSuiteDB                account
+MilkSuite_ThreatDB         account
+MilkSuite_BufferDB         account
+MilkSuite_BufferPlayers    account
+MilkSuite_ManagerDB        account
+MilkSuite_JourneyDB        character
+MilkSuite_MemeDB           account
+MilkSuite_Log              account
+MilkSuite_GoldDB           account
+MilkSuite_WhatsitDB        account
+MilkSuite_FrameTuneDB      account

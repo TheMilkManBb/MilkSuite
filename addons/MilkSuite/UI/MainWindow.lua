@@ -33,6 +33,8 @@ local MODULE_INFO = {
                 cmd = "/gold", onLabel = "Tracking" },
     whatsit = { desc = "Hold Shift over a reagent to see which recipes use it, and which of them you know.",
                 cmd = "/whatsit", onLabel = "Enabled" },
+    frametune = { desc = "FPS and latency monitor, graphics tips, optional auto tuning toward a target FPS, and every hidden graphics setting.",
+                cmd = "/ft", onLabel = "Enabled" },
 }
 
 local TAB_ALIASES = {
@@ -44,6 +46,7 @@ local TAB_ALIASES = {
     meme = "meme", memeboard = "meme", mb = "meme", memes = "meme", sounds = "meme",
     gold = "gold", goldtrail = "gold", gtrail = "gold", money = "gold",
     whatsit = "whatsit", whatsit4 = "whatsit", wsit = "whatsit", recipes = "whatsit",
+    frametune = "frametune", ft = "frametune", tune = "frametune", fps = "frametune", graphics = "frametune",
     debug = "debug", log = "debug",
 }
 
@@ -118,28 +121,54 @@ local function BuildGeneral(page)
     y = -22
     for _, key in ipairs(Suite.MODULE_ORDER) do
         local ns = Suite.modules[key]
+        local addon = Suite.MODULE_ADDONS[key] or {}
+        local info = MODULE_INFO[key] or {}
+        local title = (ns and ns.title) or addon.title or key
+        local icon = page:CreateTexture(nil, "ARTWORK")
+        icon:SetTexture((ns and ns.icon) or addon.icon)
+        icon:SetSize(24, 24)
+        icon:SetPoint("TOPLEFT", 4, y)
+        if not ns then icon:SetDesaturated(true) end
+        local name = W.Label(page, ns and title or ("|cff888888" .. title .. "|r"), "GameFontNormal")
+        name:SetPoint("LEFT", icon, "RIGHT", 8, 0)
         if ns then
-            local info = MODULE_INFO[key] or {}
-            local icon = page:CreateTexture(nil, "ARTWORK")
-            icon:SetTexture(ns.icon)
-            icon:SetSize(24, 24)
-            icon:SetPoint("TOPLEFT", 4, y)
-            local name = W.Label(page, ns.title or key, "GameFontNormal")
-            name:SetPoint("LEFT", icon, "RIGHT", 8, 0)
-            local cb = W.Check(page, info.onLabel or "Enabled", "Turn " .. (ns.title or key) .. " on or off.",
+            W.Check(page, info.onLabel or "Enabled", "Turn " .. title .. " on or off without a reload.",
                 function() return ns.IsEnabled and ns.IsEnabled() end,
                 function(v) if ns.SetEnabled then ns.SetEnabled(v) end end, 200, y)
-            local status = W.LiveText(page, "GameFontHighlightSmall", 230, function()
+        end
+        local status = W.LiveText(page, "GameFontHighlightSmall", 230, function()
+            local st = Suite:ModuleAddonState(key)
+            if ns then
+                if st.willLoad == false then return "|cffff8040Turns off after a reload|r" end
                 local lines = ns.GetStatusLines and ns.GetStatusLines()
                 return "|cffaaaaaa" .. ((lines and lines[1]) or "") .. "|r"
-            end)
-            status:SetPoint("TOPLEFT", 300, y - 6)
-            status:SetWordWrap(false)
+            end
+            if not st.installed then return "|cffff5050Not installed (folder " .. (addon.addon or "?") .. " missing)|r" end
+            if st.willLoad then return "|cff40ff40Turns on after a reload|r" end
+            return "|cff888888Off in the AddOn list|r"
+        end)
+        status:SetPoint("TOPLEFT", ns and 300 or 200, y - 6)
+        status:SetWordWrap(false)
+        local toggle = W.Button(page, "", 110, 22, function()
+            local st = Suite:ModuleAddonState(key)
+            Suite:SetModuleAddon(key, not st.willLoad)
+        end)
+        toggle:SetPoint("TOPRIGHT", page, "TOPRIGHT", ns and -76 or 0, y - 1)
+        W.Register(page, function()
+            local st = Suite:ModuleAddonState(key)
+            toggle:SetText(st.willLoad and "Turn off (reload)" or "Turn on (reload)")
+            toggle:SetEnabled(st.installed and true or false)
+        end)
+        if ns then
             local open = W.Button(page, "Settings", 70, 22, function() Suite:Open(key) end)
             open:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, y - 1)
-            y = y - 32
         end
+        y = y - 32
     end
+    local note = W.Label(page, "|cffaaaaaaThe buttons on the right turn a part off or on in the game's AddOn list (it loads or not after a reload). " ..
+        "Turning a part off never deletes its saved data.|r", "GameFontHighlightSmall", 710)
+    note:SetPoint("TOPLEFT", 4, y + 2)
+    y = y - 14
 
     y = y - 10
     W.Header(page, "MilkSuite", 0, y, 710)
@@ -153,6 +182,9 @@ local function BuildGeneral(page)
     W.Check(page, "Open this window when I log in", nil,
         function() return Suite.db.openOnLogin end,
         function(v) Suite.db.openOnLogin = v end, 0, y - 48)
+    W.Check(page, "Pop up a picture when I point at a tab", "One of the pictures in Media\\MemeBoard\\Images (pop_...) pops up over the tab.",
+        function() return Suite.db.tabPictures end,
+        function(v) Suite.db.tabPictures = v; if not v then Suite:HideTabPicture() end end, 0, y - 72)
 
     W.Slider(page, function(v) return ("Window size: %d%%"):format(v * 100 + 0.5) end,
         "Scale of this window.", 0.7, 1.3, 0.05, 220,
@@ -168,13 +200,13 @@ local function BuildGeneral(page)
     end)
     resetPos:SetPoint("TOPLEFT", 370, y - 56)
 
-    y = y - 86
+    y = y - 100
     W.Header(page, "Chat commands", 0, y, 710)
     local cmds = W.Label(page,
         "|cffffff00/milk|r  open or close this window   (|cffffff00/milk debug|r, |cffffff00/milk journey|r ... open a tab)\n" ..
         "|cffffff00/tc|r  Threat Callouts     |cffffff00/mmb|r  MilkMans Buffer     " ..
         "|cffffff00/milkman|r or |cffffff00/mmgr|r  MilkMan-ager     |cffffff00/mmj|r or |cffffff00/journey|r  MilkMan's Journey     " ..
-        "|cffffff00/mb|r  MemeBoard     |cffffff00/gold|r  GoldTrail     |cffffff00/whatsit|r  Whatsit4\n" ..
+        "|cffffff00/mb|r  MemeBoard     |cffffff00/gold|r  GoldTrail     |cffffff00/whatsit|r  Whatsit4     |cffffff00/ft|r  FrameTune\n" ..
         "|cffaaaaaaEach one opens its tab here. Add |r|cffffff00help|r|cffaaaaaa to list its chat commands, e.g. /tc help.|r",
         "GameFontHighlightSmall", 710)
     cmds:SetPoint("TOPLEFT", 4, y - 20)
@@ -211,7 +243,8 @@ function Suite:ResetAllSettings()
     self:EachModule(function(ns)
         if ns.ResetSettings then self:SafeCall(ns.title or ns.key, ns.ResetSettings) end
     end)
-    local keep = { imported = self.db.imported, minimap = self.db.minimap, lastTab = self.db.lastTab }
+    local keep = { imported = self.db.imported, minimap = self.db.minimap, lastTab = self.db.lastTab,
+                   dataCounts = self.db.dataCounts, guardEvents = self.db.guardEvents }
     for k in pairs(self.db) do self.db[k] = nil end
     for k, v in pairs(keep) do self.db[k] = v end
     self.CopyDefaults(self.DeepCopy(self.DEFAULTS), self.db)
@@ -372,6 +405,48 @@ local function GetPage(t)
     return page
 end
 
+------------------------------------------------------------------------
+-- A picture that pops up over a tab while you point at it
+------------------------------------------------------------------------
+local POP_SIZE, POP_TIME = 112, 0.14
+local pop, lastPic
+
+function Suite:ShowTabPicture(button)
+    if not (self.db and self.db.tabPictures) or not window then return end
+    local list = self.TAB_PICTURES
+    if not list or #list == 0 then return end
+    if not pop then
+        pop = CreateFrame("Frame", nil, window)
+        pop:SetFrameStrata("TOOLTIP")
+        pop:EnableMouse(false)          -- clicks still reach the tab underneath
+        pop.tex = pop:CreateTexture(nil, "ARTWORK")
+        pop.tex:SetAllPoints()
+        pop:SetScript("OnUpdate", function(f, dt)
+            f.t = (f.t or 0) + dt
+            local k = math.min(1, f.t / POP_TIME)
+            k = 1 - (1 - k) * (1 - k)    -- ease out
+            local s = POP_SIZE * (0.35 + 0.65 * k)
+            f:SetSize(s, s)
+            f:SetAlpha(k)
+        end)
+    end
+    -- a different picture from last time
+    local i = math.random(#list)
+    if #list > 1 and i == lastPic then i = i % #list + 1 end
+    lastPic = i
+    pop.tex:SetTexture(self.PICTURES_DIR .. list[i]:gsub("%.tga$", ""))
+    pop:ClearAllPoints()
+    pop:SetPoint("BOTTOM", button, "TOP", 18, -6)   -- standing on the tab
+    pop.t = 0
+    pop:SetSize(POP_SIZE * 0.35, POP_SIZE * 0.35)
+    pop:SetAlpha(0)
+    pop:Show()
+end
+
+function Suite:HideTabPicture()
+    if pop then pop:Hide() end
+end
+
 local function ShowTab(key)
     local tab
     for _, t in ipairs(TABS) do if t.key == key then tab = t end end
@@ -462,6 +537,8 @@ local function CreateWindow()
         icon:SetSize(18, 18)
         icon:SetPoint("LEFT", 6, 0)
         b.icon = icon
+        b:HookScript("OnEnter", function(self) Suite:ShowTabPicture(self) end)
+        b:HookScript("OnLeave", function() Suite:HideTabPicture() end)
         navButtons[t.key] = b
         y = y - 30
         if i == 1 then y = y - 8 end         -- small gap after General

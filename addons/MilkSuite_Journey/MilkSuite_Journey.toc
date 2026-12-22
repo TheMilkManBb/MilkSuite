@@ -1,0 +1,17 @@
+## Interface: 16001
+## Title: |cffffffffMilk|r|cff40c0ffSuite|r MilkMan's Journey
+## Notes: Draws your path and deaths on the world map, with a replay timeline. Part of MilkSuite (/milk).
+## Author: MilkMan
+## Version: 1.7.0
+## IconTexture: Interface\Icons\INV_Misc_Map_01
+## Group: MilkSuite
+## Dependencies: MilkSuite
+## X-MilkSuite-Module: journey
+## X-MilkSuite-Data: kept by the MilkSuite core addon (see its Core.lua, DATA). Never declare SavedVariables here.
+
+Core.lua
+MapOverlay.lua
+Timeline.lua
+MinimapButton.lua
+Debug.lua
+Journey_UI.lua

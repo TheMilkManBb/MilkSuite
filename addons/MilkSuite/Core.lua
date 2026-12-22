@@ -1,10 +1,14 @@
 --[[
     MilkSuite - Core.lua
-    One addon that holds Threat Callouts, MilkMans Buffer, MilkMan-ager and
-    MilkMan's Journey and MemeBoard as modules, with one settings window (/milk).
+    The core of MilkSuite. Each module (Threat Callouts, MilkMans Buffer,
+    MilkMan-ager, MilkMan's Journey, MemeBoard, GoldTrail, Whatsit4) is its own
+    small addon (MilkSuite_*) that needs this one, so each can be turned on or
+    off in the game's AddOn list. They share one settings window (/milk).
 
     This file: the module registry, the shared debug log, the suite's own
-    settings, and copying settings over from the old separate addons.
+    settings, copying settings over from the old separate addons, and the
+    data safeguards (DATA below): this core addon owns every module's saved
+    data, so turning a module off, splitting or updating never moves it.
 ]]
 
 local ADDON_NAME, Suite = ...
@@ -12,14 +16,32 @@ _G.MilkSuite = Suite
 
 Suite.NAME    = ADDON_NAME
 Suite.TITLE   = "MilkSuite"
-Suite.VERSION = "1.4.0"
+Suite.VERSION = "1.7.0"
 
 Suite.modules = {}   -- [key] = the module's private namespace table
 Suite.log     = {}   -- debug log lines, oldest first
 Suite.errors  = {}   -- [source] = number of errors caught
 
 -- Order of the module tabs in the window.
-Suite.MODULE_ORDER = { "threat", "buffer", "manager", "journey", "meme", "gold", "whatsit" }
+Suite.MODULE_ORDER = { "threat", "buffer", "manager", "journey", "meme", "gold", "whatsit", "frametune" }
+
+-- Pictures that ship with MilkSuite in Media\MemeBoard\Images: they pop up
+-- over a tab when you point at it, and MemeBoard gets them in its library.
+Suite.PICTURES_DIR = "Interface\\AddOns\\MilkSuite\\Media\\MemeBoard\\Images\\"
+Suite.TAB_PICTURES = { "pop_rockon.tga", "pop_cat.tga", "pop_cheers.tga", "pop_cringe.tga", "pop_shrug.tga", "pop_dance.tga" }
+
+-- The addon (folder) each module lives in, and what to show for it when it's
+-- turned off in the AddOn list and so isn't loaded.
+Suite.MODULE_ADDONS = {
+    threat  = { addon = "MilkSuite_Threat",    title = "Threat Callouts",   icon = "Interface\\Icons\\Ability_Defend", slash = { "/tc", "/threatcallouts" } },
+    buffer  = { addon = "MilkSuite_Buffer",    title = "MilkMans Buffer",   icon = "Interface\\Icons\\Ability_Warrior_BattleShout", slash = { "/mmb" } },
+    manager = { addon = "MilkSuite_Manager",   title = "MilkMan-ager",      icon = "Interface\\Icons\\Ability_Warrior_PunishingBlow", slash = { "/milkman", "/mmgr" } },
+    journey = { addon = "MilkSuite_Journey",   title = "MilkMan's Journey", icon = "Interface\\Icons\\INV_Misc_Map_01", slash = { "/mmj", "/journey" } },
+    meme    = { addon = "MilkSuite_MemeBoard", title = "MemeBoard",         icon = "Interface\\Icons\\INV_Misc_Drum_01", slash = { "/mb", "/memeboard" } },
+    gold    = { addon = "MilkSuite_GoldTrail", title = "GoldTrail",         icon = "Interface\\Icons\\INV_Misc_Coin_01", slash = { "/gold", "/goldtrail", "/gtrail" } },
+    whatsit = { addon = "MilkSuite_Whatsit",   title = "Whatsit4",          icon = "Interface\\Icons\\INV_Misc_Note_01", slash = { "/whatsit", "/wsit" } },
+    frametune = { addon = "MilkSuite_FrameTune", title = "FrameTune",       icon = "Interface\\Icons\\INV_Gizmo_02", slash = { "/ft", "/tune", "/frametune" } },
+}
 
 local LOG_MAX = 300
 local SAVED_MAX = 1500   -- lines kept in MilkSuite_Log (the app collects them on each reload)
@@ -28,12 +50,14 @@ local DEFAULTS = {
     minimap       = { angle = 225, hide = false },  -- the MilkSuite minimap button
     moduleButtons = false,  -- also show each module's own minimap button
     openOnLogin   = false,
+    tabPictures   = true,   -- a picture pops up over a tab when you point at it
     scale         = 1,
     lastTab       = "general",
     debug         = false,  -- record debug lines in the log
     debugChat     = false,  -- also print debug lines and errors in chat
     saveLog       = true,   -- keep the log in MilkSuite_Log for the MilkSuite Log app
     imported      = {},     -- [module key] = true once settings were copied from the old addon
+    dataCounts    = {},     -- records each saved table held at the last logout (see DATA)
 }
 Suite.DEFAULTS = DEFAULTS
 
@@ -220,7 +244,8 @@ end
 ------------------------------------------------------------------------
 local function IsOurs(text)
     text = tostring(text)
-    return text:find("AddOns[/\\]MilkSuite[/\\]") or text:find("'MilkSuite'") or text:find('"MilkSuite"')
+    -- the core (AddOns\MilkSuite\) and every module (AddOns\MilkSuite_GoldTrail\ ...)
+    return text:find("AddOns[/\\]MilkSuite[%w_]*[/\\]") or text:find("'MilkSuite[%w_]*'") or text:find('"MilkSuite[%w_]*"')
 end
 
 local inHandler = false
@@ -267,6 +292,251 @@ function Suite:ApplyModuleButtons()
 end
 
 ------------------------------------------------------------------------
+-- Module addons in the game's AddOn list
+--   Turning one on or off there (or with the buttons on the General tab)
+--   takes effect after a reload. It's done for the character you're playing,
+--   the same as the AddOn list's default.
+------------------------------------------------------------------------
+local function AddOnCall(name, ...)
+    local f = (C_AddOns and C_AddOns[name]) or _G[name]
+    if not f then return false end
+    return pcall(f, ...)
+end
+
+-- Will the addon load next time (for this character)? nil if unknown.
+local function WillLoad(addon)
+    local me = UnitName and UnitName("player")
+    local ok, v
+    if C_AddOns and C_AddOns.GetAddOnEnableState then
+        ok, v = pcall(C_AddOns.GetAddOnEnableState, addon, me)
+    end
+    if not ok and GetAddOnEnableState then ok, v = pcall(GetAddOnEnableState, me, addon) end
+    if not ok then return nil end
+    if type(v) == "number" then return v > 0 end
+    if type(v) == "boolean" then return v end
+    return nil
+end
+
+-- { loaded, installed, willLoad } for a module key
+function Suite:ModuleAddonState(key)
+    local info = self.MODULE_ADDONS[key]
+    if not info then return { loaded = self.modules[key] ~= nil, installed = true } end
+    local st = { loaded = self.modules[key] ~= nil }
+    local ok, name, title, _, _, reason = AddOnCall("GetAddOnInfo", info.addon)
+    st.installed = st.loaded or (ok and (title ~= nil or (name ~= nil and reason ~= "MISSING")))
+    st.willLoad = WillLoad(info.addon)
+    if st.willLoad == nil then st.willLoad = st.loaded end
+    return st
+end
+
+function Suite:SetModuleAddon(key, on)
+    local info = self.MODULE_ADDONS[key]
+    if not info then return end
+    local me = UnitName and UnitName("player")
+    AddOnCall(on and "EnableAddOn" or "DisableAddOn", info.addon, me)
+    self:Log("Suite", ("%s %s in the AddOn list (after a reload)"):format(info.title, on and "turned on" or "turned off"))
+    if StaticPopup_Show then StaticPopup_Show("MILKSUITE_RELOAD", info.title .. (on and " turns on" or " turns off")) end
+    if self.RefreshWindow then self:RefreshWindow() end
+end
+
+StaticPopupDialogs["MILKSUITE_RELOAD"] = {
+    text = "|cff40c0ffMilkSuite|r: %s after a reload.\n\nReload now?",
+    button1 = "Reload now",
+    button2 = "Later",
+    OnAccept = function() ReloadUI() end,
+    timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
+
+-- A module that's turned off still answers its chat commands with a hint.
+function Suite:AddOffModuleCommands()
+    for _, key in ipairs(self.MODULE_ORDER) do
+        local info = self.MODULE_ADDONS[key]
+        if info and not self.modules[key] and info.slash then
+            local id = "MILKSUITE_OFF_" .. key:upper()
+            if not SlashCmdList[id] then
+                for i, cmd in ipairs(info.slash) do _G["SLASH_" .. id .. i] = cmd end
+                SlashCmdList[id] = function()
+                    self:Print(info.title .. " is turned off in the AddOn list. Turn it on on the General tab (needs a reload).")
+                    if self.Open then self:Open("general") end
+                end
+            end
+        end
+    end
+end
+
+------------------------------------------------------------------------
+-- Saved data and its safeguards
+--
+-- DATA lists every SavedVariable MilkSuite has ever shipped. Rules (the
+-- developer tests check them before every release):
+--   * Only MilkSuite.toc (this core addon) declares SavedVariables. Module
+--     addons never do: WoW keeps each addon's saved data in its own file, so
+--     a module declaring its own would start from an empty file.
+--   * Never remove or rename an entry, here or in MilkSuite.toc. Data that is
+--     no longer used stays listed (retired = true) so WoW keeps loading it.
+--   * A new module adds its tables here and to MilkSuite.toc before it ships.
+--     `count` says how many records the player would hate to lose; `paths`
+--     are the tables holding them.
+--   * Anything that deletes those records on purpose (the player clicked
+--     Clear, history older than N days) calls Suite:AllowShrink(var) first.
+--
+-- What the guard does:
+--   * At load it notes each table and how many records it holds. If that is
+--     far fewer than at the last logout, it warns (an older file was loaded).
+--   * At logout, if records dropped by half or more without AllowShrink, it
+--     puts back any table that was swapped out and logs an error that is shown
+--     at the next login. (A table emptied in place can't be put back here:
+--     the MilkSuite Log app keeps backups of the saved-data files for that.)
+--   * Copying from an old addon never replaces records MilkSuite already has.
+------------------------------------------------------------------------
+local function Keys(t)
+    local n = 0
+    if type(t) == "table" then for _ in pairs(t) do n = n + 1 end end
+    return n
+end
+local function Len(t) return type(t) == "table" and #t or 0 end
+
+Suite.DATA = {
+    { var = "MilkSuiteDB",             module = "core",    what = "MilkSuite settings" },
+    { var = "MilkSuite_Log",           module = "core",    what = "saved log" },
+    { var = "MilkSuite_ThreatDB",      module = "threat",  what = "tank list names",
+      count = function(t) return Keys(t.tanks) end, paths = { "tanks" } },
+    { var = "MilkSuite_BufferDB",      module = "buffer",  what = "Buffer settings" },
+    { var = "MilkSuite_BufferPlayers", module = "buffer",  what = "remembered players",
+      count = function(t) return Keys(t) end, paths = {} },
+    { var = "MilkSuite_ManagerDB",     module = "manager", what = "MilkMan-ager settings" },
+    { var = "MilkSuite_JourneyDB",     module = "journey", what = "journey steps, deaths and icons", perChar = true,
+      count = function(t) return Len(t.points) + Len(t.deaths) + Len(t.markers) end,
+      paths = { "points", "deaths", "markers" } },
+    { var = "MilkSuite_MemeDB",        module = "meme",    what = "MemeBoard triggers",
+      count = function(t) return Len(t.triggers) end, paths = { "triggers" } },
+    { var = "MilkSuite_GoldDB",        module = "gold",    what = "gold history entries and notes",
+      count = function(t)
+          local n = 0
+          if type(t.chars) == "table" then
+              for _, c in pairs(t.chars) do
+                  if type(c) == "table" then n = n + Len(c.events) + Len(c.notes) end
+              end
+          end
+          return n
+      end, paths = { "chars" } },
+    { var = "MilkSuite_FrameTuneDB",   module = "frametune", what = "FrameTune profiles and change history",
+      count = function(t) return Keys(t.profiles) + Len(t.history) end, paths = { "profiles", "history" } },
+    { var = "MilkSuite_WhatsitDB",     module = "whatsit", what = "scanned and known recipes",
+      count = function(t)
+          local n = Keys(t.reagents)
+          if type(t.known) == "table" then for _, k in pairs(t.known) do n = n + Keys(k) end end
+          return n
+      end, paths = { "reagents", "outputs", "known" } },
+}
+Suite.DATA_BY_VAR = {}
+for _, d in ipairs(Suite.DATA) do Suite.DATA_BY_VAR[d.var] = d end
+
+local GUARD_MIN  = 20    -- ignore tables with fewer records than this
+local GUARD_DROP = 0.5   -- "shrank" = less than half of what it was
+
+function Suite:CountData(var, t)
+    local d = self.DATA_BY_VAR[var]
+    if not (d and d.count) then return nil end
+    t = t == nil and _G[var] or t
+    if type(t) ~= "table" then return 0 end
+    local ok, n = pcall(d.count, t)
+    return ok and n or 0
+end
+
+local function CountKey(d)
+    if not d.perChar then return d.var end
+    local name, realm = UnitName and UnitName("player"), GetRealmName and GetRealmName()
+    return d.var .. "@" .. tostring(name) .. "-" .. tostring(realm)
+end
+
+local loadState, allowShrink, loadWarnings = {}, {}, {}
+
+-- A module is about to delete records because the player asked (or a
+-- "keep N days" setting). The logout guard leaves this table alone.
+function Suite:AllowShrink(var) allowShrink[var] = true end
+
+-- Called once, when WoW has just read the saved-data files.
+function Suite:SnapshotData()
+    local last = self.db.dataCounts
+    for _, d in ipairs(self.DATA) do
+        if d.count then
+            local t = _G[d.var]
+            local n = self:CountData(d.var, t)
+            if type(t) == "table" then
+                local st = { ref = t, count = n, paths = {} }
+                for _, p in ipairs(d.paths) do st.paths[p] = t[p] end
+                loadState[d.var] = st
+            end
+            local before = last[CountKey(d)]
+            if before and before >= GUARD_MIN and n < before * GUARD_DROP then
+                loadWarnings[#loadWarnings + 1] = ("%s: %d at your last logout, %d now"):format(d.what, before, n)
+            end
+        end
+    end
+end
+
+-- PLAYER_LOGOUT: last chance before WoW writes the files.
+function Suite:GuardData()
+    local db = self.db
+    for _, d in ipairs(self.DATA) do
+        local st = loadState[d.var]
+        if d.count and st and not allowShrink[d.var] then
+            local now = self:CountData(d.var)
+            if st.count >= GUARD_MIN and now < st.count * GUARD_DROP then
+                local fixed = false
+                local t = _G[d.var]
+                if t ~= st.ref and self:CountData(d.var, st.ref) > now then
+                    _G[d.var] = st.ref          -- the whole table was replaced or removed
+                    fixed = true
+                elseif type(t) == "table" then
+                    for p, ref in pairs(st.paths) do
+                        if type(ref) == "table" and t[p] ~= ref then t[p] = ref; fixed = true end
+                    end
+                end
+                local after = self:CountData(d.var)
+                local msg = ("%s dropped from %d to %d during this session without you clearing them"):format(d.what, st.count, now)
+                msg = msg .. (fixed and after > now and ("; put back %d of them before saving."):format(after) or
+                    "; it could not be undone in game. The MilkSuite Log app has backups (Data backups > Restore).")
+                self:Error("Data", msg)
+                db.guardEvents = db.guardEvents or {}
+                table.insert(db.guardEvents, { t = time(), msg = msg })
+            end
+        end
+    end
+    -- what was saved, for the check at the next load
+    for _, d in ipairs(self.DATA) do
+        if d.count then db.dataCounts[CountKey(d)] = self:CountData(d.var) end
+    end
+end
+
+-- At login: tell the player about anything the guard found.
+function Suite:ReportDataProblems()
+    local lines = {}
+    for _, w in ipairs(loadWarnings) do lines[#lines + 1] = w end
+    if #loadWarnings > 0 then
+        self:Error("Data", "less saved data than at the last logout: " .. table.concat(loadWarnings, "; "))
+    end
+    for _, e in ipairs(self.db.guardEvents or {}) do
+        if not e.shown then lines[#lines + 1] = "Last time: " .. e.msg; e.shown = true end
+    end
+    if #lines == 0 then return end
+    for _, l in ipairs(lines) do self:Print("|cffff8040" .. l .. "|r") end
+    if #loadWarnings > 0 then
+        self:Print("|cffff8040If you didn't put back an older backup yourself, open the MilkSuite Log app > Data backups and restore one before you log out.|r")
+    end
+    if StaticPopup_Show then
+        StaticPopup_Show("MILKSUITE_DATA", table.concat(lines, "\n\n"))
+    end
+end
+
+StaticPopupDialogs["MILKSUITE_DATA"] = {
+    text = "|cff40c0ffMilkSuite|r: some saved data looks smaller than it should be.\n\n%s\n\nIf you didn't clear it or put back an older backup yourself, the MilkSuite Log app can restore a backup (Data backups > Restore). Do that before you log out.",
+    button1 = OKAY or "OK",
+    timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
+
+------------------------------------------------------------------------
 -- The old separate addons
 --   If one is still turned on, its saved settings are loaded too. The
 --   first time that happens they're copied into MilkSuite, then the
@@ -287,6 +557,8 @@ Suite.LEGACY = {
       vars = { { "GoldTrailDB", "MilkSuite_GoldDB" } } },
     { key = "whatsit", addon = "Whatsit4",        title = "Whatsit4",
       vars = { { "WhatsitDB", "MilkSuite_WhatsitDB" } } },
+    { key = "frametune", addon = "FrameTune",     title = "FrameTune",
+      vars = { { "FrameTuneDB", "MilkSuite_FrameTuneDB" } } },
 }
 
 local function IsAddOnLoadedSafe(name)
@@ -333,10 +605,17 @@ function Suite:ImportLegacy()
                 local old = _G[pair[1]]
                 if type(old) == "table" then
                     local new = _G[pair[2]]
-                    if type(new) ~= "table" then new = {}; _G[pair[2]] = new end
-                    wipe(new)
-                    for k, v in pairs(old) do new[k] = DeepCopy(v) end
-                    any = true
+                    local have = self:CountData(pair[2], new)
+                    if have and have > 2 then
+                        -- MilkSuite already has records here: never replace them
+                        self:Log("Import", ("kept MilkSuite's %s (%d); %s's copy was left in its own file"):format(
+                            self.DATA_BY_VAR[pair[2]].what, have, L.title), "error")
+                    else
+                        if type(new) ~= "table" then new = {}; _G[pair[2]] = new end
+                        wipe(new)
+                        for k, v in pairs(old) do new[k] = DeepCopy(v) end
+                        any = true
+                    end
                 end
             end
             if any then
@@ -393,6 +672,7 @@ local ev = CreateFrame("Frame")
 ev:RegisterEvent("ADDON_LOADED")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:RegisterEvent("PLAYER_ENTERING_WORLD")
+ev:RegisterEvent("PLAYER_LOGOUT")
 ev:RegisterEvent("ADDON_ACTION_BLOCKED")
 ev:RegisterEvent("ADDON_ACTION_FORBIDDEN")
 ev:SetScript("OnEvent", function(_, event, arg1, arg2)
@@ -402,13 +682,19 @@ ev:SetScript("OnEvent", function(_, event, arg1, arg2)
         StartSavedLog()
         InstallErrorHandler()
         Suite:Log("Suite", "v" .. Suite.VERSION .. " loaded")
+        -- WoW has just read the saved-data files; module addons load after this
+        local ok, err = pcall(Suite.SnapshotData, Suite)
+        if not ok then Suite:Error("Data", "snapshot failed: " .. tostring(err)) end
+    elseif event == "PLAYER_LOGOUT" then
+        local ok, err = pcall(Suite.GuardData, Suite)
+        if not ok then Suite:Error("Data", "logout check failed: " .. tostring(err)) end
     elseif event == "PLAYER_ENTERING_WORLD" then
         -- arg1 = first login, arg2 = /reload; both false when changing zones
         local how
         if arg2 then how = true elseif arg1 then how = false end
         pcall(SaveSessionInfo, how)
     elseif event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
-        if arg1 == ADDON_NAME then
+        if type(arg1) == "string" and arg1:find("^MilkSuite") then
             Suite:Error("Blocked", ("%s: the game blocked MilkSuite from calling %s"):format(event, tostring(arg2)))
         end
     elseif event == "PLAYER_LOGIN" then
@@ -421,6 +707,7 @@ function Suite:OnLogin()
     local ok, imported = self:SafeCall("Import", self.ImportLegacy, self)
     if not ok then imported = {} end
     self:ApplyModuleButtons()
+    self:SafeCall("Suite", self.AddOffModuleCommands, self)
     if self.InitUI then self:SafeCall("Window", self.InitUI) end
 
     local msg = ("v%s loaded. Type |cffffff00/milk|r to open the settings."):format(self.VERSION)
@@ -428,5 +715,6 @@ function Suite:OnLogin()
     self:Print(msg)
 
     self:CheckLegacy(imported)
+    self:SafeCall("Data", self.ReportDataProblems, self)
     if self.db.openOnLogin and self.Open then self:Open() end
 end

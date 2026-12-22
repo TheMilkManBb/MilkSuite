@@ -1,0 +1,83 @@
+# Working on MilkSuite
+
+Run `./run-tests.sh` before every release. It needs `lua5.1` and checks the files in
+`../addons` (or the AddOns folder you pass it).
+
+## Layout
+
+MilkSuite is one **core** addon (`MilkSuite/`) and one addon per part (`MilkSuite_Threat/`,
+`MilkSuite_Buffer/`, ...). Each part's `.toc` has:
+
+```
+## Title: |cffffffffMilk|r|cff40c0ffSuite|r <Name>
+## Group: MilkSuite
+## Dependencies: MilkSuite
+## IconTexture: Interface\Icons\...
+## X-MilkSuite-Module: <key>
+```
+
+Its Lua files start with `local X = ...` / `local Suite = MilkSuite` (the core is a global
+because each addon gets its own private `...` table), and get their part's shared table with
+`Suite:Module("<key>", { title = ..., icon = ... })`.
+
+## The saved-data rules (the safeguard)
+
+Players' history (gold, journeys, triggers, remembered players, recipes...) must survive
+every update, split, rename and part being turned off. So:
+
+1. **Only the core declares SavedVariables.** WoW keeps each addon's saved data in a file
+   named after that addon. If a part declared its own, it would start from an empty file,
+   and turning the part off would leave its data behind.
+2. **Never remove or rename a saved variable.** Every name ever shipped is in
+   `saved-variables-history.txt`; the manifest test fails if one is missing from
+   `MilkSuite.toc` or changed between account and character. Data nothing uses any more
+   stays declared (mark it `retired = true` in `Suite.DATA`).
+3. **A new part, or a new table:** add the name to `MilkSuite.toc`, to `Suite.DATA` in
+   `MilkSuite/Core.lua` (with `count` and `paths` if it holds records a player would hate to
+   lose) and to the bottom of `saved-variables-history.txt`. Add the folder to
+   `## X-MilkSuite-Parts` in `MilkSuite.toc` and to `Suite.MODULE_ADDONS`. The manifest test
+   checks all of these, and also that every `MilkSuite_...DB` the code uses is declared.
+4. **Deleting records on purpose** (the player clicked Clear/Delete/Forget, or a
+   keep-N-days setting trimmed history): call `Suite:AllowShrink("<var>")` first. Without it
+   the logout guard treats a big drop as a bug and puts the old table back.
+5. **Change tables in place.** Don't replace a saved table with a new one (`DB = {}`); wipe
+   or edit it. The guard can restore a replaced table, but not one emptied in place (the
+   desktop app's backups are the safety net for that).
+6. **Importing from an old addon never overwrites** records MilkSuite already has
+   (`Suite:ImportLegacy` keeps MilkSuite's copy if it has more than 2 records).
+7. **Media** (MemeBoard sounds/pictures, GoldTrail pictures) lives in the core folder, under
+   `MilkSuite\Media\`. The desktop app carries it over on every update; parts refer to it by
+   `Interface\AddOns\MilkSuite\Media\...`.
+
+## The tests (`harness/`)
+
+| Test | What it checks |
+|---|---|
+| `test_manifest.lua` | the saved-data rules above, every TOC's Group/Dependencies/Version/Interface |
+| `test_suite.lua legacy/fresh` | upgrading from the old separate addons, and a new install; clicks everything in every tab |
+| `test_split.lua all` | all 8 addons load; the General tab's AddOn-list buttons |
+| `test_split.lua off` | parts turned off: window, chat-command hint, their data untouched |
+| `test_split.lua guard` | a replaced table is put back, AllowShrink is honoured, in-place wipes are reported |
+| `test_split.lua warn` | the warning when much less data loads than was saved |
+| `test_split.lua import` | the old addon's copy never replaces MilkSuite's |
+| `test_gold.lua`, `test_whatsit.lua`, `test_savedlog.lua` | GoldTrail, Whatsit4 and the saved log |
+| `test_upgrade.lua` | plays a session on `baseline/MilkSuite-1.4.0`, then loads its saved files on this version twice; every count must hold |
+
+`mockwow.lua` is a small fake of the WoW API. It loads the core, fires `ADDON_LOADED`, then
+each part that's on (`ADDON_ENABLED["MilkSuite_X"] = false` turns one off), the way WoW does.
+
+When you ship a version, copy it to `baseline/` too if its saved data changed shape, and add
+an upgrade run from it in `run-tests.sh`.
+
+## The desktop app
+
+`app/src`, .NET Framework 4.8 WinForms. Build with
+`dotnet build -c Release -o ../build`. Command-line checks:
+
+- `MilkSuiteLog.exe --updatetest <AddOns> <backup dir> <zip or folder>`: install an update
+- `MilkSuiteLog.exe --datatest <...\SavedVariables> <backup dir> backup|list|restore <n>`
+- `MilkSuiteLog.exe --selftest ...`: log collection
+
+The updater installs every folder in `## X-MilkSuite-Parts` and refuses a package missing one.
+Data backups count records with the same rules as `Suite.DATA` (`DataBackup.Count`); keep
+the two in step when adding a part.

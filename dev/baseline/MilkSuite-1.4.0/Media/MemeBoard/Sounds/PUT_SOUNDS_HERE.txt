@@ -1,0 +1,4 @@
+Put .ogg or .mp3 files here (the MemeBoard Media Converter saves here for you
+when you pick the MilkSuite\Media\MemeBoard folder).
+Then fully restart WoW. Converter files show up in /mb automatically; files you
+add yourself need their name typed in /mb > Library > Add.

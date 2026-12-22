@@ -1,0 +1,5 @@
+Put 32-bit .tga pictures here, each side 32/64/128/256/512 px
+(the MemeBoard Media Converter saves here for you when you pick the
+MilkSuite\Media\MemeBoard folder).
+Then fully restart WoW. Converter files show up in /mb automatically; files you
+add yourself need their name typed in /mb > Library > Add.

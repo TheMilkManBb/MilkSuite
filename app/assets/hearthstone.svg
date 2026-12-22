@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="stone" cx="40%" cy="32%" r="75%">
+      <stop offset="0" stop-color="#b9b3a6"/>
+      <stop offset="0.45" stop-color="#857e72"/>
+      <stop offset="0.85" stop-color="#4c473f"/>
+      <stop offset="1" stop-color="#2e2a25"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#9fe9ff" stop-opacity="0.95"/>
+      <stop offset="0.45" stop-color="#3bb8ff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#1a6dff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d9d3c6" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="blur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="8" stdDeviation="7" flood-color="#000" flood-opacity="0.55"/></filter>
+  </defs>
+  <!-- the stone -->
+  <path filter="url(#shadow)" fill="url(#stone)" stroke="#221f1b" stroke-width="5"
+        d="M128 18 C 178 16 226 46 236 98 C 246 150 222 214 168 234 C 120 252 62 240 34 200 C 8 162 12 100 40 62 C 62 32 92 19 128 18 Z"/>
+  <!-- top highlight -->
+  <path fill="url(#rim)" opacity="0.55"
+        d="M60 60 C 82 36 118 28 150 32 C 182 36 208 56 216 84 C 186 62 150 54 118 56 C 96 58 76 64 60 60 Z"/>
+  <!-- chips and cracks -->
+  <path d="M52 176 L 70 170 L 78 184" fill="none" stroke="#2a2621" stroke-width="4" stroke-linecap="round" opacity="0.7"/>
+  <path d="M196 70 L 186 86 L 198 96" fill="none" stroke="#2a2621" stroke-width="4" stroke-linecap="round" opacity="0.6"/>
+  <!-- rune glow -->
+  <circle cx="128" cy="134" r="78" fill="url(#glow)"/>
+  <!-- the rune -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#3ec5ff" stroke-width="20" filter="url(#blur)" opacity="0.9">
+      <circle cx="128" cy="134" r="52"/>
+      <path d="M128 92 L 128 176 M 98 112 L 128 134 L 158 112 M 104 164 L 128 146 L 152 164"/>
+    </g>
+    <g stroke="#e8fbff" stroke-width="9">
+      <circle cx="128" cy="134" r="52"/>
+      <path d="M128 92 L 128 176 M 98 112 L 128 134 L 158 112 M 104 164 L 128 146 L 152 164"/>
+    </g>
+  </g>
+</svg>
