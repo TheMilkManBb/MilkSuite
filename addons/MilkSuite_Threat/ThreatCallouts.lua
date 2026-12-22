@@ -212,8 +212,10 @@ local function Send(msg, whisperTarget)
     end
 
     -- The game may refuse addon chat in combat; never let that throw errors.
+    -- Newer clients moved SendChatMessage into C_ChatInfo.
+    local SendChat = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
     local function Chat(text, chType, target)
-        local ok = pcall(SendChatMessage, text, chType, nil, target)
+        local ok = pcall(SendChat, text, chType, nil, target)
         if not ok and not ns.chatBlockedWarned then
             ns.chatBlockedWarned = true
             Print("|cffff4040The game blocked an addon chat message. Alerts will still show on your screen.|r")
