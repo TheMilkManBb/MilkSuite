@@ -2,7 +2,7 @@
 ## Title: |cffffffffMilk|r|cff40c0ffSuite|r
 ## Notes: The core of MilkSuite: one tabbed settings window (/milk) for Threat Callouts, MilkMans Buffer, MilkMan-ager, MilkMan's Journey, MemeBoard, GoldTrail, Whatsit4 and FrameTune. Each of those is its own addon in this list and can be turned on or off.
 ## Author: MilkMan
-## Version: 1.7.0
+## Version: 2.0.0
 ## SavedVariables: MilkSuiteDB, MilkSuite_ThreatDB, MilkSuite_BufferDB, MilkSuite_BufferPlayers, MilkSuite_ManagerDB, MilkSuite_MemeDB, MilkSuite_GoldDB, MilkSuite_WhatsitDB, MilkSuite_Log, MilkSuite_FrameTuneDB
 ## SavedVariablesPerCharacter: MilkSuite_JourneyDB
 ## X-MilkSuite-Parts: MilkSuite_Threat, MilkSuite_Buffer, MilkSuite_Manager, MilkSuite_Journey, MilkSuite_MemeBoard, MilkSuite_GoldTrail, MilkSuite_Whatsit, MilkSuite_FrameTune
