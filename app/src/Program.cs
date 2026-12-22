@@ -9,6 +9,12 @@ namespace MilkSuiteLog
 {
     static class Program
     {
+        static bool Own(Mutex m, int ms)
+        {
+            try { return m.WaitOne(ms); }
+            catch (AbandonedMutexException) { return true; }   // the other copy was ended by force
+        }
+
         [STAThread]
         static int Main(string[] args)
         {
@@ -16,36 +22,70 @@ namespace MilkSuiteLog
             if (args.Length > 0 && args[0] == "--updatetest") return UpdateTest(args);
             if (args.Length > 0 && args[0] == "--datatest") return DataTest(args);
             if (args.Length > 0 && args[0] == "--reporttest") return ReportTest(args);
+            if (args.Length > 0 && args[0] == "--convertertest") return ConverterTest(args);
 
-            bool first;
-            using (var mutex = new Mutex(true, @"Local\MilkSuiteLog.Running", out first))
-            using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\MilkSuiteLog.Show"))
+            bool tray = args.Any(a => a == "--tray");
+            string dataRoot = null;
+            int d = Array.IndexOf(args, "--data");
+            if (d >= 0 && d + 1 < args.Length) dataRoot = args[d + 1];
+            int o = Array.IndexOf(args, "--wow");   // testing: only look in this WoW folder
+            if (o >= 0 && o + 1 < args.Length) MainForm.OnlyWow = args[o + 1];
+            string tag = dataRoot == null ? "" : "." + (uint)dataRoot.ToLowerInvariant().GetHashCode();
+
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            using (var mutex = new Mutex(false, @"Local\MilkSuiteLog.Running" + tag))
+            using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\MilkSuiteLog.Show" + tag))
+            using (var quit = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\MilkSuiteLog.Quit" + tag))
             {
+                bool first = Own(mutex, args.Contains("--updated") ? 15000 : 0);
                 if (!first)
                 {
-                    // already running: bring that one up
-                    show.Set();
-                    return 0;
+                    string older = Bundle.OlderRunning();
+                    if (older != null && !Bundle.Newer("2.0.0", older))
+                    {
+                        // 2.0 and newer close by themselves for a newer version
+                        quit.Set();
+                        first = Own(mutex, 10000);
+                        if (!first) quit.Reset();
+                    }
+                    while (!first && older != null)
+                    {
+                        if (MessageBox.Show("The older MilkSuite Log " + older + " is still running.\n\n" +
+                                "Right-click its hearthstone icon by the clock and choose Exit, then click Retry to start " + MainForm.AppVersion + ".",
+                                MainForm.AppName, MessageBoxButtons.RetryCancel, MessageBoxIcon.Information) != DialogResult.Retry) return 0;
+                        first = Own(mutex, 3000);
+                    }
+                    if (!first)
+                    {
+                        // already running: bring that one up
+                        show.Set();
+                        return 0;
+                    }
                 }
-                Application.EnableVisualStyles();
-                Application.SetCompatibleTextRenderingDefault(false);
-                bool tray = args.Any(a => a == "--tray");
-                string dataRoot = null;
-                int d = Array.IndexOf(args, "--data");
-                if (d >= 0 && d + 1 < args.Length) dataRoot = args[d + 1];
+                Bundle.CleanUp(Application.ExecutablePath);
+                if (dataRoot == null && Startup.IsOn()) Startup.Set(true);   // start this copy with Windows from now on
                 var form = new MainForm(tray, dataRoot);
                 var waiter = new Thread(() =>
                 {
                     while (true)
                     {
-                        show.WaitOne();
-                        try { form.BeginInvoke((Action)form.ShowMain); } catch { return; }
+                        bool leave = WaitHandle.WaitAny(new WaitHandle[] { show, quit }) == 1;
+                        try { form.BeginInvoke(leave ? (Action)form.ExitApp : form.ShowMain); } catch { return; }
                     }
                 }) { IsBackground = true };
                 waiter.Start();
                 Application.Run(form);
                 GC.KeepAlive(mutex);
             }
+            return 0;
+        }
+
+        // MilkSuiteLog.exe --convertertest <WoW folder> <port>   (no window; ends when the page closes)
+        static int ConverterTest(string[] args)
+        {
+            var c = new Converter(() => new[] { args[1] }, null, int.Parse(args[2]), true);
+            while (!c.IsDone) { Application.DoEvents(); Thread.Sleep(20); }
             return 0;
         }
 

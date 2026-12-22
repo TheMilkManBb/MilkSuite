@@ -13,13 +13,15 @@ namespace MilkSuiteLog
     public sealed class MainForm : Form
     {
         public const string AppName = "MilkSuite Log";
-        public static readonly string AppVersion = "1.4.0";
+        public static readonly string AppVersion = "2.0.0";
+        public static string OnlyWow;
 
         readonly string logsDir, dataDir, archiveDir, backupDir, settingsFile;
         readonly Store store;
         readonly Settings settings;
         readonly bool startHidden;
         bool reallyExit;
+        Converter converter;
 
         string dataBackupDir;
         List<Watched> watched = new List<Watched>();
@@ -81,11 +83,11 @@ namespace MilkSuiteLog
         // ------------------------------------------------------------------
         void BuildUi()
         {
-            Text = AppName;
+            Text = AppName + " " + AppVersion;
             Icon = AppIcon();
             Font = new Font("Segoe UI", 9f);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(1110, 640);
+            ClientSize = new Size(1270, 640);
             MinimumSize = new Size(800, 420);
             StartPosition = FormStartPosition.CenterScreen;
 
@@ -110,7 +112,8 @@ namespace MilkSuiteLog
             };
 
             // --- toolbar --------------------------------------------------
-            var bar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 38, Padding = new Padding(8, 4, 8, 2), WrapContents = false };
+            // moves to a second row when the window is too narrow for one
+            var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8, 4, 8, 2), WrapContents = true };
             filter.DropDownStyle = ComboBoxStyle.DropDownList;
             filter.Items.AddRange(new object[] { "Everything", "Errors only", "Errors and debug", "Hide debug lines" });
             filter.SelectedIndex = Math.Max(0, Math.Min(3, settings.Filter));
@@ -139,6 +142,8 @@ namespace MilkSuiteLog
 
             var update = new Button { Text = "Update addon \u25BE", AutoSize = true };
             var updateMenu = new ContextMenuStrip();
+            if (Bundle.AddOns != null)
+                updateMenu.Items.Add("Install the addons that came with this app (" + Bundle.AddOnsVersion + ")", null, (s, e) => InstallFrom(Bundle.AddOns));
             updateMenu.Items.Add("Install from a .zip...", null, (s, e) => PickAndInstall(false));
             updateMenu.Items.Add("Install from a folder...", null, (s, e) => PickAndInstall(true));
             updateMenu.Items.Add(new ToolStripSeparator());
@@ -173,6 +178,10 @@ namespace MilkSuiteLog
             bar.Controls.Add(fresh);
             bar.Controls.Add(update);
             bar.Controls.Add(dataBtn);
+            var conv = new Button { Text = "MemeBoard Converter", AutoSize = true };
+            conv.Click += (s, e) => OpenConverter();
+            tips.SetToolTip(conv, "Turn any sound, video or picture into a file MemeBoard can use. It saves straight into the addon.");
+            bar.Controls.Add(conv);
             var report = new Button { Text = "Report on GitHub", AutoSize = true };
             report.Click += (s, e) => ReportOnGitHub();
             tips.SetToolTip(report, "Open a bug report on MilkSuite's GitHub page with your versions, recent errors and log filled in. " +
@@ -237,6 +246,7 @@ namespace MilkSuiteLog
             menu.Items.Add("Open " + AppName, null, (s, e) => ShowMain());
             menu.Items.Add("Export everything", null, (s, e) => Export(ExportKind.Everything, false));
             menu.Items.Add("Export errors only", null, (s, e) => Export(ExportKind.ErrorsOnly, false));
+            menu.Items.Add("MemeBoard Converter", null, (s, e) => OpenConverter());
             menu.Items.Add("Open logs folder", null, (s, e) => OpenFolder(logsDir));
             menu.Items.Add("Report a problem on GitHub...", null, (s, e) => { ShowMain(); ReportOnGitHub(); });
             menu.Items.Add(new ToolStripSeparator());
@@ -305,8 +315,24 @@ namespace MilkSuiteLog
                 return;
             }
             tray.Visible = false;
+            if (converter != null) converter.Quit();
             try { store.Save(); } catch { }
             base.OnFormClosing(e);
+        }
+
+        // The converter page, in its own window. Its files go straight into MemeBoard.
+        void OpenConverter()
+        {
+            try
+            {
+                if (converter != null && !converter.IsDone) { converter.OpenWindow(); return; }
+                converter = new Converter(() => Finder.GuessWowFolders().Concat(settings.ExtraFolders), Path.Combine(dataDir, "converter folder.txt"));
+                SetStatus("MemeBoard Converter is open.");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "Couldn't open the MemeBoard Converter:\n" + ex.Message, AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
         public void ShowMain()
@@ -317,7 +343,7 @@ namespace MilkSuiteLog
             BringToFront();
         }
 
-        void ExitApp()
+        public void ExitApp()
         {
             reallyExit = true;
             Close();
@@ -335,7 +361,7 @@ namespace MilkSuiteLog
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 List<Watched> found;
-                try { found = Finder.FindAll(extra); } catch { found = new List<Watched>(); }
+                try { found = OnlyWow != null ? Finder.FindUnder(OnlyWow) : Finder.FindAll(extra); } catch { found = new List<Watched>(); }
                 try { BeginInvoke((Action)(() => Watch(found))); } catch { }
             });
         }
@@ -364,6 +390,7 @@ namespace MilkSuiteLog
             }
             UpdateWatchLabel();
             Collect(true);
+            OfferBundled();
         }
 
         void Poke() { debounce.Stop(); debounce.Start(); }
@@ -815,6 +842,47 @@ namespace MilkSuiteLog
             }
         }
 
+        bool offeredBundled;
+        /// <summary>First start of a new download: offer the addons that came with it.</summary>
+        void OfferBundled()
+        {
+            string v = Bundle.AddOnsVersion;
+            if (v == null || startHidden || offeredBundled || settings.SkippedAddon == v) return;
+            var addons = Updater.FindAddOns(watched);
+            if (!addons.Any(a => Bundle.Newer(v, a.Installed))) return;
+            offeredBundled = true;
+            BeginInvoke((Action)(() => InstallFrom(Bundle.AddOns)));
+        }
+
+        void SkipBundled(string source, string version)
+        {
+            if (source != Bundle.AddOns) return;
+            settings.SkippedAddon = version;
+            settings.Save(settingsFile);
+            SetStatus("Not installed. You can do it any time: Update addon > Install the addons that came with this app.");
+        }
+
+        /// <summary>The package also had a newer version of this app: swap it in and restart.</summary>
+        void OfferAppUpdate(string staged)
+        {
+            string exe = Bundle.NewerApp(staged);
+            if (exe == null) return;
+            if (MessageBox.Show(this, "This download also has MilkSuite Log " + Bundle.FileVersion(exe) + " (you have " + AppVersion + ").\n\n" +
+                    "Update the app too? It restarts by itself.", AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            try
+            {
+                Bundle.ReplaceApp(exe, Application.ExecutablePath);
+                var args = Environment.GetCommandLineArgs().Skip(1).Where(a => a != "--tray" && a != "--updated").Select(a => "\"" + a + "\"");
+                Process.Start(Application.ExecutablePath, string.Join(" ", args.Concat(new[] { "--updated" })));
+                ExitApp();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "Couldn't update the app: " + ex.Message + "\n\nUnzip the download and run MilkSuiteLog.exe from there instead.",
+                    AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
         public void InstallFrom(string source)
         {
             ShowMain();
@@ -836,12 +904,12 @@ namespace MilkSuiteLog
                 }
                 string version = Updater.StagedVersion(staged);
                 var targets = ChooseTargets(addons, version);
-                if (targets.Count == 0) return;
+                if (targets.Count == 0) { SkipBundled(source, version); return; }
 
                 string where = string.Join("\n", targets.Select(a => "  " + a.Label + (a.Installed != null ? "  (now " + a.Installed + ")" : "  (not installed yet)")));
                 if (MessageBox.Show(this, "Install MilkSuite " + version + " into:\n" + where + "\n\n" +
                         "Your MemeBoard sounds, pictures and converter list, and your GoldTrail pictures, are kept as they are, and the current version is backed up first.",
-                        AppName, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+                        AppName, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) { SkipBundled(source, version); return; }
                 if (!WaitForWowToClose()) return;
                 foreach (var w in watched) DataBackup.Snapshot(dataBackupDir, w, true, "before update to " + version);
 
@@ -869,6 +937,7 @@ namespace MilkSuiteLog
                 MessageBox.Show(this, string.Join("\n", lines) + (allOk ? "\n\nStart WoW and you're on the new version." : ""),
                     AppName, MessageBoxButtons.OK, allOk ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
                 if (allOk) CopyOldMemeBoard(false, targets);
+                if (allOk) OfferAppUpdate(staged);
             }
             finally
             {
