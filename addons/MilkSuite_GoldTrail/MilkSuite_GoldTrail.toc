@@ -2,7 +2,7 @@
 ## Title: |cffffffffMilk|r|cff40c0ffSuite|r GoldTrail
 ## Notes: Tracks your gold: gains and losses, gold per played hour, history and a graph with notes. Part of MilkSuite (/milk).
 ## Author: MilkMan
-## Version: 2.0.0
+## Version: 2.1.0
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01
 ## Group: MilkSuite
 ## Dependencies: MilkSuite

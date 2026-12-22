@@ -1,4 +1,4 @@
-MilkSuite Log 2.0.0
+MilkSuite Log 2.1.0
 ===================
 Collects the MilkSuite addon's log from WoW into one file you can share.
 Each time WoW saves (/reload, logging out, or exiting), the app picks up the
@@ -48,6 +48,17 @@ UPDATING
     to copy their sounds and pictures over (once). Files MilkSuite already has
     are left alone. You can also do that any time: Update addon > Copy my files
     from the old MemeBoard / GoldTrail addons.
+
+INSTALLING OTHER ADDONS
+  Update addon > Install another addon (.zip)... (or "from a folder..."), or just
+  drop the addon's .zip on the app's window.
+  - It finds every addon folder in the zip (a folder with its own .toc file), also
+    when the zip has an extra folder around it, and puts it in your AddOns folder.
+  - If the addon is already there, that copy is backed up first and replaced.
+    Update addon > Go back to a backup... puts it back.
+  - It never touches MilkSuite's own folders (use Install from a .zip for those),
+    Blizzard's folders, or your saved settings.
+  - Exit WoW first. Only install addons you trust.
 
 MEMEBOARD CONVERTER
   Click "MemeBoard Converter" (or right-click the hearthstone icon). It opens in its

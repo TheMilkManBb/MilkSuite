@@ -229,6 +229,20 @@ icon > **Exit**), extract the new zip, and run the `MilkSuiteLog.exe` in it.
 The app backs up the old version (the last 10 are kept) and your saved data first.
 To undo an update: **Update addon ▾ > Go back to a backup...**
 
+### Installing other addons with the app (2.1.0 and newer)
+
+The app can also install addons that aren't MilkSuite, such as a test addon a friend sends you:
+
+1. Exit WoW.
+2. Drag the addon's `.zip` onto the app's window, or use
+   **Update addon ▾ > Install another addon (.zip)...**
+3. Check the list of addons it found, and click **OK**.
+4. Start WoW. If the addon is off, turn it on in the **AddOns** list on the character screen.
+
+If that addon is already installed, the app backs up the old copy first. Use **Go back to a
+backup...** to undo. It never touches MilkSuite's folders, Blizzard's folders or your saved
+settings. Only install addons you trust.
+
 ## 10. Your saved data and backups
 
 MilkSuite keeps all its data in WoW's saved files:
@@ -353,7 +367,7 @@ collection is moved to the Archive folder, not deleted.
 | Exported logs | `Documents\MilkSuite Logs\` |
 | App collection and settings | `Documents\MilkSuite Logs\App data\` |
 | Logs put aside by "Start fresh" | `Documents\MilkSuite Logs\Archive\` |
-| Old MilkSuite versions (before each update) | `Documents\MilkSuite Logs\Addon backups\` |
+| Old MilkSuite versions, and old copies of other addons the app replaced | `Documents\MilkSuite Logs\Addon backups\` |
 | Saved-data backups | `Documents\MilkSuite Logs\Data backups\` |
 | Logs saved for GitHub reports (names removed) | `Documents\MilkSuite Logs\Reports\` |
 

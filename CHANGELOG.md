@@ -4,6 +4,13 @@ From 2.0.0 the addons and the MilkSuite Log app share one version number and com
 Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
 
+## 2.1.0
+
+- The app installs **other addons** too: drop an addon's .zip on its window, or use
+  **Update addon > Install another addon (.zip)...** It finds the addon folders in the zip,
+  backs up an older copy first, and never touches MilkSuite's folders, Blizzard's folders
+  or your saved settings. **Go back to a backup...** works for these too.
+
 ## 2.0.0
 
 **Everything in one download.** One zip has the app, the MemeBoard Converter and all nine

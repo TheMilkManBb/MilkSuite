@@ -22,6 +22,7 @@ namespace MilkSuiteLog
             if (args.Length > 0 && args[0] == "--updatetest") return UpdateTest(args);
             if (args.Length > 0 && args[0] == "--datatest") return DataTest(args);
             if (args.Length > 0 && args[0] == "--reporttest") return ReportTest(args);
+            if (args.Length > 0 && args[0] == "--othertest") return OtherTest(args);
             if (args.Length > 0 && args[0] == "--convertertest") return ConverterTest(args);
 
             bool tray = args.Any(a => a == "--tray");
@@ -128,6 +129,25 @@ namespace MilkSuiteLog
                     return ok ? 0 : 1;
             }
             return 2;
+        }
+
+        // MilkSuiteLog.exe --othertest <AddOns dir> <backup dir> <zip or folder>
+        // Installs the non-MilkSuite addons in it, like Update addon > Install another addon.
+        static int OtherTest(string[] args)
+        {
+            var a = new AddOnsFolder { Path = args[1], Label = "test" };
+            string error; bool milk;
+            var found = OtherAddons.Stage(args[3], Path.Combine(Path.GetTempPath(), "MilkSuiteLog-othertest"), out error, out milk);
+            if (found == null) { Console.WriteLine("stage failed: " + error + (milk ? " (has MilkSuite)" : "")); return 1; }
+            bool ok = true;
+            foreach (var f in found)
+            {
+                Console.WriteLine("found " + f.Name + " \"" + f.Title + "\" " + (f.Version ?? "-"));
+                var r = OtherAddons.Install(f, a, args[2]);
+                ok &= r.Ok;
+                Console.WriteLine((r.Ok ? "OK: " : "FAILED: ") + r.Message + " backup=" + (r.Backup != null ? Path.GetFileName(r.Backup) : "-"));
+            }
+            return ok ? 0 : 1;
         }
 
         // MilkSuiteLog.exe --reporttest <data dir> <account> <windows user> <MilkSuite.lua> [...]

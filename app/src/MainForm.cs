@@ -13,7 +13,7 @@ namespace MilkSuiteLog
     public sealed class MainForm : Form
     {
         public const string AppName = "MilkSuite Log";
-        public static readonly string AppVersion = "2.0.0";
+        public static readonly string AppVersion = "2.1.0";
         public static string OnlyWow;
 
         readonly string logsDir, dataDir, archiveDir, backupDir, settingsFile;
@@ -147,6 +147,9 @@ namespace MilkSuiteLog
             updateMenu.Items.Add("Install from a .zip...", null, (s, e) => PickAndInstall(false));
             updateMenu.Items.Add("Install from a folder...", null, (s, e) => PickAndInstall(true));
             updateMenu.Items.Add(new ToolStripSeparator());
+            updateMenu.Items.Add("Install another addon (.zip)...", null, (s, e) => PickAndInstallOther(false));
+            updateMenu.Items.Add("Install another addon from a folder...", null, (s, e) => PickAndInstallOther(true));
+            updateMenu.Items.Add(new ToolStripSeparator());
             updateMenu.Items.Add("Go back to a backup...", null, (s, e) => RollBack());
             updateMenu.Items.Add("Open backups folder", null, (s, e) => OpenFolder(backupDir));
             updateMenu.Items.Add(new ToolStripSeparator());
@@ -160,7 +163,8 @@ namespace MilkSuiteLog
             dataMenu.Items.Add("Open data backups folder", null, (s, e) => OpenFolder(dataBackupDir));
             dataBtn.Click += (s, e) => dataMenu.Show(dataBtn, new Point(0, dataBtn.Height));
             tips.SetToolTip(update, "Install a new MilkSuite .zip (or drop it on this window). " +
-                "Your MemeBoard sounds and pictures and your GoldTrail pictures are kept, and the old version is backed up first.");
+                "Your MemeBoard sounds and pictures and your GoldTrail pictures are kept, and the old version is backed up first.\n" +
+                "It also installs other addons: Update addon > Install another addon, or drop their .zip here.");
 
             notifyBox.Text = "Pop up on new errors";
             notifyBox.AutoSize = true;
@@ -788,10 +792,85 @@ namespace MilkSuiteLog
             }
         }
 
+        void PickAndInstallOther(bool folder)
+        {
+            if (folder)
+            {
+                using (var dlg = new FolderBrowserDialog { Description = "Pick the unzipped addon's folder (the one with its .toc file), or the folder that holds it.", ShowNewFolderButton = false })
+                    if (dlg.ShowDialog(this) == DialogResult.OK) InstallOtherFrom(dlg.SelectedPath);
+            }
+            else
+            {
+                using (var dlg = new OpenFileDialog { Filter = "Addon zip (*.zip)|*.zip", Title = "Pick the addon's .zip" })
+                {
+                    try { dlg.InitialDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"); } catch { }
+                    if (dlg.ShowDialog(this) == DialogResult.OK) InstallOtherFrom(dlg.FileName);
+                }
+            }
+        }
+
+        public void InstallOtherFrom(string source)
+        {
+            ShowMain();
+            var addons = AddOnsOrComplain();
+            if (addons.Count == 0) return;
+            string temp = Path.Combine(Path.GetTempPath(), "MilkSuiteLog");
+            try { InstallOther(source, temp, addons, false); }
+            finally { try { Directory.Delete(temp, true); } catch { } }
+        }
+
+        /// <summary>Installs addons that aren't MilkSuite. fromDrop: the MilkSuite update found no MilkSuite in it.</summary>
+        void InstallOther(string source, string temp, List<AddOnsFolder> addons, bool fromDrop)
+        {
+            string error;
+            bool milk;
+            List<OtherAddons.Found> found;
+            Cursor = Cursors.WaitCursor;
+            try { found = OtherAddons.Stage(source, temp, out error, out milk); }
+            finally { Cursor = Cursors.Default; }
+            if (found == null)
+            {
+                if (milk && !fromDrop) { InstallFrom(source); return; }
+                MessageBox.Show(this, "Couldn't use " + Path.GetFileName(source) + ":\n\n" + error, AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            string names = string.Join(", ", found.Select(f => f.Title));
+            var targets = ChooseTargets(addons, "Install " + names, a =>
+                a.Label + "   " + string.Join(", ", found.Select(f => { var v = OtherAddons.VersionIn(Path.Combine(a.Path, f.Name)); return f.Name + (v != null ? " " + v + " now" : " not installed yet"); })) + "   " + a.Path,
+                a => found.Any(f => Directory.Exists(Path.Combine(a.Path, f.Name))));
+            if (targets.Count == 0) return;
+            string what = string.Join("\n", found.Select(f => "  " + f.Title + (f.Version != null ? " " + f.Version : "") + "   (folder " + f.Name + ")"));
+            string where = string.Join("\n", targets.Select(a => "  " + a.Label));
+            if (MessageBox.Show(this, "Install:\n" + what + "\n\ninto:\n" + where + "\n\n" +
+                    "If one is already there, that copy is backed up first (Update addon > Go back to a backup... brings it back). " +
+                    "Saved settings aren't touched. Only install addons you trust.",
+                    AppName, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+            if (!WaitForWowToClose()) return;
+            var lines = new List<string>();
+            bool allOk = true;
+            Cursor = Cursors.WaitCursor;
+            try
+            {
+                foreach (var a in targets)
+                    foreach (var f in found)
+                    {
+                        var r = OtherAddons.Install(f, a, backupDir);
+                        allOk &= r.Ok;
+                        lines.Add(r.Message);
+                        if (r.Backup != null) lines.Add("   Backup of the old copy: " + Path.GetFileName(r.Backup));
+                    }
+            }
+            finally { Cursor = Cursors.Default; }
+            PruneBackups();
+            SetStatus(lines[0]);
+            MessageBox.Show(this, string.Join("\n", lines) + (allOk ? "\n\nStart WoW. If it's not on, turn it on in the AddOns list on the character screen." : ""),
+                AppName, MessageBoxButtons.OK, allOk ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+        }
+
         void RollBack()
         {
             Directory.CreateDirectory(backupDir);
-            using (var dlg = new OpenFileDialog { Filter = "MilkSuite backup (*.zip)|*.zip", Title = "Pick the backup to go back to", InitialDirectory = backupDir })
+            using (var dlg = new OpenFileDialog { Filter = "Addon backup (*.zip)|*.zip", Title = "Pick the backup to go back to", InitialDirectory = backupDir })
                 if (dlg.ShowDialog(this) == DialogResult.OK) InstallFrom(dlg.FileName);
         }
 
@@ -819,18 +898,29 @@ namespace MilkSuiteLog
 
         List<AddOnsFolder> ChooseTargets(List<AddOnsFolder> addons, string newVersion)
         {
+            return ChooseTargets(addons, "Install MilkSuite " + newVersion, null, a => a.Installed != null);
+        }
+
+        sealed class TargetItem
+        {
+            public AddOnsFolder A; public string Text;
+            public override string ToString() { return Text; }
+        }
+
+        List<AddOnsFolder> ChooseTargets(List<AddOnsFolder> addons, string title, Func<AddOnsFolder, string> itemText, Func<AddOnsFolder, bool> has)
+        {
             if (addons.Count == 1) return addons;
             using (var f = new Form())
             {
-                f.Text = "Install MilkSuite " + newVersion;
+                f.Text = title.Length > 90 ? title.Substring(0, 87) + "..." : title;
                 f.Icon = Icon; f.Font = Font;
                 f.StartPosition = FormStartPosition.CenterParent;
                 f.ClientSize = new Size(640, 260);
                 f.MinimizeBox = false; f.MaximizeBox = false;
                 var label = new Label { Text = "Install into which WoW install(s)?", Dock = DockStyle.Top, Height = 28, Padding = new Padding(8, 8, 8, 0) };
                 var box = new CheckedListBox { Dock = DockStyle.Fill, CheckOnClick = true, IntegralHeight = false };
-                bool any = addons.Any(a => a.Installed != null);
-                foreach (var a in addons) box.Items.Add(a, any ? a.Installed != null : true);
+                bool any = addons.Any(has);
+                foreach (var a in addons) box.Items.Add(new TargetItem { A = a, Text = itemText != null ? itemText(a) : a.ToString() }, any ? has(a) : true);
                 var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 40, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(6) };
                 var ok = new Button { Text = "Install", DialogResult = DialogResult.OK, AutoSize = true };
                 var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, AutoSize = true };
@@ -838,7 +928,7 @@ namespace MilkSuiteLog
                 f.Controls.Add(box); f.Controls.Add(label); f.Controls.Add(buttons);
                 f.AcceptButton = ok; f.CancelButton = cancel;
                 if (f.ShowDialog(this) != DialogResult.OK) return new List<AddOnsFolder>();
-                return box.CheckedItems.Cast<AddOnsFolder>().ToList();
+                return box.CheckedItems.Cast<TargetItem>().Select(t => t.A).ToList();
             }
         }
 
@@ -897,6 +987,12 @@ namespace MilkSuiteLog
             finally { Cursor = Cursors.Default; }
             try
             {
+                if (staged == null && error != null && error.Contains("no MilkSuite.toc"))
+                {
+                    // not MilkSuite: maybe another addon (dropped on the window, or a backup of one)
+                    InstallOther(source, temp, addons, true);
+                    return;
+                }
                 if (staged == null)
                 {
                     MessageBox.Show(this, "Couldn't use " + Path.GetFileName(source) + ":\n\n" + error, AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);

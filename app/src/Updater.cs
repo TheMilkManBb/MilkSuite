@@ -177,7 +177,7 @@ namespace MilkSuiteLog
                 .OrderBy(d => d.Length).FirstOrDefault();
         }
 
-        static void SafeExtract(string zip, string dest)
+        public static void SafeExtract(string zip, string dest)
         {
             string full = System.IO.Path.GetFullPath(dest) + System.IO.Path.DirectorySeparatorChar;
             using (var z = ZipFile.OpenRead(zip))
@@ -195,7 +195,7 @@ namespace MilkSuiteLog
             }
         }
 
-        static void CopyDir(string from, string to)
+        public static void CopyDir(string from, string to)
         {
             Directory.CreateDirectory(to);
             foreach (var f in Directory.GetFiles(from)) File.Copy(f, System.IO.Path.Combine(to, System.IO.Path.GetFileName(f)), true);
