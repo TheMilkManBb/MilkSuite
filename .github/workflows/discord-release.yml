@@ -2,6 +2,7 @@
 #  - A new or changed zip in releases/ on main is posted (the title comes from its version).
 #  - A published GitHub Release posts every .zip attached to it.
 #  - "Run workflow" (Actions tab) posts zips by hand: one file, or the newest version.
+#    Tick "Test only" to run everything except the post (used to check updates).
 # Setup: the DISCORD_WEBHOOK_URL repository secret (see docs/GUIDE.md).
 name: Post release zips to Discord
 
@@ -17,6 +18,11 @@ on:
         description: "A zip in releases/ to post (empty = every zip of the newest version)"
         required: false
         default: ""
+      dry_run:
+        description: "Test only: do everything except post to Discord"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -103,6 +109,7 @@ jobs:
           TITLE: ${{ steps.find.outputs.title }}
           NOTES: ${{ steps.notes.outputs.text }}
           LINK: ${{ steps.find.outputs.link }}
+          DRY_RUN: ${{ github.event.inputs.dry_run == 'true' && '1' || '' }}
         run: |
           set -euo pipefail
           mapfile -t files < out/list
