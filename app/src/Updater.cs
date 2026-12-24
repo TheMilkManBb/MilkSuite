@@ -239,6 +239,40 @@ namespace MilkSuiteLog
             return parts;
         }
 
+        /// <summary>The part that's only installed along with MemeBoard (it isn't listed anywhere).</summary>
+        public const string SecretPart = "MilkSuite_Arcade";
+        public const string SecretNeeds = "MilkSuite_MemeBoard";
+
+        /// <summary>
+        /// The parts to install: everything except the ones you unticked. The core
+        /// always goes in. New parts in a later version go in too, until you untick them.
+        /// </summary>
+        public static List<string> Chosen(List<string> parts, ICollection<string> skipped)
+        {
+            if (skipped == null || skipped.Count == 0)
+                return parts.ToList();
+            Func<string, bool> skip = p => skipped.Any(s => s.Equals(p, StringComparison.OrdinalIgnoreCase));
+            return parts.Where(p => p.Equals(AddonName, StringComparison.OrdinalIgnoreCase)
+                                    || (p.Equals(SecretPart, StringComparison.OrdinalIgnoreCase) ? !skip(SecretNeeds) : !skip(p))).ToList();
+        }
+
+        /// <summary>A part's name and what it does, from its .toc (Title and Notes).</summary>
+        public static KeyValuePair<string, string> About(string partDir)
+        {
+            string name = System.IO.Path.GetFileName(partDir), about = "";
+            try
+            {
+                string toc = File.ReadAllText(System.IO.Path.Combine(partDir, name + ".toc"));
+                var t = Regex.Match(toc, @"^##\s*Title:\s*(.+?)\s*$", RegexOptions.Multiline);
+                var n = Regex.Match(toc, @"^##\s*X-MilkSuite-About:\s*(.+?)\s*$", RegexOptions.Multiline);   // the short line the game's All addons tab shows
+                if (!n.Success) n = Regex.Match(toc, @"^##\s*Notes:\s*(.+?)\s*$", RegexOptions.Multiline);
+                if (t.Success) name = Regex.Replace(t.Groups[1].Value, @"\|c[0-9a-fA-F]{8}|\|r", "").Replace("MilkSuite ", "").Trim();
+                if (n.Success) about = Regex.Replace(n.Groups[1].Value, @"\s*Part of MilkSuite.*$", "").Trim();
+            }
+            catch { }
+            return new KeyValuePair<string, string>(name, about);
+        }
+
         /// <summary>
         /// Replaces AddOns\MilkSuite and its MilkSuite_* parts with the staged ones.
         /// Everything in the old Media\MemeBoard and Media\GoldTrail is carried over
@@ -246,12 +280,12 @@ namespace MilkSuiteLog
         /// removed (they're in the backup). If anything fails, every folder is put
         /// back the way it was. Saved data (WTF) is never touched.
         /// </summary>
-        public static UpdateResult Install(string stagedAddon, AddOnsFolder target, string backupDir)
+        public static UpdateResult Install(string stagedAddon, AddOnsFolder target, string backupDir, ICollection<string> skipped = null)
         {
             var res = new UpdateResult();
             string stamp = DateTime.Now.ToString("yyyyMMddHHmmss");
             string stagedRoot = System.IO.Path.GetDirectoryName(stagedAddon);
-            var newParts = StagedParts(stagedAddon);
+            var newParts = Chosen(StagedParts(stagedAddon), skipped);
             var oldParts = PartsIn(target.Path);
             var swapped = new List<KeyValuePair<string, string>>();   // live -> old
             var placed = new List<string>();                          // live folders we put in
@@ -344,7 +378,7 @@ namespace MilkSuiteLog
                 var removed = oldParts.Where(p => !newParts.Contains(p, StringComparer.OrdinalIgnoreCase)).ToList();
                 res.Message = (target.Installed != null ? "Updated MilkSuite " + target.Installed + " to " + nv : "Installed MilkSuite " + nv) +
                               " in " + target.Label + " (" + newParts.Count + " addon folders)" +
-                              (removed.Count > 0 ? "; removed parts it no longer has: " + string.Join(", ", removed) : "") + ".";
+                              (removed.Count > 0 ? "; removed: " + string.Join(", ", removed) + " (their saved data is kept)" : "") + ".";
                 target.Installed = nv;
             }
             catch (Exception ex)

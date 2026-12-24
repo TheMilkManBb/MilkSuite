@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: |cffffffffMilk|r|cff40c0ffSuite|r OneBagSort
+## Notes: Sorts one bag at a time, with a sort button on each bag. Part of MilkSuite (/milk).
+## X-MilkSuite-About: Sorts one bag at a time, with a button on each bag.
+## Author: MilkMan
+## Version: 2.3.0
+## IconTexture: Interface\Icons\INV_Misc_Bag_08
+## Group: MilkSuite
+## Dependencies: MilkSuite
+## X-MilkSuite-Module: bagsort
+## X-MilkSuite-Data: kept by the MilkSuite core addon (see its Core.lua, DATA). Never declare SavedVariables here.
+
+OneBagSort.lua
+UI.lua
+Suite.lua

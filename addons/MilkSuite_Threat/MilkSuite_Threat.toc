@@ -1,8 +1,9 @@
 ## Interface: 16001
 ## Title: |cffffffffMilk|r|cff40c0ffSuite|r Threat Callouts
 ## Notes: Calls out group members who pull aggro off you, or are about to. Part of MilkSuite (/milk).
+## X-MilkSuite-About: Calls out players who pull aggro off you, or are about to.
 ## Author: MilkMan
-## Version: 2.1.0
+## Version: 2.3.0
 ## IconTexture: Interface\Icons\Ability_Defend
 ## Group: MilkSuite
 ## Dependencies: MilkSuite

@@ -1,8 +1,9 @@
 ## Interface: 16001
 ## Title: |cffffffffMilk|r|cff40c0ffSuite|r MilkMans Buffer
 ## Notes: Watches group buffs and debuffs and asks the right player to fix them. Part of MilkSuite (/milk).
+## X-MilkSuite-About: Asks the right player to fix missing buffs and debuffs.
 ## Author: MilkMan
-## Version: 2.1.0
+## Version: 2.3.0
 ## IconTexture: Interface\Icons\Ability_Warrior_BattleShout
 ## Group: MilkSuite
 ## Dependencies: MilkSuite

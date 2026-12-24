@@ -1,0 +1,17 @@
+## Interface: 16001
+## Title: |cffffffffMilk|r|cff40c0ffSuite|r Quest Journal
+## Notes: A pixel-art quest journal: sort your quests by level, zone, XP or gold, see their rewards, keep a history. /journal. Part of MilkSuite (/milk).
+## X-MilkSuite-About: A pixel-art quest book: sort quests, see rewards, history.
+## Author: MilkMan
+## Version: 2.3.0
+## IconTexture: Interface\Icons\INV_Misc_Book_09
+## Group: MilkSuite
+## Dependencies: MilkSuite
+## X-MilkSuite-Module: journal
+## X-MilkSuite-Data: kept by the MilkSuite core addon (see its Core.lua, DATA). Never declare SavedVariables here.
+
+Zones.lua
+Journal.lua
+Art.lua
+UI.lua
+Suite.lua

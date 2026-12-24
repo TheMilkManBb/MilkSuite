@@ -78,6 +78,7 @@ function GT.OpenNoteEditor(note, t)
     editor:RegisterForDrag("LeftButton")
     editor:SetScript("OnDragStart", editor.StartMoving)
     editor:SetScript("OnDragStop", editor.StopMovingOrSizing)
+    Suite:Resizable(editor, "goldNote")
     W.Fill(editor, W.BG)
     W.Border(editor)
     editor.title = W.Label(editor, "", "GameFontNormal")
@@ -575,8 +576,15 @@ local function BuildSettings(page)
   place(W.Check(left, "Coin minimap button", function() return S().minimap end,
     function(v) S().minimap = v; UI.UpdateMinimap() end,
     "GoldTrail's own minimap button. The MilkSuite button opens this tab too. The General tab's \"module minimap buttons\" setting turns every module's own button on or off at once."), 22)
-  place(W.Check(left, "Mini ticker (period net and gold/hr on screen)", function() return S().ticker end,
+  place(W.Check(left, "Mini ticker on screen", function() return S().ticker end,
     function(v) S().ticker = v; UI.UpdateTicker() end), 22)
+  do
+    local b = W.Button(left, "", 300, 22, function() UI.CycleTicker() end)
+    local function label() b:SetLabel("Ticker shows: " .. (UI.TICKER_SHOW_TEXT[S().tickerShow] or UI.TICKER_SHOW_TEXT.net)) end
+    label()
+    b:SetPoint("TOPLEFT", 30, y); y = y - 28
+    add({ Refresh = label })
+  end
   place(W.Check(left, "Lock ticker in place", function() return S().tickerLocked end,
     function(v) S().tickerLocked = v; UI.UpdateTicker() end), 22)
   place(W.Check(left, "Auto note at each day's high (top item sold)",
@@ -849,13 +857,48 @@ end
 ---------------------------------------------------------------------------
 -- Ticker
 ---------------------------------------------------------------------------
+UI.TICKER_SHOWS = { "net", "gph", "have" }
+UI.TICKER_SHOW_TEXT = { net = "Profit or loss this period", gph = "Gold per hour", have = "Gold you have" }
+
+-- "24h", "6h" or "Today": the period, short, for the ticker
+function UI.PeriodShort()
+  local s = S()
+  if s.periodMode == "daily" then return "Today" end
+  return s.periodHours .. "h"
+end
+
+function UI.GoldNow()
+  local m = GetMoney and GetMoney() or 0
+  if (m or 0) <= 0 and GT.LastBalance then m = GT.LastBalance(GT.char) or m end
+  return m or 0
+end
+
+-- The three values the ticker can show, as text
+function UI.TickerValues()
+  local st = GT.Stats(GT.char, GT.PeriodStart(), GT.Now())
+  return {
+    net = UI.PeriodShort() .. ": " .. GT.Money(st.net, true, false),
+    gph = (st.gph and GT.Money(st.gph, true, false) or "-") .. " /hr",
+    have = GT.Money(UI.GoldNow(), false, false),
+  }
+end
+
 function UI.RefreshTicker()
   local t = UI.ticker
   if not t or not t:IsShown() then return end
-  local st = GT.Stats(GT.char, GT.PeriodStart(), GT.Now())
-  t.text:SetText(string.format("|TInterface\\Icons\\INV_Misc_Coin_01:14:14:0:0:64:64:5:59:5:59|t %s   %s/hr",
-    GT.Money(st.net, true, true), st.gph and GT.Money(st.gph, true, true) or "-"))
+  local show = S().tickerShow
+  if not UI.TICKER_SHOW_TEXT[show] then show = "net"; S().tickerShow = show end
+  t.text:SetText("|TInterface\\Icons\\INV_Misc_Coin_01:14:14:0:0:64:64:5:59:5:59|t " .. UI.TickerValues()[show])
   t:SetWidth(t.text:GetStringWidth() + 16)
+end
+
+-- Next thing to show (right-click on the ticker, or the Settings button)
+function UI.CycleTicker()
+  local cur, idx = S().tickerShow, 1
+  for i, k in ipairs(UI.TICKER_SHOWS) do if k == cur then idx = i end end
+  S().tickerShow = UI.TICKER_SHOWS[idx % #UI.TICKER_SHOWS + 1]
+  UI.RefreshTicker()
+  if UI.frame and UI.frame:IsVisible() then UI.RefreshTab() end
 end
 
 function UI.UpdateTicker()
@@ -870,6 +913,7 @@ function UI.UpdateTicker()
     t:SetClampedToScreen(true)
     t:SetMovable(true)
     t:RegisterForDrag("LeftButton")
+    if t.RegisterForClicks then t:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
     W.Fill(t, { 0, 0, 0, 0.6 })
     W.Border(t, { 0.4, 0.33, 0.15, 0.8 })
     t.text = W.Label(t, "")
@@ -880,12 +924,23 @@ function UI.UpdateTicker()
       local p, _, rp, x, y = self:GetPoint()
       S().tickerPos = { p, rp, x, y }
     end)
-    t:SetScript("OnClick", function() UI.Toggle() end)
+    t:SetScript("OnClick", function(self, button)
+      if button == "RightButton" then
+        UI.CycleTicker()
+        if GameTooltip:IsOwned(self) then self:GetScript("OnEnter")(self) end
+      else
+        UI.Toggle()
+      end
+    end)
     t:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-      GameTooltip:AddLine("GoldTrail: " .. GT.PeriodLabel(), 1, 0.82, 0)
-      GameTooltip:AddLine("Net change, then net gold per played hour.", 1, 1, 1)
-      GameTooltip:AddLine("Click to open. Drag to move (unless locked).", 0.5, 0.5, 0.5)
+      GameTooltip:AddLine("GoldTrail", 1, 0.82, 0)
+      local v = UI.TickerValues()
+      GameTooltip:AddDoubleLine("Profit or loss (" .. GT.PeriodLabel():lower() .. ")", v.net:gsub("^[^:]+: ", ""), 1, 1, 1)
+      GameTooltip:AddDoubleLine("Gold per played hour", v.gph, 1, 1, 1)
+      GameTooltip:AddDoubleLine("Gold you have", v.have, 1, 1, 1)
+      GameTooltip:AddLine("Showing: " .. UI.TICKER_SHOW_TEXT[S().tickerShow or "net"], 0.6, 0.8, 1)
+      GameTooltip:AddLine("Right-click to switch. Click to open. Drag to move (unless locked).", 0.5, 0.5, 0.5)
       GameTooltip:Show()
     end)
     t:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -953,7 +1008,7 @@ local function Slash(msg)
     Print("/goldtrail graph | notes | history | settings - open a tab")
     Print("/goldtrail note <text> - save a note right now")
     Print("/goldtrail stats - print this period's numbers in chat")
-    Print("/goldtrail ticker | minimap - show or hide those")
+    Print("/goldtrail ticker | minimap - show or hide those. Right-click the ticker to switch what it shows.")
   end
 end
 

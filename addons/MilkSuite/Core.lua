@@ -16,14 +16,14 @@ _G.MilkSuite = Suite
 
 Suite.NAME    = ADDON_NAME
 Suite.TITLE   = "MilkSuite"
-Suite.VERSION = "2.1.0"
+Suite.VERSION = "2.3.0"
 
 Suite.modules = {}   -- [key] = the module's private namespace table
 Suite.log     = {}   -- debug log lines, oldest first
 Suite.errors  = {}   -- [source] = number of errors caught
 
 -- Order of the module tabs in the window.
-Suite.MODULE_ORDER = { "threat", "buffer", "manager", "journey", "meme", "gold", "whatsit", "frametune" }
+Suite.MODULE_ORDER = { "threat", "buffer", "manager", "journey", "meme", "gold", "whatsit", "frametune", "bagsort", "journal" }
 
 -- Pictures that ship with MilkSuite in Media\MemeBoard\Images: they pop up
 -- over a tab when you point at it, and MemeBoard gets them in its library.
@@ -33,14 +33,18 @@ Suite.TAB_PICTURES = { "pop_rockon.tga", "pop_cat.tga", "pop_cheers.tga", "pop_c
 -- The addon (folder) each module lives in, and what to show for it when it's
 -- turned off in the AddOn list and so isn't loaded.
 Suite.MODULE_ADDONS = {
-    threat  = { addon = "MilkSuite_Threat",    title = "Threat Callouts",   icon = "Interface\\Icons\\Ability_Defend", slash = { "/tc", "/threatcallouts" } },
-    buffer  = { addon = "MilkSuite_Buffer",    title = "MilkMans Buffer",   icon = "Interface\\Icons\\Ability_Warrior_BattleShout", slash = { "/mmb" } },
-    manager = { addon = "MilkSuite_Manager",   title = "MilkMan-ager",      icon = "Interface\\Icons\\Ability_Warrior_PunishingBlow", slash = { "/milkman", "/mmgr" } },
-    journey = { addon = "MilkSuite_Journey",   title = "MilkMan's Journey", icon = "Interface\\Icons\\INV_Misc_Map_01", slash = { "/mmj", "/journey" } },
-    meme    = { addon = "MilkSuite_MemeBoard", title = "MemeBoard",         icon = "Interface\\Icons\\INV_Misc_Drum_01", slash = { "/mb", "/memeboard" } },
-    gold    = { addon = "MilkSuite_GoldTrail", title = "GoldTrail",         icon = "Interface\\Icons\\INV_Misc_Coin_01", slash = { "/gold", "/goldtrail", "/gtrail" } },
-    whatsit = { addon = "MilkSuite_Whatsit",   title = "Whatsit4",          icon = "Interface\\Icons\\INV_Misc_Note_01", slash = { "/whatsit", "/wsit" } },
-    frametune = { addon = "MilkSuite_FrameTune", title = "FrameTune",       icon = "Interface\\Icons\\INV_Gizmo_02", slash = { "/ft", "/tune", "/frametune" } },
+    threat  = { addon = "MilkSuite_Threat",    title = "Threat Callouts",   icon = "Interface\\Icons\\Ability_Defend", slash = { "/tc", "/threatcallouts" }, about = "Calls out players who pull aggro off you, or are about to." },
+    buffer  = { addon = "MilkSuite_Buffer",    title = "MilkMans Buffer",   icon = "Interface\\Icons\\Ability_Warrior_BattleShout", slash = { "/mmb" }, about = "Asks the right player to fix missing buffs and debuffs." },
+    manager = { addon = "MilkSuite_Manager",   title = "MilkMan-ager",      icon = "Interface\\Icons\\Ability_Warrior_PunishingBlow", slash = { "/milkman", "/mmgr" }, about = "Clickable cooldown icons, and a marquee when one is ready." },
+    journey = { addon = "MilkSuite_Journey",   title = "MilkMan's Journey", icon = "Interface\\Icons\\INV_Misc_Map_01", slash = { "/mmj", "/journey" }, about = "Your path and deaths on the world map, with a replay." },
+    meme    = { addon = "MilkSuite_MemeBoard", title = "MemeBoard",         icon = "Interface\\Icons\\INV_Misc_Drum_01", slash = { "/mb", "/memeboard" }, about = "Plays your own sounds and pictures when things happen." },
+    gold    = { addon = "MilkSuite_GoldTrail", title = "GoldTrail",         icon = "Interface\\Icons\\INV_Misc_Coin_01", slash = { "/gold", "/goldtrail", "/gtrail" }, about = "Gold history, gold per hour, a graph and notes." },
+    whatsit = { addon = "MilkSuite_Whatsit",   title = "Whatsit4",          icon = "Interface\\Icons\\INV_Misc_Note_01", slash = { "/whatsit", "/wsit" }, about = "Hold Shift over a reagent: which recipes use it." },
+    frametune = { addon = "MilkSuite_FrameTune", title = "FrameTune",       icon = "Interface\\Icons\\INV_Gizmo_02", slash = { "/ft", "/tune", "/frametune" }, about = "FPS monitor, graphics tips and auto tuning." },
+    bagsort = { addon = "MilkSuite_BagSort",   title = "OneBagSort",        icon = "Interface\\Icons\\INV_Misc_Bag_08", slash = { "/obs", "/bagsort" }, about = "Sorts one bag at a time, with a button on each bag." },
+    journal = { addon = "MilkSuite_Journal",   title = "Quest Journal",     icon = "Interface\\Icons\\INV_Misc_Book_09", slash = { "/journal", "/qj", "/questjournal" }, about = "A pixel-art quest book: sort quests, see rewards, history." },
+    -- not in MODULE_ORDER on purpose: no tab, no list entry, no command (the Easter egg)
+    arcade  = { addon = "MilkSuite_Arcade",    title = "Extras",            icon = "Interface\\Icons\\INV_Drink_Milk_01", hidden = true },
 }
 
 local LOG_MAX = 300
@@ -58,6 +62,7 @@ local DEFAULTS = {
     saveLog       = true,   -- keep the log in MilkSuite_Log for the MilkSuite Log app
     imported      = {},     -- [module key] = true once settings were copied from the old addon
     dataCounts    = {},     -- records each saved table held at the last logout (see DATA)
+    sizes         = {},     -- [window] = scale set with its resize grip
 }
 Suite.DEFAULTS = DEFAULTS
 
@@ -84,6 +89,15 @@ local function DeepCopy(v)
     return t
 end
 Suite.DeepCopy = DeepCopy
+
+-- Gives a part's window a resize grip and puts back the size it had last time.
+function Suite:Resizable(frame, key, minS, maxS)
+    local sizes = self.db and self.db.sizes
+    if not sizes then return end
+    if sizes[key] then frame:SetScale(sizes[key]) end
+    return self.W.ScaleGrip(frame, function() return sizes[key] or 1 end,
+        function(s) sizes[key] = s end, minS, maxS)
+end
 
 function Suite:Print(msg)
     DEFAULT_CHAT_FRAME:AddMessage("|cff40c0ffMilkSuite:|r " .. tostring(msg))
@@ -347,9 +361,20 @@ StaticPopupDialogs["MILKSUITE_RELOAD"] = {
     timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
 }
 
--- A module that's turned off still answers its chat commands with a hint.
-function Suite:AddOffModuleCommands()
+-- The parts whose folders are in AddOns (loaded or turned off), in tab order.
+-- A part that isn't installed is left out everywhere except the
+-- "All MilkSuite addons" list: you choose your parts in the MilkSuite app.
+function Suite:InstalledParts()
+    local list = {}
     for _, key in ipairs(self.MODULE_ORDER) do
+        if self.modules[key] or self:ModuleAddonState(key).installed then list[#list + 1] = key end
+    end
+    return list
+end
+
+-- A module that's installed but turned off still answers its chat commands with a hint.
+function Suite:AddOffModuleCommands()
+    for _, key in ipairs(self:InstalledParts()) do
         local info = self.MODULE_ADDONS[key]
         if info and not self.modules[key] and info.slash then
             local id = "MILKSUITE_OFF_" .. key:upper()
@@ -422,12 +447,27 @@ Suite.DATA = {
       end, paths = { "chars" } },
     { var = "MilkSuite_FrameTuneDB",   module = "frametune", what = "FrameTune profiles and change history",
       count = function(t) return Keys(t.profiles) + Len(t.history) end, paths = { "profiles", "history" } },
-    { var = "MilkSuite_WhatsitDB",     module = "whatsit", what = "scanned and known recipes",
+    { var = "MilkSuite_WhatsitDB",     module = "whatsit", what = "scanned, known and discovered recipes",
       count = function(t)
-          local n = Keys(t.reagents)
+          local n = Keys(t.reagents) + Keys(t.recipes)
           if type(t.known) == "table" then for _, k in pairs(t.known) do n = n + Keys(k) end end
           return n
-      end, paths = { "reagents", "outputs", "known" } },
+      end, paths = { "reagents", "outputs", "known", "recipes" } },
+    { var = "MilkSuite_BagSortDB",     module = "bagsort", what = "OneBagSort settings" },
+    { var = "MilkSuite_JournalDB",     module = "journal", what = "Quest Journal history",
+      count = function(t)
+          local n = 0
+          if type(t.chars) == "table" then
+              for _, c in pairs(t.chars) do if type(c) == "table" then n = n + Len(c.history) end end
+          end
+          return n
+      end, paths = { "chars", "backup", "xp" } },
+    { var = "MilkSuite_ArcadeDB",      module = "arcade",  what = "Extras high scores",
+      count = function(t)
+          local n = 0
+          if type(t.scores) == "table" then for _, s in pairs(t.scores) do n = n + Len(s) end end
+          return n
+      end, paths = { "scores" } },
 }
 Suite.DATA_BY_VAR = {}
 for _, d in ipairs(Suite.DATA) do Suite.DATA_BY_VAR[d.var] = d end
@@ -559,6 +599,13 @@ Suite.LEGACY = {
       vars = { { "WhatsitDB", "MilkSuite_WhatsitDB" } } },
     { key = "frametune", addon = "FrameTune",     title = "FrameTune",
       vars = { { "FrameTuneDB", "MilkSuite_FrameTuneDB" } } },
+    -- the test builds that came before these joined the suite
+    { key = "bagsort", addon = "OneBagSort",      title = "OneBagSort",
+      vars = { { "OneBagSortDB", "MilkSuite_BagSortDB" } } },
+    { key = "journal", addon = "MilkJournal",     title = "Quest Journal",
+      vars = { { "MilkJournalDB", "MilkSuite_JournalDB" } } },
+    { key = "arcade",  addon = "MilkArcade",      title = "MilkArcade",
+      vars = { { "MilkArcadeDB", "MilkSuite_ArcadeDB" } } },
 }
 
 local function IsAddOnLoadedSafe(name)
@@ -695,7 +742,9 @@ ev:SetScript("OnEvent", function(_, event, arg1, arg2)
         pcall(SaveSessionInfo, how)
     elseif event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
         if type(arg1) == "string" and arg1:find("^MilkSuite") then
-            Suite:Error("Blocked", ("%s: the game blocked MilkSuite from calling %s"):format(event, tostring(arg2)))
+            local who = arg1 == "MilkSuite" and "MilkSuite (core)" or arg1:gsub("^MilkSuite_", "MilkSuite part ")
+            local fight = InCombatLockdown and InCombatLockdown() and ", in combat" or ""
+            Suite:Error("Blocked", ("%s: the game blocked %s from calling %s%s"):format(event, who, tostring(arg2), fight))
         end
     elseif event == "PLAYER_LOGIN" then
         -- Wait one frame so every module has handled PLAYER_LOGIN first.

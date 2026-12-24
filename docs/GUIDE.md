@@ -38,8 +38,8 @@ It is written for Windows 10/11 and the **WoW Forever** client.
 ## 2. Download the files
 
 1. Open the repository's **[`releases`](../releases)** folder.
-2. Download **`MilkSuite-<newest version>.zip`**, e.g. `MilkSuite-2.0.0.zip`. It has
-   everything: the desktop app, the MemeBoard Converter and all nine addons.
+2. Download **`MilkSuite-<newest version>.zip`**, e.g. `MilkSuite-2.3.0.zip`. It has
+   everything: the desktop app, the MemeBoard Converter and all the MilkSuite addons.
 
    To download a file on GitHub, click its name, then click the **Download raw file** button
    (the arrow pointing down, top right of the file view).
@@ -55,6 +55,15 @@ The app does four jobs:
 
 You don't have to use it, but it makes installing, updating and reporting problems much
 easier.
+
+**The app's pages (2.3.0 and newer).** Down the left side are **Log** (what MilkSuite
+noticed in game), **Parts** (which addons you want), **MemeBoard** (the converter),
+**Backups** and **Updates**. If your PC can't show the new look (it needs Microsoft Edge
+WebView2, which Windows 11 and up-to-date Windows 10 have), the app opens in the **classic
+look**: one window with menus along the top. This guide names the classic menu too, e.g.
+**Update addon ▾ > ...**; in the new look the same buttons are on the **Updates** and
+**Backups** pages. Switch looks with **Classic look** at the bottom left, or right-click the
+hearthstone by the clock.
 
 1. **Unblock the zip.** Right-click `MilkSuite-<version>.zip`, choose **Properties**,
    tick **Unblock** at the bottom if it's there, and click **OK**. If you skip this, Windows
@@ -90,6 +99,17 @@ easier.
 
 The app first backs up any MilkSuite you already had, and your saved data. If anything goes
 wrong partway, it puts everything back the way it was.
+
+### Only the parts you want (2.3.0 and newer)
+
+1. Open the **Parts** page (classic look: **Update addon ▾ > Choose which parts to install...**).
+2. Untick the parts you don't want. The core can't be unticked.
+3. Click **Install chosen parts**.
+
+Unticked parts aren't put in your AddOns folder, so they don't show up in the game at all;
+MilkSuite's **All addons** tab still lists them. Unticking a part you already have removes its
+folder (it's in the backup first). **Its saved data is kept**: tick it again later and
+everything is back. The app remembers your choice for every update.
 
 ### Option B: by hand
 
@@ -158,6 +178,9 @@ option shows what it does. Some quick starts:
 - **GoldTrail** (`/gold`): starts tracking on its own. The **Settings** sub-tab chooses the
   period (a rolling window like the last 24 hours, or a daily reset). The **Summary** sub-tab
   has a gold goal.
+  To keep an eye on your gold while you play, tick **Mini ticker on screen** in GoldTrail's
+  **Settings**. Right-click the ticker to switch between profit or loss for the period, gold per
+  hour, and gold you have.
 - **FrameTune** (`/ft`):
   1. **Headroom** tab: type your monitor's refresh rate (for example `144`) and press Enter.
      Leave **Keep the game's frame cap matched to my target** on.
@@ -168,8 +191,15 @@ option shows what it does. Some quick starts:
      **Put my settings back** undoes all of it.
   4. **Auto** tab: tick **Auto tune my graphics** if you want FrameTune to lower settings
      when FPS drops, and give them back when there's room.
-- **Milkman's Journey, Threat Callouts, Buffer, MilkMan-ager, Whatsit4:** they work out of
-  the box. Their tabs hold their options.
+- **Milkman's Journey** (`/mmj`): works out of the box. Under **Path line** on its tab, pick
+  the line's thickness and style: solid, dotted, or gradient (old steps blue, new steps green).
+- **Whatsit4** (`/whatsit`): hold Shift over a reagent to see what it makes; a panel lists
+  every recipe. Point at a recipe in that panel to see the whole recipe and how many of each
+  reagent you have. Open your profession windows now and then: Whatsit4 saves their recipes,
+  and recipes it didn't know show under **Discovered recipes** on its tab. To share those with
+  everyone, click **Share recipes** in the MilkSuite Log app.
+- **Threat Callouts, Buffer, MilkMan-ager:** they work out of the box. Their tabs hold their
+  options.
 
 The full feature list and every slash command are in the
 [addon guide](../addons/MilkSuite/README.md). Type `/milk help` in game for the basics.
@@ -180,7 +210,8 @@ MilkSuite from GitHub comes with **one test sound** and only stand-in pictures. 
 
 ### The easy way: the MemeBoard Converter
 
-1. In the app, click **MemeBoard Converter**. It opens in its own window.
+1. In the app, open the **MemeBoard** page (classic look: click **MemeBoard Converter**; it
+   opens in its own window).
 2. Drop in sounds, videos or pictures, or a `.zip` of them.
 3. Trim or crop if you like, then save. **Save all pictures** (Images tab) and **Save all
    sounds** (Audio tab) do everything at once. It all goes straight into MilkSuite.

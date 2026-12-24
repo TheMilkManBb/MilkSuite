@@ -1,4 +1,4 @@
-MilkSuite Log 2.1.0
+MilkSuite Log 2.3.0
 ===================
 Collects the MilkSuite addon's log from WoW into one file you can share.
 Each time WoW saves (/reload, logging out, or exiting), the app picks up the
@@ -18,6 +18,18 @@ SETUP
   3. It offers to install the addons that came with it (the AddOns folder). Exit WoW and
      click OK. Later: Update addon > Install the addons that came with this app.
   4. In game: /reload. The log shows up in the app a couple of seconds later.
+
+THE NEW LOOK (2.3.0)
+  The pages are down the left: Log, Parts, MemeBoard (the converter), Backups and
+  Updates. It needs Microsoft Edge WebView2 (Windows 11 and up-to-date Windows 10 have
+  it); without it the app opens in the classic look. Switch with "Classic look" at the
+  bottom left, or from the hearthstone icon's menu by the clock.
+
+CHOOSING PARTS
+  Parts page (classic: Update addon > Choose which parts to install...): untick the
+  addons you don't want and click "Install chosen parts". Only ticked parts go in your
+  AddOns folder, so the rest never show up in the game. Unticking removes a part's folder
+  (backed up first); its saved data is kept. Your choice is used for every update.
 
 EVERY DAY
   - Closing the window keeps it running by the clock (the hearthstone icon).
@@ -89,6 +101,17 @@ SHARING A LOG
   Documents\MilkSuite Logs\ and Explorer opens on it. Send that .txt file.
   "New since the last export" only has what came in after your last export.
   "Start fresh" puts the current collection in the Archive folder and starts over.
+
+SHARING WHATSIT4 RECIPES
+  Whatsit4 learns recipes as you play. Ones its built-in list doesn't have are
+  "discovered". Click "Share recipes" (or right-click the hearthstone icon >
+  Share Whatsit4 recipes on GitHub...) to send them to MilkSuite's GitHub.
+  - /reload or log out first, so WoW saves what Whatsit4 learned.
+  - Your browser opens the "Share recipes" form already filled in. You need a
+    free GitHub account; click Create. A check runs on them, and good ones are
+    added to Whatsit4 for everyone in a later update.
+  - Only item names, professions and amounts are sent, no character names.
+  - The app remembers what you shared, so next time only new ones are sent.
 
 REPORTING A PROBLEM ON GITHUB
   Click "Report on GitHub" (or right-click the hearthstone icon > Report a

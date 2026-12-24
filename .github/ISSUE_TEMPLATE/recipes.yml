@@ -1,0 +1,27 @@
+name: Share recipes
+description: Recipes Whatsit4 discovered that its built-in list doesn't have. Use "Share recipes" in the MilkSuite Log app to fill this in.
+title: "[Recipes] "
+labels: ["recipes"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing! The MilkSuite Log app fills this in for you (the **Share recipes** button).
+        A check runs on what you send and, if the recipes look right, adds them to Whatsit4 for everyone in the next update.
+        Only item numbers, names, professions and amounts are needed: no character names.
+  - type: textarea
+    id: recipes
+    attributes:
+      label: Recipes
+      description: One recipe per line, starting with "R". If the app saved a file, drag it in here.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: MilkSuite version
+  - type: input
+    id: appversion
+    attributes:
+      label: MilkSuite Log app version

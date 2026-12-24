@@ -13,3 +13,6 @@ MilkSuite_Log              account
 MilkSuite_GoldDB           account
 MilkSuite_WhatsitDB        account
 MilkSuite_FrameTuneDB      account
+MilkSuite_BagSortDB        account
+MilkSuite_JournalDB        account
+MilkSuite_ArcadeDB         account

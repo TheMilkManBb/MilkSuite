@@ -13,6 +13,11 @@ parts that are each their own addon, so each one can be turned on or off in the 
 - **Whatsit4**: hold Shift over a reagent to see which recipes use it, and which of them you know.
 - **FrameTune**: FPS and latency monitor with a small overlay, graphics tips, optional auto
   tuning toward a target FPS, and every hidden graphics setting.
+- **OneBagSort**: sorts one bag at a time, so the rest stay how you like them, with a small
+  sort button on each bag.
+- **Quest Journal**: your quests in a pixel-art book. Sort them by level, zone, XP or gold, see
+  each quest's rewards, track one by clicking it (the on-screen tracker follows the book's
+  order), and keep a history of every quest you hand in.
 
 They share one settings window (`/milk`) with a tab for each:
 
@@ -27,6 +32,8 @@ They share one settings window (`/milk`) with a tab for each:
 | Whatsit4 | Tooltip options, recipes listed, the recipe panel, scanning, and the data it has |
 | FrameTune | Its own Monitor / Advice / Auto / Graphics / All CVars / Profiles / Headroom sub-tabs, the same as the old FrameTune window, and the Overlay button |
 | GoldTrail | Its own Summary / Graph / Notes / History / Settings sub-tabs, the same as the old GoldTrail window, plus a character picker |
+| OneBagSort | Bag buttons, sort order, stacks, junk and free slots, and the OneBagSort window |
+| Quest Journal | Item rewards, tracker sorting, click-to-track, lock, and the Open button |
 | Debug | Debug logging, status of every module, a log you can copy, reload, reset all settings |
 
 ## Install

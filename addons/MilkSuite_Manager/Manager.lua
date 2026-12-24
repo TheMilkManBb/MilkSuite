@@ -46,6 +46,16 @@ end
 local issecret = issecretvalue or function() return false end
 local function Usable(v) return v ~= nil and not issecret(v) end
 
+-- Our own notes about the game's frames. Writing them onto the game's frames
+-- would "taint" those frames (Edit Mode looks after both the Cooldown Manager and
+-- the action bars), and the game then blocks action bar updates in combat.
+local notes = setmetatable({}, { __mode = "k" })
+local function Note(frame)
+    local t = notes[frame]
+    if not t then t = {}; notes[frame] = t end
+    return t
+end
+
 -- Spell ID shown by a Cooldown Manager item
 
 local function GetItemSpellID(item)
@@ -130,6 +140,7 @@ local function PlaceDash(tex, f, s, w, h, L, t)
 end
 
 local function Marquee_OnUpdate(f, elapsed)
+    if not f.item:IsVisible() then f:Hide() return end
     f.elapsed = f.elapsed + elapsed
     local total = db.duration
     if f.elapsed >= total then
@@ -158,13 +169,19 @@ local function Marquee_OnUpdate(f, elapsed)
     end
 end
 
-local function GetMarquee(item)
-    if item.tcMarquee then return item.tcMarquee end
+local marqueeLayer = CreateFrame("Frame", "MilkSuite_ManagerMarquees", UIParent)
+marqueeLayer:SetAllPoints(UIParent)
+marqueeLayer:SetFrameStrata("MEDIUM")
+marqueeLayer:SetFrameLevel(50)
 
-    local f = CreateFrame("Frame", nil, item)
+local function GetMarquee(item)
+    if Note(item).marquee then return Note(item).marquee end
+
+    -- our own frame (not a child of the game's icon), laid over the icon
+    local f = CreateFrame("Frame", nil, marqueeLayer)
     f:SetPoint("TOPLEFT", item, "TOPLEFT", -PAD, PAD)
     f:SetPoint("BOTTOMRIGHT", item, "BOTTOMRIGHT", PAD, -PAD)
-    f:SetFrameLevel(item:GetFrameLevel() + 10)
+    f.item = item
     f:Hide()
 
     -- faint solid glow underneath the dashes
@@ -179,7 +196,7 @@ local function GetMarquee(item)
     end
 
     f:SetScript("OnUpdate", Marquee_OnUpdate)
-    item.tcMarquee = f
+    Note(item).marquee = f
     return f
 end
 
@@ -202,28 +219,28 @@ end
 -- fires OnCooldownDone when it ends, so we time that instead.
 ------------------------------------------------------------------------
 local function CooldownStarted(cd)
-    if not cd.tcActive then
-        cd.tcActive = true
-        cd.tcStart = GetTime()
+    if not Note(cd).active then
+        Note(cd).active = true
+        Note(cd).start = GetTime()
     end
 end
 
 local function CooldownEnded(cd)
-    if not cd.tcActive then return end
-    cd.tcActive = false
-    local item = cd.tcItem
+    if not Note(cd).active then return end
+    Note(cd).active = false
+    local item = Note(cd).item
     if not item or not item:IsVisible() then return end -- whole icon was hidden, not a real "ready"
-    if GetTime() - (cd.tcStart or 0) >= db.minCooldown then
+    if GetTime() - (Note(cd).start or 0) >= db.minCooldown then
         PlayMarquee(item)
     end
 end
 
 local function HookItem(item)
-    if item.tcHooked or not item.Cooldown then return end
-    item.tcHooked = true
+    if Note(item).hooked or not item.Cooldown then return end
+    Note(item).hooked = true
 
     local cd = item.Cooldown
-    cd.tcItem = item
+    Note(cd).item = item
 
     cd:HookScript("OnShow", CooldownStarted)
     cd:HookScript("OnHide", function(self)
@@ -300,10 +317,10 @@ local function Sync()
                 local secret    = spellID ~= nil and issecret(spellID)
                 local spellName = GetSpellNameSafe(spellID)
                 if spellName then
-                    item.tcSpellName, item.tcSpellID = spellName, spellID
+                    Note(item).spellName, Note(item).spellID = spellName, spellID
                 elseif secret then
                     -- hidden from addons right now: keep the last spell we saw on this icon
-                    spellName, spellID = item.tcSpellName, item.tcSpellID
+                    spellName, spellID = Note(item).spellName, Note(item).spellID
                 end
 
                 if db.enabled and db.clickable and spellName and item:IsVisible() then
@@ -338,8 +355,8 @@ end
 local function HookViewers()
     for _, name in ipairs(VIEWERS) do
         local viewer = _G[name]
-        if viewer and not viewer.tcHooked then
-            viewer.tcHooked = true
+        if viewer and not Note(viewer).hooked then
+            Note(viewer).hooked = true
             for _, fn in ipairs({ "RefreshLayout", "Layout", "RefreshData", "UpdateLayout" }) do
                 if type(viewer[fn]) == "function" then
                     hooksecurefunc(viewer, fn, QueueSync)

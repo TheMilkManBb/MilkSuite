@@ -1,0 +1,17 @@
+## Interface: 16001
+## Title: |cffffffffMilk|r|cff40c0ffSuite|r Extras
+## Notes: A few small extras for MilkSuite.
+## Author: MilkMan
+## Version: 2.3.0
+## IconTexture: Interface\Icons\INV_Drink_Milk_01
+## Group: MilkSuite
+## Dependencies: MilkSuite
+## X-MilkSuite-Module: arcade
+## X-MilkSuite-Data: kept by the MilkSuite core addon (see its Core.lua, DATA). Never declare SavedVariables here.
+
+Core.lua
+Snake.lua
+Rocks.lua
+PinballData.lua
+Pinball.lua
+Suite.lua

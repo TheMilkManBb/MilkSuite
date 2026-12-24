@@ -13,6 +13,20 @@ local ns = Suite:Module("whatsit", {
 local W = Suite.W
 local WhatsitData = ns.Data   -- Whatsit_Data.lua loads first
 
+-- Recipes players shared through GitHub (Whatsit_Community.lua) count as built in.
+if WhatsitData and ns.Community and ns.Community.recipes then
+    for outID, rec in pairs(ns.Community.recipes) do
+        if rec.n and not WhatsitData.outputs[outID] then WhatsitData.outputs[outID] = rec.n end
+        for _, rr in ipairs(rec.r or {}) do
+            local list = WhatsitData.reagents[rr[1]]
+            if not list then list = {}; WhatsitData.reagents[rr[1]] = list end
+            local have = false
+            for _, o in ipairs(list) do if o == outID then have = true break end end
+            if not have then list[#list + 1] = outID end
+        end
+    end
+end
+
 -- This client only has C_Item.GetItemInfo. The old global is missing unless
 -- some other addon puts it back, so never rely on it.
 local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo or function() end
@@ -31,6 +45,7 @@ local DEFAULTS = {
     minimapAngle  = 220,    -- position of the minimap button (degrees)
     knownFirst    = true,   -- list recipes your character knows first
     showListPanel = true,   -- scrollable panel with the full recipe list
+    learnItems    = true,   -- learn recipes from recipe items you point at (Recipe:, Pattern: ...)
 }
 
 -- Saved data (MilkSuite_WhatsitDB, was WhatsitDB):
@@ -38,6 +53,9 @@ local DEFAULTS = {
 --   reagents[reagentItemID]  -> { [outputItemID] = true, ... }   (scanned)
 --   outputs[outputItemID]    -> display name                     (scanned)
 --   known["Name-Realm"]      -> { [outputItemID] = true, ... }   (per character)
+--   recipes[outputItemID]    -> { n = name, p = profession, s = skill needed, m = how many it makes,
+--                                 r = { { reagentID, count }, ... }, t = first seen, d = true if the
+--                                 built-in list doesn't have it (discovered), src = "window" or "item" }
 
 local db                       -- points at WhatsitDB once it has loaded
 local mmButton, listFrame
@@ -103,7 +121,43 @@ local function MarkKnown(outputID)
     if outputID then KnownSet()[outputID] = true end
 end
 
-local function AddEntry(reagentID, outputID, outputName)
+-- Is this recipe (and each of its reagents) in the built-in list?
+local function InBuiltIn(outID, reagents)
+    if not (WhatsitData and WhatsitData.outputs[outID]) then return false end
+    for _, rr in ipairs(reagents or {}) do
+        local found = false
+        for _, o in ipairs(WhatsitData.reagents[rr[1]] or {}) do if o == outID then found = true break end end
+        if not found then return false end
+    end
+    return true
+end
+ns.InBuiltIn = InBuiltIn
+
+local AddEntry
+-- Saves a whole recipe. A profession window's copy is trusted over a recipe item's.
+-- Returns true if it's a recipe Whatsit didn't have saved before.
+local function SaveRecipe(outID, name, prof, skill, made, reagents, src)
+    if not db or not outID or not reagents or #reagents == 0 then return false end
+    local old = db.recipes[outID]
+    if old and old.src == "window" and src ~= "window" then return false end
+    local rec = old or { t = time and time() or 0 }
+    rec.n = name or rec.n
+    rec.p = prof or rec.p
+    rec.s = skill or rec.s
+    rec.m = made or rec.m
+    rec.r = reagents
+    rec.src = src
+    rec.d = (not InBuiltIn(outID, reagents)) or nil
+    db.recipes[outID] = rec
+    for _, rr in ipairs(reagents) do AddEntry(rr[1], outID, name) end
+    if not old and rec.d then
+        Suite:Log("Whatsit", ("discovered a recipe: %s (%s)"):format(tostring(name or outID), tostring(prof or "?")))
+    end
+    return not old
+end
+ns.SaveRecipe = SaveRecipe
+
+function AddEntry(reagentID, outputID, outputName)
     if not reagentID or not outputID or not db then return end
     local set = db.reagents[reagentID]
     if not set then
@@ -124,35 +178,45 @@ local function ScanRetail()
         return nil
     end
 
-    local recipes, reagentsSeen = 0, {}
+    local prof
+    if C_TradeSkillUI.GetBaseProfessionInfo then
+        local ok, pi = pcall(C_TradeSkillUI.GetBaseProfessionInfo)
+        prof = ok and pi and pi.professionName or nil
+    end
+    local recipes, reagentsSeen, learnedNew = 0, {}, 0
     for _, recipeID in ipairs(C_TradeSkillUI.GetAllRecipeIDs() or {}) do
         local info = C_TradeSkillUI.GetRecipeInfo(recipeID)
-        if info and info.learned then
+        if info then
             local schematic = C_TradeSkillUI.GetRecipeSchematic(recipeID, false)
             local outID = schematic and schematic.outputItemID
             if outID then
-                recipes = recipes + 1
-                MarkKnown(outID)
+                if info.learned then
+                    recipes = recipes + 1
+                    MarkKnown(outID)
+                end
                 local outName = GetItemInfo(outID) or info.name
+                local list = {}
                 for _, slot in ipairs(schematic.reagentSlotSchematics or {}) do
-                    for _, reagent in ipairs(slot.reagents or {}) do
-                        if reagent.itemID then
-                            AddEntry(reagent.itemID, outID, outName)
-                            reagentsSeen[reagent.itemID] = true
-                        end
+                    local reagent = slot.reagents and slot.reagents[1]
+                    if reagent and reagent.itemID then
+                        list[#list + 1] = { reagent.itemID, slot.quantityRequired or 1 }
+                        reagentsSeen[reagent.itemID] = true
                     end
                 end
+                if SaveRecipe(outID, outName, prof, nil, schematic.quantityMin, list, "window") then learnedNew = learnedNew + 1 end
             end
         end
     end
-    return recipes, CountKeys(reagentsSeen)
+    return recipes, CountKeys(reagentsSeen), learnedNew
 end
 
 -- Classic-style profession API (GetTradeSkillInfo etc.). Every listed recipe is known.
 local function ScanClassic()
     if not GetNumTradeSkills then return nil end
 
-    local recipes, reagentsSeen = 0, {}
+    local prof = GetTradeSkillLine and GetTradeSkillLine() or nil
+    if prof == "UNKNOWN" then prof = nil end
+    local recipes, reagentsSeen, learnedNew = 0, {}, 0
     for i = 1, GetNumTradeSkills() do
         local name, skillType = GetTradeSkillInfo(i)
         if name and skillType ~= "header" and GetTradeSkillItemLink then
@@ -160,24 +224,31 @@ local function ScanClassic()
             if outID then
                 recipes = recipes + 1
                 MarkKnown(outID)
+                local list = {}
                 for j = 1, GetTradeSkillNumReagents(i) or 0 do
                     local rid = GetTradeSkillReagentItemLink and ItemIDFromLink(GetTradeSkillReagentItemLink(i, j))
                     if rid then
-                        AddEntry(rid, outID, name)
+                        local count = GetTradeSkillReagentInfo and select(3, GetTradeSkillReagentInfo(i, j))
+                        list[#list + 1] = { rid, tonumber(count) or 1 }
                         reagentsSeen[rid] = true
                     end
                 end
+                local made = GetTradeSkillNumMade and GetTradeSkillNumMade(i)
+                if SaveRecipe(outID, name, prof, nil, made, list, "window") then learnedNew = learnedNew + 1 end
             end
         end
     end
-    return recipes, CountKeys(reagentsSeen)
+    return recipes, CountKeys(reagentsSeen), learnedNew
 end
 
 local function ScanNow(manual)
     if not db or not db.settings.enabled then return end
-    local recipes, reagents = ScanRetail()
+    local recipes, reagents, learnedNew = ScanRetail()
     if recipes == nil then
-        recipes, reagents = ScanClassic()
+        recipes, reagents, learnedNew = ScanClassic()
+    end
+    if learnedNew and learnedNew > 0 and not manual then
+        Suite:Log("Whatsit", ("learned %d recipe(s) from the profession window"):format(learnedNew))
     end
 
     if recipes == nil then
@@ -195,7 +266,8 @@ local function ScanNow(manual)
         if recipes == 0 then
             Say("Open a profession window first, then scan again.")
         else
-            Say(("Scanned %d known recipes, %d reagents."):format(recipes, reagents))
+            Say(("Scanned %d known recipes, %d reagents%s."):format(recipes, reagents,
+                (learnedNew and learnedNew > 0) and (", " .. learnedNew .. " new") or ""))
         end
     end
     Suite:RefreshWindow("whatsit")
@@ -251,6 +323,174 @@ local function BuildRecipeList(itemID)
     return list
 end
 
+-- ---------------------------------------------------------------- whole recipes
+
+-- Reagents of a recipe from the built-in list (no amounts there): built once.
+local builtInByOutput
+local function BuiltInReagents(outID)
+    if not builtInByOutput then
+        builtInByOutput = {}
+        for rid, outs in pairs(WhatsitData and WhatsitData.reagents or {}) do
+            for _, o in ipairs(outs) do
+                local t = builtInByOutput[o]
+                if not t then t = {}; builtInByOutput[o] = t end
+                t[#t + 1] = rid
+            end
+        end
+    end
+    return builtInByOutput[outID]
+end
+
+-- The best copy of a recipe: { n, p, s, m, r = { {id, count or nil}, ... }, counts = bool }
+function ns.GetRecipe(outID)
+    local rec = db and db.recipes[outID]
+    if not rec and ns.Community and ns.Community.recipes then rec = ns.Community.recipes[outID] end
+    if rec then
+        return { n = rec.n, p = rec.p, s = rec.s, m = rec.m, r = rec.r, counts = true, d = rec.d }
+    end
+    local list = {}
+    local seen = {}
+    for _, rid in ipairs(BuiltInReagents(outID) or {}) do list[#list + 1] = { rid }; seen[rid] = true end
+    if db then
+        for rid, outs in pairs(db.reagents) do
+            if outs[outID] and not seen[rid] then list[#list + 1] = { rid } end
+        end
+    end
+    if #list == 0 then return nil end
+    table.sort(list, function(a, b) return a[1] < b[1] end)
+    return { n = (db and db.outputs[outID]) or (WhatsitData and WhatsitData.outputs[outID]), r = list, counts = false }
+end
+
+local function ItemName(id)
+    local name = GetItemInfo(id)
+    if not name and C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
+    return name or (db and db.outputs[id]) or (WhatsitData and WhatsitData.outputs[id]) or ("item " .. id)
+end
+
+local function Have(id)
+    if not GetItemCount then return nil end
+    local ok, n = pcall(GetItemCount, id, true)
+    return ok and n or nil
+end
+
+-- Lines for a whole recipe, added under an item's tooltip.
+-- highlight: the reagent you were looking at (shown in yellow).
+function ns.AddRecipeLines(tooltip, outID, highlight)
+    local rec = ns.GetRecipe(outID)
+    tooltip:AddLine(" ")
+    if not rec then
+        tooltip:AddLine("Whatsit: no recipe saved for this item.", 0.6, 0.6, 0.6)
+        return
+    end
+    local head = "Recipe" .. (rec.p and (": " .. rec.p) or "") .. (rec.s and (" (" .. rec.s .. ")") or "")
+    if rec.m and rec.m > 1 then head = head .. ("   makes %d"):format(rec.m) end
+    tooltip:AddLine(head, 1, 0.82, 0)
+    for _, rr in ipairs(rec.r) do
+        local id, need = rr[1], rr[2]
+        local have = Have(id)
+        local text = (need and (need .. "x ") or "") .. ItemName(id)
+        if have then text = text .. ("   |cffaaaaaa(you have %d)|r"):format(have) end
+        local r, g, b = 1, 1, 1
+        if id == highlight then r, g, b = 1, 0.9, 0.3
+        elseif have and need and have >= need then r, g, b = 0.4, 1, 0.4 end
+        tooltip:AddLine("  " .. text, r, g, b)
+    end
+    if KnownSet()[outID] then
+        tooltip:AddLine("You know this recipe.", 0.4, 1, 0.4)
+    else
+        tooltip:AddLine("You don't know this recipe.", 0.6, 0.6, 0.6)
+    end
+    if not rec.counts then
+        tooltip:AddLine("Amounts show once a profession window with this recipe has been opened.", 0.5, 0.5, 0.5, true)
+    end
+end
+
+-- Learning from recipe items (Recipe:, Pattern:, Plans:, Schematic:, Formula:, Manual:)
+local RECIPE_PREFIXES = { "Recipe", "Pattern", "Plans", "Schematic", "Formula", "Manual" }
+local PROFESSIONS = { Alchemy = true, Blacksmithing = true, Cooking = true, Engineering = true, ["First Aid"] = true,
+    Leatherworking = true, Mining = true, Tailoring = true, Enchanting = true, Fishing = true, Jewelcrafting = true,
+    Inscription = true, Herbalism = true, Skinning = true }
+
+local nameIndex, nameIndexMisses
+-- Item names -> IDs, for everything Whatsit knows about. Rebuilt when some names were still loading.
+local function NameToID(name)
+    if not nameIndex or (nameIndexMisses or 0) > 0 then
+        nameIndex, nameIndexMisses = {}, 0
+        local function add(id, n) if n then nameIndex[n:lower()] = id end end
+        for id, n in pairs(WhatsitData and WhatsitData.outputs or {}) do add(id, n) end
+        for id, n in pairs(db and db.outputs or {}) do add(id, n) end
+        for rid in pairs(WhatsitData and WhatsitData.reagents or {}) do
+            local n = GetItemInfo(rid)
+            if n then add(rid, n) else nameIndexMisses = nameIndexMisses + 1 end
+        end
+        for rid in pairs(db and db.reagents or {}) do
+            local n = GetItemInfo(rid)
+            if n then add(rid, n) end
+        end
+    end
+    if not name then return nil end
+    local id = nameIndex[name:lower()]
+    if id then return id end
+    -- the game knows items it has shown recently by name (a recipe item's tooltip shows what it makes)
+    local _, link = GetItemInfo(name)
+    id = ItemIDFromLink(link)
+    if id then nameIndex[name:lower()] = id end
+    return id
+end
+ns.NameToID = NameToID
+
+local function TooltipLines(tooltip)
+    local out = {}
+    local name = tooltip.GetName and tooltip:GetName()
+    local n = tooltip.NumLines and tooltip:NumLines() or 0
+    for i = 1, n do
+        local fs = name and _G[name .. "TextLeft" .. i]
+        local t = fs and fs.GetText and fs:GetText()
+        if t then out[#out + 1] = t end
+    end
+    return out
+end
+
+-- Reads a recipe item's tooltip: what it makes, the profession and skill, and the
+-- "Requires A, B (2)" reagent line. Saves it if every reagent name is known.
+function ns.LearnFromRecipeItem(tooltip, itemID)
+    if not db or not db.settings.learnItems then return end
+    local lines = TooltipLines(tooltip)
+    local title = lines[1]
+    if not title then return end
+    local made
+    for _, pre in ipairs(RECIPE_PREFIXES) do
+        made = title:match("^" .. pre .. ": (.+)$")
+        if made then break end
+    end
+    if not made then return end
+    local outID = NameToID(made)
+    if not outID then return end
+    local prof, skill, reagentLine
+    for i = 2, #lines do
+        local l = lines[i]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        local p, sk = l:match("^Requires (.-) %((%d+)%)$")
+        if p and PROFESSIONS[p] then
+            prof, skill = p, tonumber(sk)
+        elseif l:match("^Requires ") and not l:match("^Requires Level") and not (p and PROFESSIONS[p]) then
+            reagentLine = l:match("^Requires (.+)$")   -- the last such line is the reagents
+        end
+    end
+    if not reagentLine then return end
+    local list = {}
+    for part in (reagentLine .. ","):gmatch("%s*(.-)%s*,") do
+        local nm, c = part:match("^(.-) %((%d+)%)$")
+        nm = nm or part
+        local rid = NameToID(nm)
+        if not rid then return end   -- a name Whatsit can't place yet: try again on a later hover
+        list[#list + 1] = { rid, tonumber(c) or 1 }
+    end
+    if #list == 0 then return end
+    if SaveRecipe(outID, made, prof, skill, nil, list, "item") then
+        Suite:RefreshWindow("whatsit")
+    end
+end
+
 -- ---------------------------------------------------------------- scrollable panel
 
 local function RenderList()
@@ -284,6 +524,39 @@ local function ScrollList(delta)
     RenderList()
 end
 
+-- The panel with every recipe Whatsit discovered (not in the built-in list).
+function ns.DiscoveredList()
+    local list = {}
+    local known = KnownSet()
+    for outID, rec in pairs(db and db.recipes or {}) do
+        if rec.d then
+            list[#list + 1] = { id = outID, name = rec.n or ItemName(outID), known = known[outID] and true or false,
+                prof = rec.p }
+        end
+    end
+    table.sort(list, function(a, b)
+        if (a.prof or "") ~= (b.prof or "") then return (a.prof or "") < (b.prof or "") end
+        return a.name < b.name
+    end)
+    for _, e in ipairs(list) do
+        local _, link = GetItemInfo(e.id)
+        e.text = (link or e.name) .. (e.prof and ("  |cff888888" .. e.prof .. "|r") or "")
+    end
+    return list
+end
+
+function ns.ShowDiscovered()
+    if not listFrame then return end
+    listItemID = nil
+    listData = ns.DiscoveredList()
+    listOffset = 0
+    listFrame.title:SetText("Discovered recipes")
+    listFrame.sub:SetText(#listData == 0 and "None yet: open profession windows and look at recipe items."
+        or ("%d recipe(s) not in the built-in list. Point at one to see it."):format(#listData))
+    RenderList()
+    listFrame:Show()
+end
+
 local function ShowListFor(itemID, list)
     if not listFrame or not db or not db.settings.showListPanel then return end
     listItemID = itemID
@@ -315,6 +588,7 @@ local function BuildListPanel()
     listFrame:SetFrameStrata("DIALOG")
     listFrame:Hide()
     table.insert(UISpecialFrames, "MilkSuite_WhatsitList")
+    Suite:Resizable(listFrame, "whatsitList")
 
     listFrame.title = listFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     listFrame.title:SetPoint("TOPLEFT", 14, -14)
@@ -339,6 +613,24 @@ local function BuildListPanel()
         row.tag = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         row.tag:SetPoint("RIGHT", 0, 0)
 
+        local hl = row:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints()
+        hl:SetColorTexture(1, 1, 1, 0.12)
+        -- hover: the made item's tooltip and the whole recipe
+        row:SetScript("OnEnter", function(self)
+            local entry = listData[listOffset + i]
+            if entry then ns.ShowRecipeTooltip(self, entry.id) end
+        end)
+        row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        -- shift-click: put the item's link in chat
+        row:SetScript("OnClick", function()
+            local entry = listData[listOffset + i]
+            if entry and IsShiftKeyDown() and ChatEdit_InsertLink then
+                local _, link = GetItemInfo(entry.id)
+                ChatEdit_InsertLink(link or ("item:" .. entry.id))
+            end
+        end)
+
         listRows[i] = row
     end
 
@@ -351,10 +643,29 @@ end
 
 -- ---------------------------------------------------------------- tooltip
 
+local inListHover = false
+-- The tooltip for a row of the recipe panel. The "used in" lines and the panel
+-- itself are left alone while it shows (it would replace the list otherwise).
+function ns.ShowRecipeTooltip(owner, outID)
+    inListHover = true
+    local ok, err = pcall(function()
+        GameTooltip:SetOwner(owner, "ANCHOR_LEFT")
+        if GameTooltip.SetItemByID then GameTooltip:SetItemByID(outID)
+        else GameTooltip:SetHyperlink("item:" .. outID) end
+        ns.AddRecipeLines(GameTooltip, outID, listItemID)
+        GameTooltip:AddLine("Shift-click to link it in chat.", 0.5, 0.5, 0.5)
+        GameTooltip:Show()
+    end)
+    inListHover = false
+    if not ok then Suite:Error("Whatsit", "recipe tooltip: " .. tostring(err)) end
+end
+
 local function AddTooltipLines(tooltip, link)
     if not db or not db.settings.enabled then return end
     local itemID = ItemIDFromLink(link)
     if not itemID then return end
+    pcall(ns.LearnFromRecipeItem, tooltip, itemID)
+    if inListHover then return end
 
     local shift = IsShiftKeyDown()
     if db.settings.requireShift and not shift then return end
@@ -436,13 +747,13 @@ local function ToggleSettings() Suite:Toggle("whatsit") end
 
 -- Scanned recipes and what each character knows: ask before throwing them away.
 StaticPopupDialogs["MILKSUITE_WHATSIT_CLEAR"] = {
-    text = "Whatsit4: clear the scanned recipe data and every character's known recipes?\n\nThe built-in recipe list stays. Open each profession window again to re-learn what you know.",
+    text = "Whatsit4: clear the scanned and discovered recipes and every character's known recipes?\n\nThe built-in recipe list stays. Open each profession window again to re-learn what you know.",
     button1 = YES or "Yes",
     button2 = NO or "No",
     OnAccept = function()
         if not db then return end
         Suite:AllowShrink("MilkSuite_WhatsitDB")   -- the player said yes
-        db.reagents, db.outputs, db.known = {}, {}, {}
+        db.reagents, db.outputs, db.known, db.recipes = {}, {}, {}, {}
         Say("Scanned data cleared. Built-in data is still active.")
         Suite:Log("Whatsit", "scanned data cleared")
         Suite:RefreshWindow("whatsit")
@@ -480,22 +791,30 @@ function ns.BuildPage(page)
     W.Check(page, "Scan when a profession opens", "Learns your known recipes (and new ones) when a profession window opens.", get, set, R, -52)
     get, set = Bool("showMinimap", function() ApplyMinimapVisibility() end)
     W.Check(page, "Own minimap button", "Left-click: this tab. Right-click: scan the open profession.", get, set, R, -76)
+    get, set = Bool("learnItems")
+    W.Check(page, "Learn from recipe items", "Pointing at a Recipe, Pattern, Plans or Schematic item saves the recipe it teaches.", get, set, R, -100)
     local scan = W.Button(page, "Scan now", 110, 22, function() ScanNow(true) end)
-    scan:SetPoint("TOPLEFT", R, -108)
+    scan:SetPoint("TOPLEFT", R, -132)
     W.Tooltip(scan, "Scan now", "Open a profession window first, then click this (or /whatsit scan).")
     local clear = W.Button(page, "Clear scanned data...", 150, 22, function() StaticPopup_Show("MILKSUITE_WHATSIT_CLEAR") end)
     clear:SetPoint("LEFT", scan, "RIGHT", 6, 0)
     W.Tooltip(clear, "Clear scanned data", "Forget scanned recipes and every character's known recipes. Asks first.")
 
     W.Header(page, "Data", L, -224, 660)
+    local disc = W.Button(page, "Discovered recipes", 150, 22, function() ns.ShowDiscovered() end)
+    disc:SetPoint("TOPLEFT", R, -166)
+    W.Tooltip(disc, "Discovered recipes", "Recipes Whatsit learned that aren't in its built-in list. The MilkSuite Log app can share them on GitHub so they're added for everyone.")
     local status = W.LiveText(page, "GameFontHighlight", 640, function()
         if not db then return "" end
         local bundled = WhatsitData and CountKeys(WhatsitData.reagents) or 0
         local chars = CountKeys(db.known)
+        local saved, discovered = 0, 0
+        for _, rec in pairs(db.recipes) do saved = saved + 1; if rec.d then discovered = discovered + 1 end end
         return ("Built-in data: |cffffffff%d|r reagents (game build %s).\n" ..
-                "Scanned: |cffffffff%d|r reagents, |cffffffff%d|r recipes this character knows, %d character(s) scanned.\n\n" ..
+                "Scanned: |cffffffff%d|r reagents, |cffffffff%d|r recipes this character knows, %d character(s) scanned.\n" ..
+                ("Whole recipes saved: |cffffffff%d|r, of which |cff40ff40%d|r discovered (not in the built-in list).\n\n"):format(saved, discovered) ..
                 "|cffaaaaaaHold Shift over a reagent (in your bags, the bank, a vendor or a link) to see which recipes use it. " ..
-                "Green ones are recipes you know.|r"):format(
+                "Green ones are recipes you know. Point at one in the recipe panel to see the whole recipe.|r"):format(
             bundled, WhatsitData and WhatsitData.build or "?", CountKeys(db.reagents), CountKeys(KnownSet()), chars)
     end)
     status:SetPoint("TOPLEFT", L + 4, -244)
@@ -600,6 +919,7 @@ local function InitDB()
     t.reagents = t.reagents or {}
     t.outputs = t.outputs or {}
     t.known = t.known or {}
+    t.recipes = t.recipes or {}
     db = t
 end
 

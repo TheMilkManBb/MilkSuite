@@ -28,6 +28,7 @@ local DEFAULTS = {
   minimapAngle = 215,
   ticker       = false,
   tickerLocked = false,
+  tickerShow   = "net",     -- what the mini ticker shows: "net" (profit/loss this period), "gph" (gold per hour), "have" (gold you have)
   goal         = 0,         -- copper, 0 = off
   -- graph
   graphHours   = 24,        -- 0 = everything

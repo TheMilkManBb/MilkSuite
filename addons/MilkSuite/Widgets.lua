@@ -196,8 +196,64 @@ function W.EditBox(parent, width, height)
         box:SetTextInsets(4, 4, 0, 0)
     end
     box:SetAutoFocus(false)
+    -- a box made while its window is showing can grab the keyboard as it
+    -- appears (then WASD types into it instead of moving you): let go at once
+    box:ClearFocus()
     box:SetScript("OnEscapePressed", box.ClearFocus)
     return box
+end
+
+-- Lets go of the keyboard if a text box inside `frame` has it.
+function W.ReleaseFocus(frame)
+    local f = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+    local o = f
+    while o do
+        if o == frame then f:ClearFocus(); return true end
+        o = o.GetParent and o:GetParent()
+    end
+end
+
+-- Resize grip in the bottom-right corner. Dragging it scales the whole window
+-- (so its layout stays as designed), keeping the top-left corner in place.
+-- getScale()/setScale(s) read and save the size; min/max limit it.
+function W.ScaleGrip(frame, getScale, setScale, minS, maxS)
+    minS, maxS = minS or 0.6, maxS or 1.6
+    local grip = CreateFrame("Button", nil, frame)
+    grip:SetSize(16, 16)
+    grip:SetPoint("BOTTOMRIGHT", -3, 3)
+    grip:SetFrameLevel((frame:GetFrameLevel() or 1) + 20)
+    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    W.Tooltip(grip, "Resize", "Drag to make this window bigger or smaller.")
+    local function Apply(s)
+        s = math.max(minS, math.min(maxS, s))
+        local left, top = frame:GetLeft(), frame:GetTop()
+        local old = frame:GetEffectiveScale()
+        frame:SetScale(s)
+        if left and top and old then
+            local k = old / frame:GetEffectiveScale()
+            frame:ClearAllPoints()
+            frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * k, top * k)
+        end
+        setScale(s)
+    end
+    grip:SetScript("OnMouseDown", function(self)
+        local x = GetCursorPosition()
+        local w = (frame:GetWidth() or 300) * (frame:GetEffectiveScale() or 1)
+        self.start = { x = x, s = getScale() or 1, w = w }
+        self:SetScript("OnUpdate", function(g)
+            local cx = GetCursorPosition()
+            local st = g.start
+            Apply(st.s * (st.w + (cx - st.x)) / st.w)
+        end)
+    end)
+    grip:SetScript("OnMouseUp", function(self)
+        self:SetScript("OnUpdate", nil)
+        if frame.GetPoint and frame:GetPoint() and frame.SaveSpot then frame:SaveSpot() end
+    end)
+    frame.resizeGrip = grip
+    return grip
 end
 
 -- A text line that is re-filled by fn() on each refresh.

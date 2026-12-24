@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -18,12 +19,15 @@ namespace MilkSuiteLog
         [STAThread]
         static int Main(string[] args)
         {
+            Embedded.Hook();   // the Edge viewer's .dll files are inside the exe
             if (args.Length > 0 && args[0] == "--selftest") return SelfTest(args);
             if (args.Length > 0 && args[0] == "--updatetest") return UpdateTest(args);
             if (args.Length > 0 && args[0] == "--datatest") return DataTest(args);
             if (args.Length > 0 && args[0] == "--reporttest") return ReportTest(args);
             if (args.Length > 0 && args[0] == "--othertest") return OtherTest(args);
+            if (args.Length > 0 && args[0] == "--recipetest") return RecipeTest(args);
             if (args.Length > 0 && args[0] == "--convertertest") return ConverterTest(args);
+            if (args.Length > 0 && args[0] == "--uitest") return UiTest(args);
 
             bool tray = args.Any(a => a == "--tray");
             string dataRoot = null;
@@ -99,13 +103,29 @@ namespace MilkSuiteLog
             string staged = Updater.Stage(args[3], Path.Combine(Path.GetTempPath(), "MilkSuiteLog-test"), out error);
             if (staged == null) { Console.WriteLine("stage failed: " + error); return 1; }
             Console.WriteLine("staged version " + Updater.StagedVersion(staged) + " from " + staged);
-            var r = Updater.Install(staged, a, args[2]);
+            var skipped = args.Length > 4 ? args[4].Split(',').Where(x => x.Length > 0).ToList() : null;   // parts you unticked
+            var r = Updater.Install(staged, a, args[2], skipped);
             Console.WriteLine((r.Ok ? "OK: " : "FAILED: ") + r.Message);
             Console.WriteLine("kept sounds=" + r.KeptSounds + " images=" + r.KeptImages + " library=" + r.KeptLibrary + " gold=" + r.KeptGoldPictures + " backup=" + (r.Backup ?? "-"));
             int n;
             Console.WriteLine(Updater.CopyOldMemeBoard(a, out n));
             Console.WriteLine(Updater.CopyOldGoldTrail(a, out n));
             return r.Ok ? 0 : 1;
+        }
+
+        // MilkSuiteLog.exe --uitest <addon dir>: unpacks the new look's files and lists the parts and what they do
+        static int UiTest(string[] args)
+        {
+            string loader;
+            string ui = Embedded.Unpack(out loader);
+            int files = Directory.GetFiles(ui, "*", SearchOption.AllDirectories).Length;
+            Console.WriteLine("ui files=" + files + " index=" + File.Exists(Path.Combine(ui, "index.html")) + " loader=" + File.Exists(Path.Combine(loader, "WebView2Loader.dll")));
+            foreach (var p in Updater.PartsIn(args[1]))
+            {
+                var about = Updater.About(Path.Combine(args[1], p));
+                Console.WriteLine(p + " | " + about.Key + " | " + about.Value);
+            }
+            return files > 20 ? 0 : 1;
         }
 
         // MilkSuiteLog.exe --datatest <SavedVariables dir> <backup root> backup|list|restore <n>
@@ -129,6 +149,20 @@ namespace MilkSuiteLog
                     return ok ? 0 : 1;
             }
             return 2;
+        }
+
+        // MilkSuiteLog.exe --recipetest <out dir> <MilkSuite.lua> [<MilkSuite.lua> ...]
+        // Collects discovered Whatsit4 recipes like "Share recipes" and writes the link and file.
+        static int RecipeTest(string[] args)
+        {
+            List<string> errors;
+            var recs = RecipeShare.Collect(args.Skip(2), out errors);
+            foreach (var e in errors) Console.WriteLine("error: " + e);
+            var r = RecipeShare.Build(recs, MainForm.AppVersion, "2.1.1", "MilkSuite recipes test.txt");
+            File.WriteAllText(Path.Combine(args[1], "recipes-url.txt"), r.Url ?? "");
+            File.WriteAllText(Path.Combine(args[1], "recipes.txt"), r.FullText);
+            Console.WriteLine("recipes " + recs.Count + ", in link " + r.InLink + ", url length " + (r.Url ?? "").Length);
+            return 0;
         }
 
         // MilkSuiteLog.exe --othertest <AddOns dir> <backup dir> <zip or folder>

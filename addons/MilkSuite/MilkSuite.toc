@@ -1,15 +1,16 @@
 ## Interface: 16001
 ## Title: |cffffffffMilk|r|cff40c0ffSuite|r
-## Notes: The core of MilkSuite: one tabbed settings window (/milk) for Threat Callouts, MilkMans Buffer, MilkMan-ager, MilkMan's Journey, MemeBoard, GoldTrail, Whatsit4 and FrameTune. Each of those is its own addon in this list and can be turned on or off.
+## Notes: The core of MilkSuite: one tabbed settings window (/milk) for Threat Callouts, MilkMans Buffer, MilkMan-ager, MilkMan's Journey, MemeBoard, GoldTrail, Whatsit4, FrameTune, OneBagSort and Quest Journal. Each of those is its own addon in this list and can be turned on or off.
 ## Author: MilkMan
-## Version: 2.1.0
-## SavedVariables: MilkSuiteDB, MilkSuite_ThreatDB, MilkSuite_BufferDB, MilkSuite_BufferPlayers, MilkSuite_ManagerDB, MilkSuite_MemeDB, MilkSuite_GoldDB, MilkSuite_WhatsitDB, MilkSuite_Log, MilkSuite_FrameTuneDB
+## Version: 2.3.0
+## SavedVariables: MilkSuiteDB, MilkSuite_ThreatDB, MilkSuite_BufferDB, MilkSuite_BufferPlayers, MilkSuite_ManagerDB, MilkSuite_MemeDB, MilkSuite_GoldDB, MilkSuite_WhatsitDB, MilkSuite_Log, MilkSuite_FrameTuneDB, MilkSuite_BagSortDB, MilkSuite_JournalDB, MilkSuite_ArcadeDB
 ## SavedVariablesPerCharacter: MilkSuite_JourneyDB
-## X-MilkSuite-Parts: MilkSuite_Threat, MilkSuite_Buffer, MilkSuite_Manager, MilkSuite_Journey, MilkSuite_MemeBoard, MilkSuite_GoldTrail, MilkSuite_Whatsit, MilkSuite_FrameTune
+## X-MilkSuite-Parts: MilkSuite_Threat, MilkSuite_Buffer, MilkSuite_Manager, MilkSuite_Journey, MilkSuite_MemeBoard, MilkSuite_GoldTrail, MilkSuite_Whatsit, MilkSuite_FrameTune, MilkSuite_BagSort, MilkSuite_Journal, MilkSuite_Arcade
 ## IconTexture: Interface\Icons\INV_Drink_Milk_01
 ## X-MilkSuite-Core: yes. Owns every SavedVariable of every module, so turning a module off or splitting it never moves your data.
 
 Core.lua
+UI\PartIcons.lua
 Widgets.lua
 Media\MemeBoard\Library.lua
 UI\MainWindow.lua

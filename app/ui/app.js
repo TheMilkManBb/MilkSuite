@@ -1,0 +1,264 @@
+// MilkSuite app page. Talks to the app through WebView2 messages:
+//   page -> app: { cmd: "...", ... }        app -> page: { type: "...", ... }
+"use strict";
+const host = window.chrome && window.chrome.webview;
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+function send(cmd, extra) { const m = Object.assign({ cmd }, extra || {}); if (host) host.postMessage(m); else demoHandle(m); }
+
+// ------------------------------------------------------------ pages and banners
+const SCENES = {
+  icecrown: { bg: "banner_icecrown.gif", cast: [] },
+  molten:   { bg: "banner_molten.gif", cast: [["char_ragnaros.webp", 306, -96]], front: "banner_molten_front.webp" },
+  coast:    { bg: "banner_coast.gif", cast: [["char_murloc.webp", 190, 6], ["char_goblin.webp", 600, 4]] },
+};
+const PAGES = {
+  log:     { title: "Log", sub: "Everything MilkSuite noticed in game, collected from WoW's saved files.", scene: "icecrown" },
+  parts:   { title: "Parts", sub: "Choose which MilkSuite addons you want in the game.", scene: "molten" },
+  meme:    { title: "MemeBoard", sub: "Turn any sound, video or picture into one MemeBoard can play.", scene: "coast" },
+  backups: { title: "Backups", sub: "Copies of your saved data and of every addon version you had.", scene: "icecrown" },
+  updates: { title: "Updates", sub: "Install or update MilkSuite and other addons.", scene: "molten" },
+};
+let page = "log", sceneName = null;
+
+function showScene(name) {
+  if (name === sceneName) return;
+  sceneName = name;
+  const sc = SCENES[name];
+  $("#scene").style.backgroundImage = `url(img/${sc.bg})`;
+  const cast = $("#cast");
+  cast.innerHTML = "";
+  for (const [file, x, bottom] of sc.cast) {
+    const img = new Image();
+    img.src = "img/" + file;
+    img.dataset.x = x; img.dataset.b = bottom;
+    cast.appendChild(img);
+  }
+  if (sc.front) {
+    const f = new Image(); f.src = "img/" + sc.front; f.dataset.x = 0; f.dataset.b = 0; f.dataset.full = 1;
+    cast.appendChild(f);
+  }
+  cast.querySelectorAll("img").forEach(i => i.addEventListener("load", layoutBanner));
+  layoutBanner();
+}
+
+// The scene stretches to the banner's width; characters keep their shape and
+// are scaled by the banner's height.
+function layoutBanner() {
+  const b = $("#banner"), w = b.clientWidth;
+  const h = Math.max(170, Math.min(250, Math.round(w / 4)));
+  b.style.setProperty("--bh", h + "px");
+  b.classList.toggle("narrow", w < 820);
+  const st = $("#stage");
+  st.style.width = w + "px"; st.style.height = h + "px"; st.style.transform = "none";
+  const k = h / 240;
+  const cast = [];
+  for (const img of $$("#cast img")) {
+    if (!img.naturalWidth) continue;
+    if (img.dataset.full) { img.style.left = "0"; img.style.width = w + "px"; img.style.height = Math.round(img.naturalHeight * k) + "px"; img.style.bottom = "0"; continue; }
+    const cw = Math.round(img.naturalWidth * k);
+    img.style.width = cw + "px";
+    img.style.height = Math.round(img.naturalHeight * k) + "px";
+    img.style.bottom = Math.round(img.dataset.b * k) + "px";
+    cast.push({ img, cw, x: img.dataset.x / 960 * w });
+  }
+  if (!cast.length) return;
+  // In a narrow window, keep the characters out from under the title:
+  // slide them right, and bunch them up if they still don't fit.
+  const t = $("#banner .title");
+  const first = Math.min(...cast.map(c => c.x));
+  const last = cast.reduce((a, c) => (c.x > a.x ? c : a));
+  const span = last.x - first;
+  // never so far right that a character falls off the edge
+  const from = Math.min(t.offsetLeft + t.offsetWidth - Math.min(...cast.map(c => c.cw)) * 0.2, w - span * 0.35 - last.cw * 0.9);
+  if (first < from) {
+    const room = w - last.cw * 0.9 - from;
+    const f = span > 0 ? Math.max(0.35, Math.min(1, room / span)) : 1;
+    for (const c of cast) c.x = from + (c.x - first) * f;
+  }
+  for (const c of cast) c.img.style.left = Math.round(c.x) + "px";
+}
+window.addEventListener("resize", layoutBanner);
+
+function showPage(name) {
+  page = name;
+  $$("#nav button").forEach(b => b.classList.toggle("on", b.dataset.page === name));
+  $$(".page").forEach(p => p.classList.toggle("on", p.id === "page-" + name));
+  const p = PAGES[name];
+  $("#pageTitle").textContent = p.title;
+  $("#pageSub").textContent = p.sub;
+  showScene(p.scene);
+  $("#bannerAct").innerHTML = "";
+  if (name === "log") bannerButton("Refresh", () => send("refresh"));
+  if (name === "parts") bannerButton("Refresh", () => send("parts"));
+  send("page", { name });
+}
+function bannerButton(text, fn) {
+  const b = document.createElement("button"); b.className = "btn"; b.textContent = text; b.onclick = fn;
+  $("#bannerAct").appendChild(b);
+}
+$$("#nav button").forEach(b => b.addEventListener("click", () => showPage(b.dataset.page)));
+
+// ------------------------------------------------------------ buttons and menus
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-cmd]");
+  if (b) { send(b.dataset.cmd, Object.assign({}, b.dataset)); closeMenus(); return; }
+  const m = e.target.closest(".menu");
+  if (m && e.target.closest(".menu > .btn")) { const open = m.classList.contains("open"); closeMenus(); m.classList.toggle("open", !open); return; }
+  if (!m) closeMenus();
+});
+function closeMenus() { $$(".menu.open").forEach(m => m.classList.remove("open")); }
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closeMenus(); hideDetail(); } });
+
+// ------------------------------------------------------------ log
+let rows = [], selected = -1;
+$("#filter").addEventListener("change", e => send("filter", { value: +e.target.value }));
+let searchTimer;
+$("#search").addEventListener("input", e => { clearTimeout(searchTimer); searchTimer = setTimeout(() => send("search", { value: e.target.value }), 200); });
+$("#notify").addEventListener("change", e => send("notify", { on: e.target.checked }));
+
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
+function renderLog(msg) {
+  rows = msg.rows || [];
+  const body = $("#logBody");
+  const html = [];
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    html.push(`<tr data-i="${i}" class="${r.kind || ""}${i === selected ? " sel" : ""}"><td>${esc(r.time)}</td><td>${esc(r.ch)}</td><td>${esc(r.level)}</td><td>${esc(r.source)}</td><td>${esc(r.msg)}</td><td>${esc(r.rep)}</td></tr>`);
+  }
+  body.innerHTML = html.join("");
+  $("#logEmpty").hidden = rows.length > 0 || msg.total > 0;
+  if (msg.total > 0 && rows.length === 0) { $("#logEmpty").hidden = false; $("#logEmpty").innerHTML = "<b>Nothing matches.</b><p>Change Show or clear the search.</p>"; }
+  if (msg.atTop) $("#logWrap").scrollTop = 0;
+}
+$("#logBody").addEventListener("click", e => {
+  const tr = e.target.closest("tr"); if (!tr) return;
+  selected = +tr.dataset.i;
+  $$("#logBody tr.sel").forEach(t => t.classList.remove("sel")); tr.classList.add("sel");
+  send("details", { index: rows[selected].id });
+});
+function hideDetail() { $("#detail").hidden = true; }
+$("#closeDetail").onclick = hideDetail;
+$("#copyDetail").onclick = () => send("copyText", { text: $("#detailText").textContent });
+
+// ------------------------------------------------------------ parts
+const ICON = { MilkSuite: "core", MilkSuite_Threat: "threat", MilkSuite_Buffer: "buffer", MilkSuite_Manager: "manager",
+  MilkSuite_Journey: "journey", MilkSuite_MemeBoard: "meme", MilkSuite_GoldTrail: "gold", MilkSuite_Whatsit: "whatsit",
+  MilkSuite_FrameTune: "frametune", MilkSuite_BagSort: "bagsort", MilkSuite_Journal: "journal" };
+let parts = [];
+function renderParts(msg) {
+  parts = msg.list || [];
+  const el = $("#parts");
+  el.innerHTML = "";
+  for (const p of parts) {
+    const d = document.createElement("div");
+    d.className = "part" + (p.core ? " core" : "") + (p.on ? "" : " off");
+    const where = p.installedIn && p.installedIn.length ? "In your AddOns" + (msg.many ? ": " + p.installedIn.join(", ") : "") : "Not in your AddOns";
+    d.innerHTML = `<img src="img/icon_${ICON[p.folder] || "core"}.png" alt="">
+      <div class="txt"><b>${esc(p.name)}</b><span>${esc(p.about)}</span><em class="${p.installedIn && p.installedIn.length ? "" : "no"}">${esc(p.core ? "Always installed" : where)}</em></div>
+      ${p.core ? "" : `<label class="toggle"><input type="checkbox" ${p.on ? "checked" : ""}><i></i></label>`}`;
+    if (!p.core) {
+      const box = d.querySelector("input");
+      const flip = v => { p.on = v; box.checked = v; d.classList.toggle("off", !v); updatePartsNote(); };
+      d.addEventListener("click", e => { if (e.target.closest(".toggle")) return; flip(!p.on); });
+      box.addEventListener("change", () => flip(box.checked));
+    }
+    el.appendChild(d);
+  }
+  $("#applyParts").disabled = !msg.canInstall;
+  $("#applyParts").title = msg.canInstall ? "" : (msg.why || "");
+  updatePartsNote();
+}
+function updatePartsNote() {
+  const on = parts.filter(p => p.on).length;
+  $("#partsNote").textContent = `${on} of ${parts.length} parts chosen.`;
+}
+$("#allParts").onclick = () => { parts.forEach(p => p.on = true); renderParts({ list: parts, canInstall: !$("#applyParts").disabled }); };
+$("#applyParts").onclick = () => send("applyParts", { skipped: parts.filter(p => !p.on && !p.core).map(p => p.folder) });
+
+// ------------------------------------------------------------ drop a .zip on the window
+let dragDepth = 0;
+window.addEventListener("dragenter", e => { e.preventDefault(); dragDepth++; document.body.classList.add("dragging"); });
+window.addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove("dragging"); } });
+window.addEventListener("dragover", e => e.preventDefault());
+window.addEventListener("drop", e => {
+  e.preventDefault(); dragDepth = 0; document.body.classList.remove("dragging");
+  if (page === "meme") return;   // the converter takes its own drops
+  const files = [...(e.dataTransfer.files || [])];
+  if (files.length && host && host.postMessageWithAdditionalObjects) host.postMessageWithAdditionalObjects({ cmd: "drop" }, files);
+});
+
+// ------------------------------------------------------------ messages from the app
+function onMessage(msg) {
+  switch (msg.type) {
+    case "init":
+      $("#ver").textContent = "v" + msg.version;
+      $("#tbSub").textContent = "v" + msg.version;
+      $("#filter").value = String(msg.filter || 0);
+      $("#notify").checked = !!msg.notify;
+      break;
+    case "log": renderLog(msg); break;
+    case "details": $("#detailText").textContent = msg.text; $("#detail").hidden = false; break;
+    case "status": $("#status").textContent = msg.text; break;
+    case "counts": $("#counts").textContent = msg.text; break;
+    case "watch": $("#watch").textContent = msg.text; break;
+    case "parts": renderParts(msg); break;
+    case "converter":
+      if (msg.url && $("#conv").src !== msg.url) $("#conv").src = msg.url;
+      $("#convEmpty").hidden = !!msg.url;
+      if (!msg.url) $("#convEmpty").innerHTML = "<b>" + esc(msg.error || "The converter isn't running.") + "</b>";
+      break;
+    case "installs":
+      $("#installs").textContent = msg.text;
+      $("#bundledBtn").hidden = !msg.bundled;
+      if (msg.bundled) $("#bundledBtn").textContent = "Install the addons that came with this app (" + msg.bundled + ")";
+      break;
+    case "data": $("#dataStat").textContent = msg.text; break;
+    case "page": showPage(msg.name); break;
+    case "win": $("#tbMax").innerHTML = msg.max ? "&#10697;" : "&#9634;"; $("#tbMax").title = msg.max ? "Restore" : "Maximise"; break;
+  }
+}
+if (host) host.addEventListener("message", e => onMessage(e.data));
+
+// ------------------------------------------------------------ the window's own top bar
+// The app draws no Windows title bar in this look: drag here to move the window,
+// double-click to maximise, and the three buttons do what Windows' would.
+$("#tbar").addEventListener("mousedown", e => { if (e.button === 0 && !e.target.closest("button")) send("winDrag"); });
+$("#tbar").addEventListener("dblclick", e => { if (!e.target.closest("button")) send("winMax"); });
+$("#tbMin").addEventListener("click", () => send("winMin"));
+$("#tbMax").addEventListener("click", () => send("winMax"));
+$("#tbClose").addEventListener("click", () => send("winClose"));
+
+// ------------------------------------------------------------ preview in a plain browser
+function demoHandle(m) {
+  if (m.cmd === "ready") {
+    onMessage({ type: "init", version: "2.3.0", filter: 0, notify: true });
+    onMessage({ type: "watch", text: "Watching WoW Forever (_forever_), 2 accounts" });
+    onMessage({ type: "status", text: "Collected 3 new lines at 18:42." });
+    onMessage({ type: "counts", text: "214 lines  |  2 errors" });
+    const now = ["18:42:10", "18:41:55", "18:40:02", "18:39:47", "18:31:12", "18:30:00"];
+    onMessage({ type: "log", total: 6, rows: [
+      { id: 1, time: "Dec 23 " + now[0], ch: "Milkman", level: "error", source: "GoldTrail", msg: "UI.lua:214: attempt to index a nil value (field 'ticker')", rep: "x3", kind: "error" },
+      { id: 2, time: "Dec 23 " + now[1], ch: "Milkman", level: "info", source: "Quest Journal", msg: "Handed in: Lazy Peons (110 XP, 45c)", rep: "" },
+      { id: 3, time: "Dec 23 " + now[2], ch: "Milkman", level: "debug", source: "Threat", msg: "Tank list: Milkman, Grukk", rep: "", kind: "debug" },
+      { id: 4, time: "Dec 23 " + now[3], ch: "Milkman", level: "info", source: "MemeBoard", msg: "Played rockon.ogg for 'Level up'", rep: "" },
+      { id: 5, time: "", ch: "", level: "", source: "", msg: "-- 2 lines were dropped here (the game's log was full) --", rep: "", kind: "gap" },
+      { id: 6, time: "Dec 23 " + now[5], ch: "Milkman", level: "info", source: "Suite", msg: "MilkSuite 2.3.0 loaded: 11 parts", rep: "" },
+    ] });
+    const L = [["MilkSuite", "MilkSuite core", "The window, saved data and its safeguards.", 1], ["MilkSuite_Threat", "Threat Callouts", "Calls out players who pull aggro off you, or are about to.", 1],
+      ["MilkSuite_Buffer", "MilkMans Buffer", "Asks the right player to fix missing buffs and debuffs.", 1], ["MilkSuite_Manager", "MilkMan-ager", "Clickable cooldown icons, and a marquee when one is ready.", 0],
+      ["MilkSuite_Journey", "MilkMan's Journey", "Your path and deaths on the world map, with a replay.", 1], ["MilkSuite_MemeBoard", "MemeBoard", "Plays your own sounds and pictures when things happen.", 1],
+      ["MilkSuite_GoldTrail", "GoldTrail", "Gold history, gold per hour, a graph and notes.", 1], ["MilkSuite_Whatsit", "Whatsit4", "Hold Shift over a reagent: which recipes use it.", 0],
+      ["MilkSuite_FrameTune", "FrameTune", "FPS monitor, graphics tips and auto tuning.", 0], ["MilkSuite_BagSort", "OneBagSort", "Sorts one bag at a time, with a button on each bag.", 1],
+      ["MilkSuite_Journal", "Quest Journal", "A pixel-art quest book: sort quests, see rewards, history.", 1]];
+    onMessage({ type: "parts", canInstall: true, list: L.map(([folder, name, about, on], i) => ({ folder, name, about, on: !!on, core: i === 0, installedIn: on ? ["_forever_"] : [] })) });
+    onMessage({ type: "installs", text: "WoW Forever (_forever_): MilkSuite 2.2.0", bundled: "2.3.0" });
+    onMessage({ type: "data", text: "Last backup: today 18:30 (12 tables, 4,812 records)\n21 backups kept" });
+  }
+  if (m.cmd === "details") onMessage({ type: "details", text: "Time:      Dec 23 18:42:10\nCharacter: Milkman\nLevel:     error\nSource:    GoldTrail\n\nUI.lua:214: attempt to index a nil value (field 'ticker')" });
+}
+
+showPage("log");
+send("ready");
+const hash = location.hash.slice(1);
+if (hash && PAGES[hash]) showPage(hash);

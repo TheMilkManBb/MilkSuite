@@ -33,6 +33,10 @@ local MODULE_INFO = {
                 cmd = "/gold", onLabel = "Tracking" },
     whatsit = { desc = "Hold Shift over a reagent to see which recipes use it, and which of them you know.",
                 cmd = "/whatsit", onLabel = "Enabled" },
+    bagsort = { desc = "Sorts one bag at a time, with a small sort button on each bag.",
+                cmd = "/obs", onLabel = "Bag buttons" },
+    journal = { desc = "A pixel-art quest journal: sort quests by level, zone, XP or gold, see rewards, keep a history.",
+                cmd = "/journal" },
     frametune = { desc = "FPS and latency monitor, graphics tips, optional auto tuning toward a target FPS, and every hidden graphics setting.",
                 cmd = "/ft", onLabel = "Enabled" },
 }
@@ -47,6 +51,9 @@ local TAB_ALIASES = {
     gold = "gold", goldtrail = "gold", gtrail = "gold", money = "gold",
     whatsit = "whatsit", whatsit4 = "whatsit", wsit = "whatsit", recipes = "whatsit",
     frametune = "frametune", ft = "frametune", tune = "frametune", fps = "frametune", graphics = "frametune",
+    bagsort = "bagsort", obs = "bagsort", bags = "bagsort", bag = "bagsort", onebagsort = "bagsort",
+    journal = "journal", qj = "journal", quests = "journal", questjournal = "journal",
+    addons = "addons", all = "addons", parts = "addons", list = "addons",
     debug = "debug", log = "debug",
 }
 
@@ -119,7 +126,7 @@ local function BuildGeneral(page)
     local y = 0
     W.Header(page, "Modules", 0, y, 710)
     y = -22
-    for _, key in ipairs(Suite.MODULE_ORDER) do
+    for _, key in ipairs(Suite:InstalledParts()) do
         local ns = Suite.modules[key]
         local addon = Suite.MODULE_ADDONS[key] or {}
         local info = MODULE_INFO[key] or {}
@@ -131,7 +138,7 @@ local function BuildGeneral(page)
         if not ns then icon:SetDesaturated(true) end
         local name = W.Label(page, ns and title or ("|cff888888" .. title .. "|r"), "GameFontNormal")
         name:SetPoint("LEFT", icon, "RIGHT", 8, 0)
-        if ns then
+        if ns and ns.SetEnabled then
             W.Check(page, info.onLabel or "Enabled", "Turn " .. title .. " on or off without a reload.",
                 function() return ns.IsEnabled and ns.IsEnabled() end,
                 function(v) if ns.SetEnabled then ns.SetEnabled(v) end end, 200, y)
@@ -163,7 +170,7 @@ local function BuildGeneral(page)
             local open = W.Button(page, "Settings", 70, 22, function() Suite:Open(key) end)
             open:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, y - 1)
         end
-        y = y - 32
+        y = y - 28
     end
     local note = W.Label(page, "|cffaaaaaaThe buttons on the right turn a part off or on in the game's AddOn list (it loads or not after a reload). " ..
         "Turning a part off never deletes its saved data.|r", "GameFontHighlightSmall", 710)
@@ -202,12 +209,16 @@ local function BuildGeneral(page)
 
     y = y - 100
     W.Header(page, "Chat commands", 0, y, 710)
+    -- only the parts you have
+    local parts = {}
+    for _, key in ipairs(Suite:InstalledParts()) do
+        local info = Suite.MODULE_ADDONS[key]
+        if info and info.slash then parts[#parts + 1] = "|cffffff00" .. info.slash[1] .. "|r  " .. info.title end
+    end
     local cmds = W.Label(page,
-        "|cffffff00/milk|r  open or close this window   (|cffffff00/milk debug|r, |cffffff00/milk journey|r ... open a tab)\n" ..
-        "|cffffff00/tc|r  Threat Callouts     |cffffff00/mmb|r  MilkMans Buffer     " ..
-        "|cffffff00/milkman|r or |cffffff00/mmgr|r  MilkMan-ager     |cffffff00/mmj|r or |cffffff00/journey|r  MilkMan's Journey     " ..
-        "|cffffff00/mb|r  MemeBoard     |cffffff00/gold|r  GoldTrail     |cffffff00/whatsit|r  Whatsit4     |cffffff00/ft|r  FrameTune\n" ..
-        "|cffaaaaaaEach one opens its tab here. Add |r|cffffff00help|r|cffaaaaaa to list its chat commands, e.g. /tc help.|r",
+        "|cffffff00/milk|r  open or close this window   (|cffffff00/milk debug|r, |cffffff00/milk addons|r ... open a tab)\n" ..
+        table.concat(parts, "     ") .. "\n" ..
+        "|cffaaaaaaEach one opens its tab here. Add |r|cffffff00help|r|cffaaaaaa to list its chat commands.|r",
         "GameFontHighlightSmall", 710)
     cmds:SetPoint("TOPLEFT", 4, y - 20)
     cmds:SetSpacing(3)
@@ -311,6 +322,7 @@ local function BuildDebug(page)
     local box = CreateFrame("EditBox", nil, scroll)
     box:SetMultiLine(true)
     box:SetAutoFocus(false)
+    box:ClearFocus()
     box:SetFontObject("GameFontHighlightSmall")
     box:SetWidth(570)
     box:SetScript("OnEscapePressed", box.ClearFocus)
@@ -364,6 +376,47 @@ local function BuildDebug(page)
     W.Tooltip(resetAll, "Reset all settings", "Every module back to its default settings. Your journey, remembered players, tank list, MemeBoard triggers and gold history are kept.")
 end
 
+-- Every MilkSuite addon, with what it does and whether you have it.
+-- (Parts you don't have appear nowhere else in the game.)
+local function BuildAddons(page)
+    W.Header(page, "All MilkSuite addons", 0, 0, 710)
+    local sub = W.Label(page, "|cffaaaaaaEverything in MilkSuite. To add or remove one, open the MilkSuite app and use its Parts page; " ..
+        "removing one keeps its saved data.|r", "GameFontHighlightSmall", 700)
+    sub:SetPoint("TOPLEFT", 2, -24)
+    local y = -50
+    local art = Suite.PART_ICONS
+    for _, key in ipairs(Suite.MODULE_ORDER) do
+        local info = Suite.MODULE_ADDONS[key] or {}
+        local row = CreateFrame("Frame", nil, page)
+        row:SetSize(710, 42)
+        row:SetPoint("TOPLEFT", 0, y)
+        local icon = row:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(36, 36)
+        icon:SetPoint("LEFT", 2, 0)
+        if art and art[key] then
+            icon:SetTexture(art.file)
+            icon:SetTexCoord(art[key][1], art[key][2], art[key][3], art[key][4])
+        else
+            icon:SetTexture(info.icon)
+        end
+        local name = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        name:SetPoint("TOPLEFT", icon, "TOPRIGHT", 10, -3)
+        name:SetText(info.title or key)
+        local about = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        about:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -3)
+        about:SetText("|cffc8c8c8" .. (info.about or "") .. "|r")
+        local status = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        status:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+        W.Register(page, function()
+            local have = Suite.modules[key] or Suite:ModuleAddonState(key).installed
+            status:SetText(have and "|cff40ff40Installed|r" or "|cff9a9a9aAdd it with the MilkSuite app|r")
+            icon:SetDesaturated(not have)
+            icon:SetAlpha(have and 1 or 0.6)
+        end)
+        y = y - 44
+    end
+end
+
 local function GetPage(t)
     if pages[t.key] then return pages[t.key] end
     local page = CreateFrame("Frame", nil, content)
@@ -377,6 +430,8 @@ local function GetPage(t)
         ok, err = pcall(BuildGeneral, page)
     elseif t.key == "debug" then
         ok, err = pcall(BuildDebug, page)
+    elseif t.key == "addons" then
+        ok, err = pcall(BuildAddons, page)
     else
         ModuleHeader(page, t)
         local inner = CreateFrame("Frame", nil, page)
@@ -453,6 +508,7 @@ local function ShowTab(key)
     if not tab then tab = TABS[1] end
     current = tab.key
     Suite.db.lastTab = current
+    if window then W.ReleaseFocus(window) end
     for k, p in pairs(pages) do if k ~= current then p:Hide() end end
     GetPage(tab):Show()
     Suite:RefreshWindow()
@@ -471,6 +527,7 @@ local function CreateWindow()
             TABS[#TABS + 1] = { key = key, label = label, icon = ns.icon, module = ns }
         end
     end
+    TABS[#TABS + 1] = { key = "addons", label = "All addons", icon = "Interface\\Icons\\INV_Misc_Book_11" }
     TABS[#TABS + 1] = { key = "debug", label = "Debug", icon = "Interface\\Icons\\INV_Misc_Gear_01" }
 
     local f, templated = W.TryCreate("Frame", "MilkSuiteFrame", UIParent, "BasicFrameTemplateWithInset")
@@ -523,7 +580,7 @@ local function CreateWindow()
 
     local y = -36
     for i, t in ipairs(TABS) do
-        if t.key == "debug" then y = y - 12 end  -- small gap before Debug
+        if t.key == "addons" then y = y - 12 end  -- small gap before All addons and Debug
         local b = W.Button(f, t.label, NAV_W - 4, 26, function() ShowTab(t.key) end)
         b:SetPoint("TOPLEFT", 12, y)
         local fs = b:GetFontString()
@@ -557,9 +614,41 @@ local function CreateWindow()
         local page = current and pages[current]
         if page and page.liveRefresh then Suite:RefreshWindow() end
     end)
-    f:SetScript("OnShow", function() Suite:RefreshWindow() end)
+    f:SetScript("OnShow", function() W.ReleaseFocus(f); Suite:RefreshWindow() end)
+    f:SetScript("OnHide", function() W.ReleaseFocus(f) end)
+
+    -- drag the bottom-right corner to resize (same setting as "Window size")
+    function f:SaveSpot()
+        local point, _, relPoint, x, y = self:GetPoint()
+        Suite.db.pos = { point, relPoint, x, y }
+    end
+    W.ScaleGrip(f, function() return Suite.db.scale or 1 end,
+        function(s) Suite.db.scale = s end, 0.6, 1.5)
+
+    -- the Easter egg: click the title five times quickly
+    local egg = CreateFrame("Button", nil, f)
+    egg:SetSize(160, 20)
+    egg:SetPoint("TOP", 0, -2)
+    egg:RegisterForDrag("LeftButton")
+    egg:SetScript("OnDragStart", function() f:StartMoving() end)
+    egg:SetScript("OnDragStop", function() f:StopMovingOrSizing(); f:SaveSpot() end)
+    egg:SetScript("OnClick", function(self)
+        local now = GetTime()
+        if not self.first or now - self.first > 2.5 then self.first, self.n = now, 0 end
+        self.n = self.n + 1
+        if self.n >= 5 then self.first = nil; Suite:OpenSecret() end
+    end)
 
     window = f
+end
+
+-- Opens the hidden arcade, if its addon is on. Says nothing if it isn't.
+function Suite:OpenSecret()
+    local ns = self.modules.arcade
+    if ns and ns.Toggle then
+        if PlaySound then pcall(PlaySound, SOUNDKIT and SOUNDKIT.UI_EPICLOOT_TOAST or 31578) end
+        self:SafeCall("Extras", ns.Toggle)
+    end
 end
 
 function Suite:Open(tab)
@@ -670,16 +759,23 @@ SlashCmdList["MILKSUITE"] = function(msg)
         Suite:Toggle()
     elseif msg == "help" then
         Suite:Print("/milk - open or close the settings window")
-        Suite:Print("/milk general | threat | buffer | manager | journey | meme | debug - open a tab")
+        local tabs = { "general" }
+        local short = { frametune = "ft", bagsort = "bags" }
+        for _, key in ipairs(Suite:InstalledParts()) do tabs[#tabs + 1] = short[key] or key end
+        tabs[#tabs + 1] = "addons"; tabs[#tabs + 1] = "debug"
+        Suite:Print("/milk " .. table.concat(tabs, " | ") .. " - open a tab")
         Suite:Print("/milk minimap - show or hide the MilkSuite minimap button")
         Suite:Print("/milk sendlog - reload so the MilkSuite Log app gets the latest log")
+    elseif msg == "moo" then
+        Suite:OpenSecret()
     elseif msg == "sendlog" then
         ReloadUI()
     elseif msg == "minimap" then
         Suite.db.minimap.hide = not Suite.db.minimap.hide
         Suite:UpdateMinimapButton()
         Suite:Print("minimap button " .. (Suite.db.minimap.hide and "hidden" or "shown") .. ".")
-    elseif TAB_ALIASES[msg] then
+    elseif TAB_ALIASES[msg] and not (Suite.MODULE_ADDONS[TAB_ALIASES[msg]] and not Suite.modules[TAB_ALIASES[msg]]
+            and not Suite:ModuleAddonState(TAB_ALIASES[msg]).installed) then
         Suite:Open(TAB_ALIASES[msg])
     else
         Suite:Print("unknown option '" .. msg .. "'. Type /milk help.")

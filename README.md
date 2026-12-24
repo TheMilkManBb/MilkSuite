@@ -16,6 +16,8 @@ into MemeBoard files. **One zip has everything.**
 | GoldTrail | Gold history: gains, losses, gold per hour, graph and notes | `/gold` |
 | Whatsit4 | Hold Shift over a reagent to see which recipes use it, and which you know | `/whatsit` |
 | FrameTune | FPS and latency monitor, tips, auto tuning, headroom test, max-quality mode | `/ft` |
+| OneBagSort | Sorts one bag at a time, with a small sort button on each bag | `/obs` |
+| Quest Journal | A pixel-art quest journal: sort quests by level, zone, XP or gold, see rewards, keep a history | `/journal` |
 
 ## Step-by-step guide
 
@@ -26,7 +28,7 @@ and sending a debug log here for review.
 ## Download and install (short version)
 
 Get the newest `MilkSuite-<version>.zip` from [`releases/`](releases). It has the app, the
-MemeBoard Converter and all nine addons.
+MemeBoard Converter and all the MilkSuite addons.
 
 1. **With the app (recommended):** exit WoW, extract the whole zip, and run `MilkSuiteLog.exe`.
    It finds WoW and offers to install the addons. It backs up your old version and your saved
@@ -36,11 +38,14 @@ MemeBoard Converter and all nine addons.
 
 **Updating:** drop the new zip on the app. It updates the addons, then itself.
 
+**Only want some of them?** Untick the rest on the app's **Parts** page. Parts you don't
+install don't show up in the game at all, and their saved data is kept if you add them back.
+
 The full addon guide is in [`addons/MilkSuite/README.md`](addons/MilkSuite/README.md), and the app
 guide is in [`app/README.txt`](app/README.txt).
 
 **MemeBoard ships with one test sound**, and the pictures included are simple stand-ins. Add your
-own: click **MemeBoard Converter** in the app, drop your sounds, videos, pictures or a zip of
+own: open the app's **MemeBoard** page, drop your sounds, videos, pictures or a zip of
 them in, save, then fully restart WoW. Updating never overwrites your own sounds or pictures.
 
 ## Repository layout
@@ -48,8 +53,10 @@ them in, save, then fully restart WoW. Updating never overwrites your own sounds
 ```
 addons/   the nine addon folders, as they go in Interface\AddOns
 docs/     the step-by-step guide
-app/      MilkSuite Log (C#, .NET Framework 4.8 WinForms): src/, assets/ (icon), README.txt
-dev/      developer rules (DEVELOPING.md), the fake-WoW test harness and run-tests.sh
+app/      MilkSuite Log (C#, .NET Framework 4.8 WinForms): src/, ui/ (the new look: HTML, CSS,
+          pictures; packed into the exe), assets/ (icon), README.txt
+dev/      developer rules (DEVELOPING.md), the fake-WoW test harness, run-tests.sh, and art/
+          (the Python scripts that draw the icons, banners and characters)
 releases/ downloadable zips for each version
 ```
 

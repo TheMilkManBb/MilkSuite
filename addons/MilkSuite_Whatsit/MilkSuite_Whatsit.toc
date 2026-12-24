@@ -1,8 +1,9 @@
 ## Interface: 16001
 ## Title: |cffffffffMilk|r|cff40c0ffSuite|r Whatsit4
 ## Notes: Hold Shift over a reagent to see which recipes use it. Part of MilkSuite (/milk).
+## X-MilkSuite-About: Hold Shift over a reagent: which recipes use it.
 ## Author: MilkMan
-## Version: 2.1.0
+## Version: 2.3.0
 ## IconTexture: Interface\Icons\INV_Misc_Note_01
 ## Group: MilkSuite
 ## Dependencies: MilkSuite
@@ -10,4 +11,5 @@
 ## X-MilkSuite-Data: kept by the MilkSuite core addon (see its Core.lua, DATA). Never declare SavedVariables here.
 
 Whatsit_Data.lua
+Whatsit_Community.lua
 Whatsit.lua

@@ -67,6 +67,15 @@ function Frame:Click(button) if self._scripts.OnClick then self._scripts.OnClick
 function Frame:SetValue(v) self._value = v; if self._scripts.OnValueChanged then self._scripts.OnValueChanged(self, v) end end
 function Frame:GetValue() return self._value or 0 end
 function Frame:GetNormalTexture() return NewObj("Texture") end
+-- animations: enough for Play/Stop and the setters to be called
+local animMT = { __index = function(t, k)
+    if k == "CreateAnimation" then return function() return setmetatable({}, getmetatable(t)) end end
+    if k == "IsPlaying" then return function(self) return self._playing end end
+    if k == "Play" then return function(self) self._playing = true end end
+    if k == "Stop" then return function(self) self._playing = false end end
+    return noop
+end }
+function Frame:CreateAnimationGroup() return setmetatable({}, animMT) end
 function Frame:GetCanvas() if not self._canvas then self._canvas = NewObj("Frame", nil, self) end return self._canvas end
 
 function CreateFrame(kind, name, parent, template)

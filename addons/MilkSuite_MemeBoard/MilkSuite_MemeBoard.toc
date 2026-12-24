@@ -1,8 +1,9 @@
 ## Interface: 16001
 ## Title: |cffffffffMilk|r|cff40c0ffSuite|r MemeBoard
 ## Notes: Plays your own sounds and pops up your own pictures when things happen in game. Part of MilkSuite (/milk).
+## X-MilkSuite-About: Plays your own sounds and pictures when things happen.
 ## Author: MilkMan
-## Version: 2.1.0
+## Version: 2.3.0
 ## IconTexture: Interface\Icons\INV_Misc_Drum_01
 ## Group: MilkSuite
 ## Dependencies: MilkSuite

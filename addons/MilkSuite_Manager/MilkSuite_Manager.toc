@@ -1,8 +1,9 @@
 ## Interface: 16001
 ## Title: |cffffffffMilk|r|cff40c0ffSuite|r MilkMan-ager
 ## Notes: Clickable Cooldown Manager icons, and a marquee when a cooldown is ready. Part of MilkSuite (/milk).
+## X-MilkSuite-About: Clickable cooldown icons, and a marquee when one is ready.
 ## Author: MilkMan
-## Version: 2.1.0
+## Version: 2.3.0
 ## IconTexture: Interface\Icons\Ability_Warrior_PunishingBlow
 ## Group: MilkSuite
 ## Dependencies: MilkSuite

@@ -2,3 +2,5 @@ app/src/obj/
 app/src/bin/
 build/
 *.user
+__pycache__/
+dev/art/previews/

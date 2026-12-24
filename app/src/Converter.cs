@@ -196,6 +196,7 @@ namespace MilkSuiteLog
         bool picking;
 
         public bool IsDone { get { return closing; } }
+        public string Url { get { return "http://localhost:" + port + "/"; } }
 
         public Converter(Func<IEnumerable<string>> roots, string folderFile, int startPort = 47813, bool noBrowser = false)
         {
@@ -392,7 +393,8 @@ namespace MilkSuiteLog
             c.Response.StatusCode = code; c.Response.ContentType = type;
             c.Response.Headers["Cache-Control"] = "no-store";
             c.Response.Headers["X-Content-Type-Options"] = "nosniff";
-            c.Response.Headers["X-Frame-Options"] = "DENY";
+            // only the app's own window may show it inside itself (its MemeBoard page); no website can
+            c.Response.Headers["Content-Security-Policy"] = "frame-ancestors 'self' https://" + WebUi.Host;   // the app shows it as https://converter.milksuite.ui
             c.Response.ContentLength64 = data.Length;
             c.Response.OutputStream.Write(data, 0, data.Length);
             c.Response.Close();

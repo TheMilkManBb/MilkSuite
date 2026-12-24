@@ -37,6 +37,9 @@ every update, split, rename and part being turned off. So:
    lose) and to the bottom of `saved-variables-history.txt`. Add the folder to
    `## X-MilkSuite-Parts` in `MilkSuite.toc` and to `Suite.MODULE_ADDONS`. The manifest test
    checks all of these, and also that every `MilkSuite_...DB` the code uses is declared.
+   Give the part an `about` line in `Suite.MODULE_ADDONS` and the same text as
+   `## X-MilkSuite-About:` in its `.toc` (the app's Parts page reads it; a test checks they
+   match), and an icon in `dev/art/icons.py` (then run it).
 4. **Deleting records on purpose** (the player clicked Clear/Delete/Forget, or a
    keep-N-days setting trimmed history): call `Suite:AllowShrink("<var>")` first. Without it
    the logout guard treats a big drop as a bug and puts the old table back.
@@ -61,6 +64,10 @@ every update, split, rename and part being turned off. So:
 | `test_split.lua warn` | the warning when much less data loads than was saved |
 | `test_split.lua import` | the old addon's copy never replaces MilkSuite's |
 | `test_gold.lua`, `test_whatsit.lua`, `test_savedlog.lua` | GoldTrail, Whatsit4 and the saved log |
+| `test_whatsitrecipes.lua` | Whatsit4 whole recipes: profession windows, recipe items, the Discovered list, the recipe tooltip on panel rows |
+| `test_goldticker.lua`, `test_journeyline.lua` | GoldTrail ticker choices, Journey path line thickness and styles |
+| `test_newparts.lua` | OneBagSort and Quest Journal as parts, copying from their test builds, the hidden Extras (title clicked 5 times or `/milk moo`, no tab, movement keys held during a game), text boxes letting go of the keyboard, resize grips |
+| `test_bagsort_part.lua`, `test_journal_part.lua`, `test_arcade_part.lua`, `test_pinball_part.lua` | each new part on its own (run with the part's folder) |
 | `test_upgrade.lua` | plays a session on `baseline/MilkSuite-1.4.0`, then loads its saved files on this version twice; every count must hold |
 
 `mockwow.lua` is a small fake of the WoW API. It loads the core, fires `ADDON_LOADED`, then
@@ -68,6 +75,13 @@ each part that's on (`ADDON_ENABLED["MilkSuite_X"] = false` turns one off), the 
 
 When you ship a version, copy it to `baseline/` too if its saved data changed shape, and add
 an upgrade run from it in `run-tests.sh`.
+
+## The hidden Extras
+
+`MilkSuite_Arcade` is listed as "Extras" in the game's AddOn list and has no tab, no General
+entry and no chat command on purpose: it's an Easter egg. It is in `## X-MilkSuite-Parts` (so
+the updater installs it) and in `Suite.MODULE_ADDONS` with `hidden = true`, but not in
+`Suite.MODULE_ORDER`. The core opens it with `Suite:OpenSecret()`.
 
 ## The desktop app
 
@@ -93,3 +107,12 @@ The app offers those addons on its first start (`Bundle.cs`).
 The updater installs every folder in `## X-MilkSuite-Parts` and refuses a package missing one.
 Data backups count records with the same rules as `Suite.DATA` (`DataBackup.Count`); keep
 the two in step when adding a part.
+
+## Shared recipes
+
+The app's **Share recipes** opens the `recipes.yml` issue form with lines like
+`R 990001 | Name | Alchemy | 150 | 1 | 6371x2, 990002x3`. `.github/workflows/recipes.yml` runs
+`.github/scripts/merge-recipes.py` on the issue, which checks every field and rewrites
+`addons/MilkSuite_Whatsit/Whatsit_Community.lua`, then opens a pull request to review. Try it
+locally with `python3 -I .github/scripts/merge-recipes.py <file with R lines>` (and put the file back
+with `git checkout` afterwards). The app side: `MilkSuiteLog.exe --recipetest <out dir> <MilkSuite.lua>...`.

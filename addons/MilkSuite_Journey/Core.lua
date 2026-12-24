@@ -62,6 +62,8 @@ local DEFAULTS = {
     markerCap = 3,      -- max icons of one kind in one area; the oldest is replaced after that
     drawMode  = "lines", -- "lines" or "dots" (/mmj dots, for clients where lines don't show)
     onTop     = false,  -- draw one layer above the map (/mmj ontop, if something covers the map)
+    lineWidth = 3,      -- path thickness on screen, in pixels (1-10)
+    lineStyle = "solid", -- "solid", "dotted" or "gradient" (oldest steps faded blue, newest bright green)
     minimap   = { angle = 215, hide = false },
 }
 

@@ -224,6 +224,8 @@ namespace MilkSuiteLog
             { "MilkSuite_GoldDB", "GoldTrail history and notes" },
             { "MilkSuite_WhatsitDB", "Whatsit recipes" },
             { "MilkSuite_FrameTuneDB", "FrameTune profiles and change history" },
+            { "MilkSuite_JournalDB", "Quest Journal history" },
+            { "MilkSuite_ArcadeDB", "Extras high scores" },
         };
 
         static string Describe(string key)
@@ -265,7 +267,7 @@ namespace MilkSuiteLog
             if (vars.TryGetValue("MilkSuite_WhatsitDB", out v) && v is LuaTable)
             {
                 var t = (LuaTable)v;
-                long n = Keys(t.Get("reagents"));
+                long n = Keys(t.Get("reagents")) + Keys(t.Get("recipes"));
                 var known = t.Table("known");
                 if (known != null) foreach (var k in known.Named.Values.Concat(known.Indexed.Values)) n += Keys(k);
                 res["MilkSuite_WhatsitDB"] = n;
@@ -274,6 +276,23 @@ namespace MilkSuiteLog
             {
                 var t = (LuaTable)v;
                 res["MilkSuite_FrameTuneDB"] = Keys(t.Get("profiles")) + Len(t.Get("history"));
+            }
+            if (vars.TryGetValue("MilkSuite_JournalDB", out v) && v is LuaTable)
+            {
+                long n = 0;
+                var chars = ((LuaTable)v).Table("chars");
+                if (chars != null)
+                    foreach (var c in chars.Named.Values.Concat(chars.Indexed.Values).OfType<LuaTable>())
+                        n += Len(c.Get("history"));
+                res["MilkSuite_JournalDB"] = n;
+            }
+            if (vars.TryGetValue("MilkSuite_ArcadeDB", out v) && v is LuaTable)
+            {
+                long n = 0;
+                var scores = ((LuaTable)v).Table("scores");
+                if (scores != null)
+                    foreach (var sc in scores.Named.Values.Concat(scores.Indexed.Values)) n += Len(sc);
+                res["MilkSuite_ArcadeDB"] = n;
             }
             return res;
         }

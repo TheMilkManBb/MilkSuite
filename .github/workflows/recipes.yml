@@ -1,0 +1,83 @@
+# Adds recipes players shared with the "Share recipes" issue form (filled in by the
+# MilkSuite Log app) to Whatsit4's community list, as a pull request to review.
+#
+# The issue text is public input: it is only ever passed to merge-recipes.py as a
+# file (never pasted into a command), and the script checks every field strictly.
+# Needs Settings > Actions > General > "Allow GitHub Actions to create and approve
+# pull requests" turned on.
+name: Shared recipes
+
+on:
+  issues:
+    types: [opened, edited]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: shared-recipes
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: contains(github.event.issue.labels.*.name, 'recipes')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the shared recipes
+        env:
+          BODY: ${{ github.event.issue.body }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/rec"
+          printf '%s\n' "$BODY" > "$RUNNER_TEMP/rec/issue.txt"
+          # files dragged into the form: only GitHub's own attachment links, at most 5, 1 MB each
+          grep -oE 'https://github\.com/(user-attachments/files|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/files)/[0-9]+/[A-Za-z0-9_.%-]+\.txt' "$RUNNER_TEMP/rec/issue.txt" \
+            | sort -u | head -5 | while read -r url; do
+              curl -sSfL --max-filesize 1048576 --max-time 30 -o "$RUNNER_TEMP/rec/file$RANDOM.txt" "$url" || echo "couldn't download an attached file"
+            done
+
+      - name: Merge them
+        id: merge
+        run: |
+          set +e
+          python3 -I .github/scripts/merge-recipes.py "$RUNNER_TEMP"/rec/*.txt > "$RUNNER_TEMP/summary.txt"
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/summary.txt"
+
+      - name: Open a pull request
+        if: steps.merge.outputs.code == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUM: ${{ github.event.issue.number }}
+        run: |
+          branch="recipes/issue-$NUM"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add addons/MilkSuite_Whatsit/Whatsit_Community.lua
+          git commit -m "Whatsit4: shared recipes from issue #$NUM"
+          git push -f origin "$branch"
+          { echo "Recipes shared in #$NUM, checked by merge-recipes.py."; echo; echo '```'; cat "$RUNNER_TEMP/summary.txt"; echo '```'; echo; echo "Closes #$NUM"; } > "$RUNNER_TEMP/pr.md"
+          if gh pr view "$branch" --json number >/dev/null 2>&1; then
+            gh pr edit "$branch" --body-file "$RUNNER_TEMP/pr.md"
+          else
+            gh pr create --head "$branch" --base main --title "Whatsit4: shared recipes (#$NUM)" --body-file "$RUNNER_TEMP/pr.md"
+          fi
+          { echo "Thanks! These recipes were checked and are waiting to be added:"; echo; echo '```'; cat "$RUNNER_TEMP/summary.txt"; echo '```'; } > "$RUNNER_TEMP/c.md"
+          gh issue comment "$NUM" --body-file "$RUNNER_TEMP/c.md"
+
+      - name: Nothing new
+        if: steps.merge.outputs.code != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUM: ${{ github.event.issue.number }}
+          CODE: ${{ steps.merge.outputs.code }}
+        run: |
+          if [ "$CODE" = "2" ]; then msg="No recipe lines were found. Lines start with \"R\"; the MilkSuite Log app's Share recipes button fills them in."
+          else msg="Thanks! Whatsit4 already has all of these recipes, so nothing needed adding."; fi
+          { echo "$msg"; echo; echo '```'; cat "$RUNNER_TEMP/summary.txt"; echo '```'; } > "$RUNNER_TEMP/c.md"
+          gh issue comment "$NUM" --body-file "$RUNNER_TEMP/c.md"
+          gh issue close "$NUM" --reason "not planned" || true

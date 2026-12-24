@@ -61,7 +61,7 @@ RunTimers()
 Fire("PLAYER_ENTERING_WORLD", true, false)
 Tick(0.6); Tick(0.6)
 
-local function countModules() local n = 0 for _ in pairs(Suite.modules) do n = n + 1 end return n end
+local function countModules() local n = 0 for _, m in pairs(Suite.modules) do if not m.hidden then n = n + 1 end end return n end
 local function popup(key) for _, p in ipairs(POPUPS) do if p.key == key then return p end end end
 local function GoldCount() return Suite:CountData("MilkSuite_GoldDB") end
 

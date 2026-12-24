@@ -33,6 +33,7 @@ local MARKER_PIXELS = 20    -- size of hearthstone / portal icons
 local MARKER_MIN    = 0.5   -- crowded icons shrink down to this fraction of full size
 local CROWD_PIXELS  = 30    -- icons closer than this on screen count as "crowded"
 
+local OLD_COLOR    = { 0.15, 0.55, 1.00, 0.55 } -- gradient style: the oldest steps
 local DOT_TEXTURE   = "Interface\\CharacterFrame\\TempPortraitAlphaMask" -- white circle, for dot mode
 local MAX_DOTS      = 25000
 -- Draw level for the journey. Some clients/map addons put the map art itself at
@@ -56,6 +57,26 @@ local MARKER_RING = {
 local HEAD_TEXTURE  = "Interface\\COMMON\\Indicator-Green"
 
 local floor, min, max = math.floor, math.min, math.max
+
+-- The line settings from the Journey tab (thickness, style).
+local function LinePixels()
+    local w = tonumber(MMJ.db and MMJ.db.lineWidth) or LINE_PIXELS
+    return max(1, min(10, w))
+end
+local function Style()
+    local s = MMJ.db and MMJ.db.lineStyle
+    if s == "dotted" or s == "gradient" then return s end
+    return "solid"
+end
+-- Colour of the path at step idx: the same green, or blue (old) to green (new).
+local function ColorAt(idx)
+    if Style() ~= "gradient" then return LINE_COLOR[1], LINE_COLOR[2], LINE_COLOR[3], LINE_COLOR[4] end
+    local n = #MMJ.db.points
+    local t = (n > 1 and idx) and max(0, min(1, (idx - 1) / (n - 1))) or 1
+    local a, b = OLD_COLOR, LINE_COLOR
+    return a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t, a[4] + (b[4] - a[4]) * t
+end
+OV.ColorAt, OV.LinePixels, OV.Style = ColorAt, LinePixels, Style
 
 OV.lines, OV.shadows = {}, {}
 OV.segIdx, OV.segX, OV.segY = {}, {}, {}
@@ -186,6 +207,7 @@ function OV:ResetSegments()
     wipe(self.segDotB)
     self.numSegs, self.shown, self.processed = 0, 0, 0
     self.lastKX, self.lastKY = nil, nil
+    self.dotCarry = nil
     self.overflow = false
 end
 
@@ -225,17 +247,25 @@ function OV:AddSegment(x1, y1, x2, y2, idx)
     if self.dotMode then
         local dx, dy = x2 - x1, y2 - y1
         local len = math.sqrt(dx * dx + dy * dy)
-        local n = math.max(1, math.ceil(len / (self.thickness * 1.1)))
-        local size = self.thickness * 1.7
+        -- dots go at an even spacing along the whole path, carried over from one
+        -- piece to the next (pieces are often shorter than the gap between dots)
+        local dotted = Style() == "dotted"
+        local spacing = self.thickness * (dotted and 2.6 or 1.1)
+        local size = self.thickness * (dotted and 1.6 or 1.7)
         local first = self.numDots + 1
-        for j = 1, n do
-            local t = j / n
+        local r, g, b, a = ColorAt(idx)
+        local pos = self.dotCarry and (spacing - self.dotCarry) or 0
+        while pos <= len do
+            local t = len > 0 and pos / len or 0
             local d = self:AcquireDot()
+            d:SetVertexColor(r, g, b, a)
             d:SetSize(size, size)
             d:ClearAllPoints()
             d:SetPoint("CENTER", self.frame, "TOPLEFT", x1 + dx * t, -(y1 + dy * t))
             d:Hide()
+            pos = pos + spacing
         end
+        self.dotCarry = len - (pos - spacing)
         self.segDotA[k], self.segDotB[k] = first, self.numDots
         return
     end
@@ -254,6 +284,7 @@ function OV:AddSegment(x1, y1, x2, y2, idx)
     shadow:SetEndPoint("TOPLEFT", self.frame, x2, -y2)
     shadow:Hide()
 
+    line:SetColorTexture(ColorAt(idx))
     line:SetThickness(self.thickness)
     line:SetStartPoint("TOPLEFT", self.frame, x1, -y1)
     line:SetEndPoint("TOPLEFT", self.frame, x2, -y2)
@@ -272,10 +303,12 @@ function OV:ProcessNew(cap)
         local px, py = self:Project(p[1], p[2], p[3])
         if not InBounds(px, py) then
             self.lastKX = nil -- off this map: break the line
+            self.dotCarry = nil
         else
             local cx, cy = px * w, py * h
             if p[5] == ns.FLAG_BREAK or not self.lastKX then
                 self.lastKX, self.lastKY = cx, cy
+                self.dotCarry = nil
             else
                 local dx, dy = cx - self.lastKX, cy - self.lastKY
                 if dx * dx + dy * dy >= step2 then
@@ -536,8 +569,9 @@ end
 function OV:SetCanvasScale(scale)
     if not scale or scale <= 0 then scale = 1 end
     self.scale = scale
-    self.thickness = LINE_PIXELS / scale
-    self.shadowThickness = SHADOW_PIXELS / scale
+    local lp = LinePixels()
+    self.thickness = lp / scale
+    self.shadowThickness = (lp * SHADOW_PIXELS / LINE_PIXELS) / scale
     if not self.dotMode then
         for i = 1, self.numSegs do
             self.lines[i]:SetThickness(self.thickness)
@@ -598,12 +632,15 @@ function OV:OnUpdate()
         self:SyncStrata(strata)
     end
 
-    local wantDots = MMJ.db.drawMode == "dots"
-    if wantDots ~= (self.dotMode or false) then
+    local wantDots = MMJ.db.drawMode == "dots" or Style() == "dotted"
+    local look = Style() .. ":" .. LinePixels()
+    if wantDots ~= (self.dotMode or false) or look ~= self.look then
         self.dotMode = wantDots
+        self.look = look
         self.tail:Hide()
         self.tailShadow:Hide()
         self.dirty = true
+        if self.scale then self:SetCanvasScale(self.scale) end
     end
 
     -- Line widths and icon sizes are set in canvas units. Work out how big one

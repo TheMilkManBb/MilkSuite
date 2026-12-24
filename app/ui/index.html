@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MilkSuite</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="tbar" id="tbar">
+  <img src="img/icon_core.png" alt=""><b>MilkSuite Log</b><span class="tsub" id="tbSub"></span>
+  <div class="tbtns">
+    <button id="tbMin" title="Minimise">&#8212;</button><button id="tbMax" title="Maximise">&#9634;</button><button id="tbClose" class="x" title="Close">&#10005;</button>
+  </div>
+</div>
+<aside class="side">
+  <div class="frost"></div>
+  <div class="brand">
+    <img src="img/icon_core.png" alt="">
+    <div><b>MilkSuite</b><small id="ver">2.3.0</small></div>
+  </div>
+  <nav id="nav">
+    <button data-page="log" class="on">Log</button>
+    <button data-page="parts">Parts</button>
+    <button data-page="meme">MemeBoard</button>
+    <button data-page="backups">Backups</button>
+    <button data-page="updates">Updates</button>
+  </nav>
+  <div class="side-foot">
+    <div id="watch" class="watch">Looking for your WoW folder...</div>
+    <button class="link" data-cmd="pickFolder">WoW folder...</button>
+    <button class="link" data-cmd="classic" title="The plain look from before. Switch back from the hearthstone menu by the clock.">Classic look</button>
+  </div>
+</aside>
+
+<main>
+  <header class="banner" id="banner">
+    <div class="stage" id="stage">
+      <div class="scene" id="scene"></div>
+      <div class="cast" id="cast"></div>
+    </div>
+    <div class="title">
+      <h1 id="pageTitle">Log</h1>
+      <p id="pageSub"></p>
+    </div>
+    <div class="banner-act" id="bannerAct"></div>
+  </header>
+
+  <!-- LOG -->
+  <section class="page on" id="page-log">
+    <div class="panel tools">
+      <label>Show
+        <select id="filter">
+          <option value="0">Everything</option>
+          <option value="1">Errors only</option>
+          <option value="2">Errors and debug</option>
+          <option value="3">Hide debug lines</option>
+        </select>
+      </label>
+      <input id="search" type="search" placeholder="Search messages, sources, characters, zones">
+      <span class="grow"></span>
+      <div class="menu">
+        <button class="btn">Export &#9662;</button>
+        <div class="drop">
+          <button data-cmd="export" data-kind="everything">Everything</button>
+          <button data-cmd="export" data-kind="errors">Errors only</button>
+          <button data-cmd="export" data-kind="since">New since the last export</button>
+          <hr>
+          <button data-cmd="export" data-kind="everything" data-copy="1">Copy everything to the clipboard</button>
+          <button data-cmd="export" data-kind="errors" data-copy="1">Copy errors to the clipboard</button>
+        </div>
+      </div>
+      <button class="btn" data-cmd="openLogs">Open logs folder</button>
+      <button class="btn" data-cmd="startFresh" title="Put what's collected in the Archive folder and start an empty collection.">Start fresh</button>
+      <label class="toggle" title="A small pop-up by the clock when MilkSuite records a new error.">
+        <input type="checkbox" id="notify"><i></i> Pop up on new errors
+      </label>
+    </div>
+    <div class="panel grow-panel">
+      <div class="table-wrap" id="logWrap">
+        <table class="log">
+          <thead><tr><th>Time</th><th>Character</th><th>Level</th><th>Source</th><th>Message</th><th>Repeats</th></tr></thead>
+          <tbody id="logBody"></tbody>
+        </table>
+        <div class="empty" id="logEmpty">
+          <b>Nothing collected yet.</b>
+          <p>In WoW, type <code>/reload</code> (or <code>/milk sendlog</code>, or click <i>Send to app</i> on MilkSuite's Debug tab).
+          WoW saves the log when you reload, log out or exit, and it shows up here.</p>
+          <p>Tip: drop a MilkSuite .zip on this window to install or update the addons.</p>
+        </div>
+      </div>
+    </div>
+    <div class="panel detail" id="detail" hidden>
+      <div class="detail-head"><b>Line details</b><span class="grow"></span>
+        <button class="btn small" id="copyDetail">Copy</button><button class="btn small" id="closeDetail">Close</button></div>
+      <pre id="detailText"></pre>
+    </div>
+  </section>
+
+  <!-- PARTS -->
+  <section class="page" id="page-parts">
+    <div class="panel">
+      <p class="lead">Tick the parts you want. Only those are put in your AddOns folder, so the others never show up in the game.
+      Unticking a part removes its folder; <b>its saved data is kept</b>, so it's all there if you add it back.</p>
+      <div class="parts" id="parts"></div>
+    </div>
+    <div class="panel tools">
+      <span id="partsNote" class="muted"></span>
+      <span class="grow"></span>
+      <button class="btn" id="allParts">Tick all</button>
+      <button class="btn primary" id="applyParts">Install chosen parts</button>
+    </div>
+  </section>
+
+  <!-- MEMEBOARD -->
+  <section class="page" id="page-meme">
+    <div class="panel grow-panel converter">
+      <iframe id="conv" title="MemeBoard Converter"></iframe>
+      <div class="empty" id="convEmpty"><b>Starting the converter...</b></div>
+    </div>
+  </section>
+
+  <!-- BACKUPS -->
+  <section class="page" id="page-backups">
+    <div class="cards">
+      <div class="panel card">
+        <h2>Saved data</h2>
+        <p>Your gold history, journey, MemeBoard triggers, journal history and every other part's settings are copied
+        here each time WoW saves them, and before every update.</p>
+        <div class="stat" id="dataStat"></div>
+        <div class="row">
+          <button class="btn primary" data-cmd="backupNow">Back up now</button>
+          <button class="btn" data-cmd="restoreData">Restore a backup...</button>
+          <button class="btn" data-cmd="openDataBackups">Open folder</button>
+        </div>
+      </div>
+      <div class="panel card">
+        <h2>Addon versions</h2>
+        <p>Before an update, the addons you had are zipped up, so you can go back to them.</p>
+        <div class="row">
+          <button class="btn" data-cmd="rollBack">Go back to a backup...</button>
+          <button class="btn" data-cmd="openAddonBackups">Open folder</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- UPDATES -->
+  <section class="page" id="page-updates">
+    <div class="cards">
+      <div class="panel card">
+        <h2>MilkSuite</h2>
+        <div class="stat" id="installs"></div>
+        <div class="row">
+          <button class="btn primary" data-cmd="installBundled" id="bundledBtn">Install the addons that came with this app</button>
+          <button class="btn" data-cmd="installZip">From a .zip...</button>
+          <button class="btn" data-cmd="installFolder">From a folder...</button>
+        </div>
+        <p class="muted">Or drop a MilkSuite .zip anywhere on this window. Your MemeBoard sounds and pictures and your GoldTrail
+        pictures are kept, and the old version is backed up first.</p>
+      </div>
+      <div class="panel card">
+        <h2>Other addons</h2>
+        <p>Install any other addon from its .zip or folder.</p>
+        <div class="row">
+          <button class="btn" data-cmd="otherZip">From a .zip...</button>
+          <button class="btn" data-cmd="otherFolder">From a folder...</button>
+          <button class="btn" data-cmd="copyOldMeme">Copy my files from the old MemeBoard / GoldTrail</button>
+        </div>
+      </div>
+      <div class="panel card">
+        <h2>Help us fix things</h2>
+        <div class="row">
+          <button class="btn" data-cmd="report">Report a problem on GitHub</button>
+          <button class="btn" data-cmd="shareRecipes">Share Whatsit4 recipes</button>
+        </div>
+        <p class="muted">Character, realm and account names are removed before anything is sent.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="status">
+    <span id="status"></span><span class="grow"></span><span id="counts"></span>
+  </footer>
+</main>
+<div class="drop-hint" id="dropHint">Drop to install</div>
+<script src="app.js"></script>
+</body>
+</html>

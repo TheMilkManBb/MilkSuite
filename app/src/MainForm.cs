@@ -10,10 +10,10 @@ using System.Windows.Forms;
 
 namespace MilkSuiteLog
 {
-    public sealed class MainForm : Form
+    public sealed partial class MainForm : Form
     {
         public const string AppName = "MilkSuite Log";
-        public static readonly string AppVersion = "2.1.0";
+        public static readonly string AppVersion = "2.3.0";
         public static string OnlyWow;
 
         readonly string logsDir, dataDir, archiveDir, backupDir, settingsFile;
@@ -144,6 +144,7 @@ namespace MilkSuiteLog
             var updateMenu = new ContextMenuStrip();
             if (Bundle.AddOns != null)
                 updateMenu.Items.Add("Install the addons that came with this app (" + Bundle.AddOnsVersion + ")", null, (s, e) => InstallFrom(Bundle.AddOns));
+            updateMenu.Items.Add("Choose which parts to install...", null, (s, e) => ChooseParts());
             updateMenu.Items.Add("Install from a .zip...", null, (s, e) => PickAndInstall(false));
             updateMenu.Items.Add("Install from a folder...", null, (s, e) => PickAndInstall(true));
             updateMenu.Items.Add(new ToolStripSeparator());
@@ -191,6 +192,11 @@ namespace MilkSuiteLog
             tips.SetToolTip(report, "Open a bug report on MilkSuite's GitHub page with your versions, recent errors and log filled in. " +
                 "Character, realm and account names are removed first.");
             bar.Controls.Add(report);
+            var shareRecipes = new Button { Text = "Share recipes", AutoSize = true };
+            shareRecipes.Click += (s, e) => ShareRecipes();
+            tips.SetToolTip(shareRecipes, "Send the recipes Whatsit4 discovered (ones its built-in list doesn't have) to MilkSuite's GitHub, " +
+                "so they're added for everyone. Only item names and amounts are sent.");
+            bar.Controls.Add(shareRecipes);
             bar.Controls.Add(notifyBox);
 
             // --- list -----------------------------------------------------
@@ -251,8 +257,12 @@ namespace MilkSuiteLog
             menu.Items.Add("Export everything", null, (s, e) => Export(ExportKind.Everything, false));
             menu.Items.Add("Export errors only", null, (s, e) => Export(ExportKind.ErrorsOnly, false));
             menu.Items.Add("MemeBoard Converter", null, (s, e) => OpenConverter());
+            classicItem.Checked = settings.ClassicLook;
+            classicItem.Click += (s, e) => SetClassic(!settings.ClassicLook);
+            menu.Items.Add(classicItem);
             menu.Items.Add("Open logs folder", null, (s, e) => OpenFolder(logsDir));
             menu.Items.Add("Report a problem on GitHub...", null, (s, e) => { ShowMain(); ReportOnGitHub(); });
+            menu.Items.Add("Share Whatsit4 recipes on GitHub...", null, (s, e) => { ShowMain(); ShareRecipes(); });
             menu.Items.Add(new ToolStripSeparator());
             startupItem.Checked = Startup.IsOn();
             startupItem.Click += (s, e) => { Startup.Set(!Startup.IsOn()); startupItem.Checked = Startup.IsOn(); };
@@ -287,6 +297,7 @@ namespace MilkSuiteLog
             if (begun) return;
             begun = true;
             RefreshView(true);
+            StartWeb();
             SetStatus("Looking for your WoW folder...");
             FindAndWatch();
             poll.Start();
@@ -320,6 +331,7 @@ namespace MilkSuiteLog
             }
             tray.Visible = false;
             if (converter != null) converter.Quit();
+            if (embedded != null) embedded.Quit();
             try { store.Save(); } catch { }
             base.OnFormClosing(e);
         }
@@ -327,6 +339,7 @@ namespace MilkSuiteLog
         // The converter page, in its own window. Its files go straight into MemeBoard.
         void OpenConverter()
         {
+            if (web != null && web.Showing) { ShowMain(); WebPost("page", new { name = "meme" }); return; }
             try
             {
                 if (converter != null && !converter.IsDone) { converter.OpenWindow(); return; }
@@ -354,7 +367,7 @@ namespace MilkSuiteLog
             Application.Exit();
         }
 
-        void SetStatus(string text) { status.Text = text; }
+        void SetStatus(string text) { status.Text = text; WebPost("status", new { text }); }
 
         // ------------------------------------------------------------------
         // Finding and watching MilkSuite.lua
@@ -393,6 +406,7 @@ namespace MilkSuiteLog
                 catch { }
             }
             UpdateWatchLabel();
+            WebWatch();
             Collect(true);
             OfferBundled();
         }
@@ -482,6 +496,7 @@ namespace MilkSuiteLog
                 }
             }
             UpdateWatchLabel();
+            WebWatch();
             if (problem != null) SetStatus(problem);
             else if (added > 0 || updated > 0)
                 SetStatus("Collected " + added + " new line" + (added == 1 ? "" : "s") +
@@ -548,6 +563,7 @@ namespace MilkSuiteLog
                           "  |  " + sessions + " session" + (sessions == 1 ? "" : "s") +
                           (view.Count != store.Data.Entries.Count ? "  |  showing " + view.Count : "");
             tray.Text = errors > 0 ? AppName + " (" + errors + " errors)" : AppName;
+            WebLog(!scrollToEnd);
         }
 
         ListViewItem MakeItem(int index)
@@ -757,6 +773,69 @@ namespace MilkSuiteLog
                 };
                 f.ShowDialog(this);
             }
+        }
+
+        // "Share recipes": discovered Whatsit4 recipes go into MilkSuite's "Share recipes"
+        // issue form; a GitHub workflow adds them to the addon in a pull request.
+        void ShareRecipes()
+        {
+            List<string> errors;
+            var all = RecipeShare.Collect(watched.Select(w => w.File), out errors);
+            if (all.Count == 0)
+            {
+                MessageBox.Show(this, "Whatsit4 hasn't discovered any recipes yet." + (errors.Count > 0 ? "\n\n" + string.Join("\n", errors) : "") +
+                    "\n\nIt learns them when you open profession windows and point at recipe items in game. " +
+                    "Then /reload or log out so WoW saves them, and try again.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            var fresh = all.Where(r => !settings.SharedRecipes.Contains(r.Line)).ToList();
+            var pick = fresh;
+            if (fresh.Count == 0)
+            {
+                if (MessageBox.Show(this, "All " + all.Count + " discovered recipe(s) were shared before.\n\nShare them all again?",
+                        AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                pick = all;
+            }
+            string names = string.Join("\n", pick.Take(12).Select(r => "  " + r.Name + (string.IsNullOrEmpty(r.Prof) ? "" : "  (" + r.Prof + ")"))) +
+                           (pick.Count > 12 ? "\n  ...and " + (pick.Count - 12) + " more" : "");
+            if (MessageBox.Show(this, "Share " + pick.Count + " discovered recipe(s) on GitHub?\n\n" + names + "\n\n" +
+                    "Your browser opens MilkSuite's \"Share recipes\" form with them filled in. You need a free GitHub account; " +
+                    "click Create there. Only item names, professions and amounts are sent, no character names.",
+                    AppName, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+            string fileName = "MilkSuite recipes " + DateTime.Now.ToString("yyyy-MM-dd HHmm") + ".txt";
+            var r2 = RecipeShare.Build(pick, AppVersion, Reporter.LatestAddonVersion(store), fileName);
+            string file = null;
+            if (r2.InLink < pick.Count)
+            {
+                try
+                {
+                    string dir = Path.Combine(logsDir, "Reports");
+                    Directory.CreateDirectory(dir);
+                    file = Path.Combine(dir, fileName);
+                    File.WriteAllText(file, r2.FullText.Replace("\n", "\r\n"), new UTF8Encoding(false));
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, "Couldn't save the recipe file:\n" + ex.Message, AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+            }
+            try { Process.Start(r2.Url); }
+            catch (Exception ex)
+            {
+                try { Clipboard.SetText(r2.Url); } catch { }
+                MessageBox.Show(this, "Couldn't open your browser (" + ex.Message + "). The link is copied: paste it into your browser's address bar.",
+                    AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            if (file != null)
+            {
+                try { Process.Start("explorer.exe", "/select,\"" + file + "\""); } catch { }
+                MessageBox.Show(this, r2.InLink + " of " + pick.Count + " recipes fit in the form. The full list is saved as:\n" + file +
+                    "\n\nDrag that file into the \"Recipes\" box on GitHub, then click Create.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            foreach (var r in pick) if (!settings.SharedRecipes.Contains(r.Line)) settings.SharedRecipes.Add(r.Line);
+            settings.Save(settingsFile);
+            SetStatus("Opened GitHub with " + pick.Count + " recipe(s) to share.");
         }
 
         void StartFresh()
@@ -1016,7 +1095,7 @@ namespace MilkSuiteLog
                 {
                     foreach (var a in targets)
                     {
-                        var r = Updater.Install(staged, a, backupDir);
+                        var r = Updater.Install(staged, a, backupDir, settings.SkippedParts);
                         allOk &= r.Ok;
                         lines.Add(r.Message);
                         if (r.Ok && (r.KeptSounds > 0 || r.KeptImages > 0 || r.KeptLibrary))
@@ -1032,6 +1111,7 @@ namespace MilkSuiteLog
                 SetStatus(lines[0]);
                 MessageBox.Show(this, string.Join("\n", lines) + (allOk ? "\n\nStart WoW and you're on the new version." : ""),
                     AppName, MessageBoxButtons.OK, allOk ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                WebParts();
                 if (allOk) CopyOldMemeBoard(false, targets);
                 if (allOk) OfferAppUpdate(staged);
             }

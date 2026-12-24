@@ -388,6 +388,7 @@ local function BuildPlayers(page)
     filter:SetSize(150, 20)
     filter:SetPoint("LEFT", filterLabel, "RIGHT", 10, 0)
     filter:SetAutoFocus(false)
+    filter:ClearFocus()
     filter:SetScript("OnTextChanged", function() RefreshPlayers() end)
     filter:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     page.filter = filter
