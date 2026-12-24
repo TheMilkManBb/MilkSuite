@@ -36,7 +36,8 @@ jobs:
           $zip = (Get-ChildItem out/*.zip).FullName
           $p = Start-Process build/MilkSuiteLog.exe -ArgumentList '--updatetest', "`"$pwd\t\AddOns`"", "`"$pwd\t\backup`"", "`"$zip`"" -RedirectStandardOutput t/out.txt -Wait -PassThru
           Get-Content t/out.txt
-          if ($p.ExitCode -ne 0 -or (Get-ChildItem t/AddOns -Directory).Count -ne 9) { throw "The zip didn't install." }
+          $want = (Get-ChildItem addons -Directory).Count
+          if ($p.ExitCode -ne 0 -or (Get-ChildItem t/AddOns -Directory).Count -ne $want) { throw "The zip didn't install all $want addon folders." }
       - uses: actions/upload-artifact@v7
         with:
           name: MilkSuite-all-in-one

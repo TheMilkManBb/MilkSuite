@@ -31,7 +31,7 @@ if [ "${#text}" -gt 1990 ]; then text="${text:0:1950}"$'\n'"... (more on GitHub)
 send() {   # send <text> <files...>
   local msg="$1"; shift
   local payload; payload="$(jq -n --arg c "$msg" '{content: $c, allowed_mentions: {parse: []}}')"
-  local args=(-sS --fail-with-body --retry 3 -F "payload_json=${payload}")
+  local args=(-sS --fail-with-body --retry 3 --form-string "payload_json=${payload}")   # --form-string: a ; or @ in the notes is plain text
   local i=0
   for f in "$@"; do args+=(-F "files[${i}]=@${f};filename=$(basename "$f")"); i=$((i + 1)); done
   if [ -n "${DRY_RUN:-}" ]; then
