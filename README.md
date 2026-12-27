@@ -25,7 +25,7 @@ both ways. **One zip has everything.**
 
 **MilkTable** (a separate addon in the same zip, in `extras/MilkTable`): board, dice and card games to play
 with friends in WoW: Four in a Row, Tic-tac-toe, Five Dice and Wild Cards (`/table`). Everyone playing needs it.
-Copy its folder from the zip's `AddOns` into WoW's AddOns folder by hand; the app installs MilkSuite's parts only.
+The app installs it along with MilkSuite (untick it on the Parts page to leave it out).
 
 **Games in the app:** MilkSuite Log's **Games** page runs the same arcade outside WoW, full window, with WoW's own
 icons and creature sounds fetched on your PC. High scores are shared both ways with WoW.

@@ -4,6 +4,15 @@ From 2.0.0 the addons and the MilkSuite Log app share one version number and com
 Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
 
+## 2.4.4
+
+- **MilkTable installs with MilkSuite.** The app now puts MilkTable in your AddOns folder along
+  with MilkSuite (before, you had to copy it by hand, so /table did nothing). An older copy is
+  backed up first and a newer one is never replaced. Untick it on the Parts page to leave it out.
+- MilkSuite's **All addons** page lists MilkTable, with an **Open** button, or a note on how to get
+  it or turn it on in the AddOns list.
+- Whatsit4: 10 more cooking recipes shared by players.
+
 ## 2.4.3
 
 - **Finder: the item list fills all the way.** It used to stall at about 10%: it asked the game

@@ -1,4 +1,4 @@
-MilkSuite Log 2.4.3
+MilkSuite Log 2.4.4
 ===================
 Collects the MilkSuite addon's log from WoW into one file you can share.
 Each time WoW saves (/reload, logging out, or exiting), the app picks up the

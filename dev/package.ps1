@@ -35,7 +35,7 @@ try {
         $dir = (Resolve-Path (Join-Path $repo "addons/$p")).Path
         Get-ChildItem $dir -Recurse -File | ForEach-Object { Add-File $_.FullName ("AddOns/$p" + $_.FullName.Substring($dir.Length).Replace("\", "/")) }
     }
-    # separate addons that come in the same zip (copied into AddOns by hand; the app installs only MilkSuite's parts)
+    # separate addons that come in the same zip; the app installs them along with MilkSuite (Updater.Extras)
     foreach ($extra in @("MilkTable")) {
         $dir = (Resolve-Path (Join-Path $repo "extras/$extra")).Path
         Get-ChildItem $dir -Recurse -File | ForEach-Object { Add-File $_.FullName ("AddOns/$extra" + $_.FullName.Substring($dir.Length).Replace("\", "/")) }

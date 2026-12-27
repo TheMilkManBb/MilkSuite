@@ -410,13 +410,14 @@ local function BuildAddons(page)
     sub:SetPoint("TOPLEFT", 2, -24)
     local y = -50
     local art = Suite.PART_ICONS
+    local STEP = 36   -- every part plus the extra addons fit in the smallest window (530 high)
     for _, key in ipairs(Suite.MODULE_ORDER) do
         local info = Suite.MODULE_ADDONS[key] or {}
         local row = CreateFrame("Frame", nil, page)
-        row:SetSize(710, 40)
+        row:SetSize(710, STEP)
         row:SetPoint("TOPLEFT", 0, y)
         local icon = row:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(36, 36)
+        icon:SetSize(32, 32)
         icon:SetPoint("LEFT", 2, 0)
         if art and art[key] then
             icon:SetTexture(art.file)
@@ -438,7 +439,41 @@ local function BuildAddons(page)
             icon:SetDesaturated(not have)
             icon:SetAlpha(have and 1 or 0.6)
         end)
-        y = y - 40
+        y = y - STEP
+    end
+    -- separate addons from the same zip (MilkTable), with a button to open them
+    for _, ex in ipairs(Suite.EXTRA_ADDONS or {}) do
+        local row = CreateFrame("Frame", nil, page)
+        row:SetSize(710, STEP)
+        row:SetPoint("TOPLEFT", 0, y)
+        local icon = row:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(32, 32)
+        icon:SetPoint("LEFT", 2, 0)
+        icon:SetTexture(ex.icon)
+        local name = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        name:SetPoint("TOPLEFT", icon, "TOPRIGHT", 10, -3)
+        name:SetText(ex.title .. " |cff9a9a9a(its own addon)|r")
+        local about = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        about:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -3)
+        about:SetText("|cffc8c8c8" .. ex.about .. "|r")
+        local status = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        status:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+        local open = W.Button(row, "Open", 60, 20, function()
+            local f = SlashCmdList and SlashCmdList[ex.slash]
+            if f then f("") end
+        end)
+        open:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+        W.Register(page, function()
+            local st = Suite:AddonState(ex.addon)
+            open:SetShown(st.loaded)
+            status:SetShown(not st.loaded)
+            if st.loaded then status:SetText("")
+            elseif st.installed then status:SetText("|cffffd040Installed but off: tick it in the AddOns list, then /reload|r")
+            else status:SetText("|cff9a9a9aAdd it with the MilkSuite app|r") end
+            icon:SetDesaturated(not st.loaded)
+            icon:SetAlpha(st.loaded and 1 or 0.6)
+        end)
+        y = y - STEP
     end
 end
 

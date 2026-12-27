@@ -16,7 +16,7 @@ _G.MilkSuite = Suite
 
 Suite.NAME    = ADDON_NAME
 Suite.TITLE   = "MilkSuite"
-Suite.VERSION = "2.4.3"
+Suite.VERSION = "2.4.4"
 
 Suite.modules = {}   -- [key] = the module's private namespace table
 Suite.log     = {}   -- debug log lines, oldest first
@@ -342,6 +342,24 @@ function Suite:ModuleAddonState(key)
     st.installed = st.loaded or (ok and (title ~= nil or (name ~= nil and reason ~= "MISSING")))
     st.willLoad = WillLoad(info.addon)
     if st.willLoad == nil then st.willLoad = st.loaded end
+    return st
+end
+
+-- Separate addons that come in MilkSuite's zip. Not parts: no tab, no saved data in MilkSuite.
+-- The All addons page lists them so you know they're there.
+Suite.EXTRA_ADDONS = {
+    { addon = "MilkTable", title = "MilkTable", slash = "MILKTABLE", icon = "Interface\\Icons\\INV_Misc_Dice_02",
+      about = "Board, dice and card games with friends: Four in a Row, Tic-tac-toe, Five Dice, Wild Cards. /table" },
+}
+
+-- installed: in the AddOns folder; loaded: running now; willLoad: ticked in the AddOns list
+function Suite:AddonState(addon)
+    local st = {}
+    local ok, loaded = AddOnCall("IsAddOnLoaded", addon)
+    st.loaded = ok and loaded and true or false
+    local ok2, name, title, _, _, reason = AddOnCall("GetAddOnInfo", addon)
+    st.installed = st.loaded or (ok2 and (title ~= nil or (name ~= nil and reason ~= "MISSING"))) or false
+    st.willLoad = WillLoad(addon)
     return st
 end
 

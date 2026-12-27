@@ -31,6 +31,7 @@ check(SlashCmdList.MILKSUITE_OFF_GOLD ~= nil, "but there is one for GoldTrail (t
 
 Slash("/milk addons"); Tick(0.6)
 check(Visible("^All MilkSuite addons$") ~= nil, "the All addons tab opens")
+check(Visible("^MilkTable") ~= nil and Visible("Add it with the MilkSuite app") ~= nil, "MilkTable is listed, with how to get it")
 local n = 0
 for _, key in ipairs(Suite.MODULE_ORDER) do if Visible("^" .. Suite.MODULE_ADDONS[key].title:gsub("%p", "%%%0") .. "$") then n = n + 1 end end
 check(n == #Suite.MODULE_ORDER, "it lists every part (" .. n .. ")")

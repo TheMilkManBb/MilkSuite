@@ -176,7 +176,7 @@ namespace MilkSuiteLog
         // ------------------------------------------------------------------
         static readonly string[] PartOrder = {
             "MilkSuite", "MilkSuite_Threat", "MilkSuite_Buffer", "MilkSuite_Manager", "MilkSuite_Journey", "MilkSuite_MemeBoard",
-            "MilkSuite_GoldTrail", "MilkSuite_Whatsit", "MilkSuite_FrameTune", "MilkSuite_BagSort", "MilkSuite_Journal", "MilkSuite_Finder", "MilkSuite_Emotes" };
+            "MilkSuite_GoldTrail", "MilkSuite_Whatsit", "MilkSuite_FrameTune", "MilkSuite_BagSort", "MilkSuite_Journal", "MilkSuite_Finder", "MilkSuite_Emotes", "MilkTable" };
 
         sealed class PartInfo
         {
@@ -191,6 +191,7 @@ namespace MilkSuiteLog
             string from = Bundle.AddOns ?? addons.Where(a => a.Installed != null).Select(a => a.Path).FirstOrDefault();
             var names = from == null ? new List<string> { Updater.AddonName } : Updater.PartsIn(from);
             names = names.Where(n => !n.Equals(Updater.SecretPart, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (from != null) names.AddRange(Updater.Extras.Where(x => Directory.Exists(Path.Combine(from, x))));
             names = names.OrderBy(n => { int i = Array.FindIndex(PartOrder, p => p.Equals(n, StringComparison.OrdinalIgnoreCase)); return i < 0 ? 99 : i; })
                          .ThenBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
             var list = new List<PartInfo>();

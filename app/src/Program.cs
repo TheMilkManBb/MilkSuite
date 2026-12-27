@@ -111,6 +111,7 @@ namespace MilkSuiteLog
             var skipped = args.Length > 4 ? args[4].Split(',').Where(x => x.Length > 0).ToList() : null;   // parts you unticked
             var r = Updater.Install(staged, a, args[2], skipped);
             Console.WriteLine((r.Ok ? "OK: " : "FAILED: ") + r.Message);
+            if (r.Ok) foreach (var l in Updater.InstallExtras(staged, a, args[2], skipped)) Console.WriteLine(l.Trim());
             Console.WriteLine("kept sounds=" + r.KeptSounds + " images=" + r.KeptImages + " library=" + r.KeptLibrary + " gold=" + r.KeptGoldPictures + " backup=" + (r.Backup ?? "-"));
             int n;
             Console.WriteLine(Updater.CopyOldMemeBoard(a, out n));

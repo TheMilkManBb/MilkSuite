@@ -13,7 +13,7 @@ namespace MilkSuiteLog
     public sealed partial class MainForm : Form
     {
         public const string AppName = "MilkSuite Log";
-        public static readonly string AppVersion = "2.4.3";
+        public static readonly string AppVersion = "2.4.4";
         public static string OnlyWow;
 
         readonly string logsDir, dataDir, archiveDir, backupDir, settingsFile;
@@ -1117,6 +1117,7 @@ namespace MilkSuiteLog
                         var r = Updater.Install(staged, a, backupDir, settings.SkippedParts);
                         allOk &= r.Ok;
                         lines.Add(r.Message);
+                        if (r.Ok) lines.AddRange(Updater.InstallExtras(staged, a, backupDir, settings.SkippedParts));
                         if (r.Ok && (r.KeptSounds > 0 || r.KeptImages > 0 || r.KeptLibrary))
                             lines.Add("   Kept your MemeBoard files: " + r.KeptSounds + " sound(s), " + r.KeptImages + " picture(s)" +
                                       (r.KeptLibrary ? " and your converter list" : "") + ".");

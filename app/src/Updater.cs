@@ -241,6 +241,28 @@ namespace MilkSuiteLog
 
         /// <summary>The part that's only installed along with MemeBoard (it isn't listed anywhere).</summary>
         public const string SecretPart = "MilkSuite_Arcade";
+        /// <summary>Separate addons that come in MilkSuite's zip and are installed with it (unless unticked on the Parts page).</summary>
+        public static readonly string[] Extras = { "MilkTable" };
+
+        /// <summary>
+        /// Installs the extras that came beside a staged MilkSuite, with the same care as "Install another addon"
+        /// (backed up first, put back if anything fails). Never over a newer copy; unticked ones are left as they are.
+        /// </summary>
+        public static List<string> InstallExtras(string stagedAddon, AddOnsFolder target, string backupDir, ICollection<string> skipped)
+        {
+            var lines = new List<string>();
+            string holder = System.IO.Path.GetDirectoryName(stagedAddon);
+            foreach (var name in Extras)
+            {
+                string dir = System.IO.Path.Combine(holder, name);
+                if (!Directory.Exists(dir) || (skipped != null && skipped.Any(x => x.Equals(name, StringComparison.OrdinalIgnoreCase)))) continue;
+                string now = OtherAddons.VersionIn(System.IO.Path.Combine(target.Path, name)), comes = OtherAddons.VersionIn(dir);
+                if (Bundle.Newer(now, comes)) { lines.Add("   " + name + " " + now + " kept (newer than the " + comes + " in this download)."); continue; }
+                var r = OtherAddons.Install(new OtherAddons.Found { Name = name, Dir = dir, Version = comes, Title = name }, target, backupDir);
+                lines.Add("   " + r.Message);
+            }
+            return lines;
+        }
         public const string SecretNeeds = "MilkSuite_MemeBoard";
 
         /// <summary>

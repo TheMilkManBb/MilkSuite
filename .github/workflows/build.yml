@@ -36,7 +36,7 @@ jobs:
           $zip = (Get-ChildItem out/*.zip).FullName
           $p = Start-Process build/MilkSuiteLog.exe -ArgumentList '--updatetest', "`"$pwd\t\AddOns`"", "`"$pwd\t\backup`"", "`"$zip`"" -RedirectStandardOutput t/out.txt -Wait -PassThru
           Get-Content t/out.txt
-          $want = (Get-ChildItem addons -Directory).Count
+          $want = (Get-ChildItem addons -Directory).Count + (Get-ChildItem extras -Directory | Where-Object { $_.Name -notlike '*-tests' }).Count
           if ($p.ExitCode -ne 0 -or (Get-ChildItem t/AddOns -Directory).Count -ne $want) { throw "The zip didn't install all $want addon folders." }
       - name: Installer and self-update checks (on Windows)
         shell: pwsh

@@ -25,7 +25,7 @@ What's in here
   AddOns             the addon folders. To install by hand, copy the folders
                      INSIDE it into World of Warcraft\_forever_\Interface\AddOns
   AddOns\MilkTable   a separate addon: board, dice and card games with friends (/table).
-                     The app doesn't install it: copy this folder into WoW's AddOns yourself
+                     The app installs it along with MilkSuite
   README.txt         the full app guide
 
 MemeBoard comes with one test sound and stand-in pictures. Click MemeBoard Converter in
