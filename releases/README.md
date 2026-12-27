@@ -2,7 +2,8 @@
 
 | File | What |
 |---|---|
-| **`MilkSuite-2.4.5.zip`** | **Newest, everything in one:** the app (installs and updates itself, with a Games page) and all the MilkSuite addons, plus MilkTable 0.2.0: play the computer at Easy, Normal or Hard, Rock Paper Scissors, nameplates and new table art |
+| **`MilkSuite-2.5.0.zip`** | **Newest, everything in one:** the app (installs and updates itself, with a Games page) and all the MilkSuite addons. Play Murloc Massacre together in the app (co-op, up to 4), a magic AK and Ice Shield for the mage, and a pistol start in Night of the Undead |
+| `MilkSuite-2.4.5.zip` | Older: MilkTable 0.2.0 (play the computer, Rock Paper Scissors, nameplates, new table art) |
 | `MilkSuite-2.4.4.zip` | Older: MilkTable starts installing along with MilkSuite |
 | `MilkSuite-2.4.3.zip` | Older: the first version that installs and updates itself |
 | `MilkSuite-2.3.0.zip` | Older: everything in one, with OneBagSort and the Quest Journal |

@@ -17,7 +17,7 @@
   <div class="frost"></div>
   <div class="brand">
     <img src="img/icon_core.png" alt="">
-    <div><b>MilkSuite</b><small id="ver">2.4.5</small></div>
+    <div><b>MilkSuite</b><small id="ver">2.5.0</small></div>
   </div>
   <nav id="nav">
     <button data-page="log" class="on">Log</button>
@@ -195,10 +195,25 @@
       <canvas id="gameCanvas"></canvas>
       <div class="games-msg" id="gamesMsg">Loading the arcade...</div>
       <button class="btn games-open" id="gamesOpen" hidden>Open the arcade</button>
+      <div class="coop panel" id="coop" hidden>
+        <div class="coop-head"><b>Play together</b> <span class="muted">Murloc Massacre co-op, up to 4 players</span><button class="btn small coop-x" id="coopClose" title="Hide">&times;</button></div>
+        <div id="coopOff">
+          <p class="muted">One of you hosts; the others join with the host's address. Everyone needs this same version of MilkSuite Log.</p>
+          <div class="coop-row"><button class="btn primary" id="coopHost">Host a game</button></div>
+          <div class="coop-row"><input id="coopAddr" type="text" placeholder="Host's address, e.g. 81.2.69.160" spellcheck="false"><button class="btn" id="coopJoin">Join</button></div>
+        </div>
+        <div id="coopOn" hidden>
+          <div id="coopWhere"></div>
+          <div class="coop-list" id="coopList"></div>
+          <div class="coop-row"><button class="btn primary" id="coopStart" hidden>Start Murloc Massacre</button><button class="btn" id="coopLeave">Leave</button></div>
+        </div>
+        <div class="coop-note" id="coopNote"></div>
+      </div>
     </div>
     <div class="games-bar">
       <label>Name on your scores <input id="gamesName" type="text" maxlength="60" spellcheck="false"></label>
-      <span class="muted" id="gamesNote">High scores are shared with the arcade in WoW.</span>
+<button class="btn small" id="coopOpen">Play together</button>
+            <span class="muted" id="gamesNote">High scores are shared with the arcade in WoW.</span>
     </div>
   </section>
 

@@ -225,6 +225,12 @@ function onMessage(msg) {
     case "page": showPage(msg.name); break;
     case "games": gamesStart(msg); break;
     case "gamesWow": if (window.Games && Games.running()) Games.setWow(msg.files, msg.running); break;
+    case "coop": coopState(msg); break;
+    case "coopRoster": coopRoster(msg.roster); break;
+    case "coopAddress": coopAddress(msg); break;
+    case "coopLine": coopLine(msg.from, msg.text); break;
+    case "coopGone": coopGone(msg.id); break;
+    case "coopNote": coopNote(msg.text); break;
     case "win": $("#tbMax").innerHTML = msg.max ? "&#10697;" : "&#9634;"; $("#tbMax").title = msg.max ? "Restore" : "Maximise"; break;
   }
 }
@@ -259,6 +265,7 @@ async function gamesStart(msg) {
     note.textContent = "";
     gamesState = "running";
     if (page !== "games") Games.pause();
+    if (coop.pendingGo) { const go = coop.pendingGo; coop.pendingGo = null; coopGo(go); }
   } catch (e) {
     gamesState = "failed";
     note.textContent = "The arcade couldn't start: " + (e && e.message || e);
@@ -269,6 +276,79 @@ $("#gamesName").addEventListener("change", () => {
   const v = $("#gamesName").value.trim();
   send("gamesName", { name: v });
   if (window.Games && Games.running()) { const i = v.indexOf("-"); Games.setName(i < 0 ? v : v.slice(0, i), i < 0 ? "" : v.slice(i + 1)); }
+});
+
+// ------------------------------------------------------------ playing together
+// The app links the computers (one hosts, up to three join) and carries lines of text; the game
+// in each page does the rest. "go|<roster>" from the host starts Murloc Massacre for everyone.
+const coop = { state: "off", id: null, roster: "", pendingGo: null };
+function coopName() { const v = $("#gamesName").value.trim(); const i = v.indexOf("-"); return (i < 0 ? v : v.slice(0, i)) || "Friend"; }
+function coopNote(text, bad) { const n = $("#coopNote"); n.textContent = text || ""; n.classList.toggle("bad", !!bad); }
+function coopSend(to, text) { send("coopSend", { to, text }); }
+function coopState(msg) {
+  coop.state = msg.state;
+  if (msg.id) coop.id = msg.id;
+  $("#coopOff").hidden = !(msg.state === "off" || msg.state === "joining");
+  $("#coopOn").hidden = !$("#coopOff").hidden;
+  $("#coopHost").disabled = $("#coopJoin").disabled = msg.state === "joining";
+  if (msg.state === "off") { coop.id = null; coopNote(msg.error || "", !!msg.error); }
+  if (msg.state === "joining") coopNote("Connecting...");
+  if (msg.state === "hosting") {
+    const lan = (msg.lan || []).map(a => `<div class="coop-addr">Same house: <code>${esc(a)}</code></div>`).join("");
+    $("#coopWhere").innerHTML = `<div class="coop-addr">Friends elsewhere: <code id="coopNet">finding your address...</code><button class="btn small" id="coopCopy">Copy</button></div>${lan}`;
+    $("#coopCopy").addEventListener("click", () => send("copyText", { text: $("#coopNet").textContent }));
+    coopNote("Waiting for friends. Windows may ask to let MilkSuite Log through the firewall: say Allow.");
+  }
+  if (msg.state === "joined") {
+    $("#coopWhere").innerHTML = `<div>You're in <b>${esc(msg.host || "the host")}</b>'s game.</div>`;
+    coopNote("Waiting for the host to start. Have the arcade open on this tab.");
+    if (window.Games && !Games.running()) gamesPage(true);
+  }
+  if (msg.roster) coopRoster(msg.roster);
+  $("#coopStart").hidden = msg.state !== "hosting";
+}
+function coopRoster(roster) {
+  coop.roster = roster || "";
+  const list = coop.roster.split("\n").filter(Boolean).map(l => { const i = l.indexOf("="); return { id: l.slice(0, i), name: l.slice(i + 1) }; });
+  $("#coopList").innerHTML = list.map(p => `<div>${p.id === "h" ? "&#9733; " : "&bull; "}${esc(p.name)}${p.id === coop.id ? " <span class='muted'>(you)</span>" : ""}</div>`).join("");
+  $("#coopStart").disabled = list.length < 2;
+}
+function coopAddress(msg) {
+  const net = $("#coopNet");
+  if (!net) return;
+  net.textContent = msg.internet || "unknown";
+  if (!msg.router) coopNote("Your router didn't open the way in by itself. Friends in the same house can join; for friends elsewhere, forward port 47815 (TCP) on your router to this computer.");
+}
+function coopGo(rosterTabs) {
+  if (!window.Games || !Games.running()) { coop.pendingGo = rosterTabs; gamesPage(true); return; }
+  showPage("games");
+  const ok = Games.coop(coop.state === "hosting", coop.id, rosterTabs.replace(/\t/g, "\n"), coopSend);
+  if (!ok) coopNote("The game couldn't start co-op.", true);
+  else { $("#coop").hidden = true; coopNote(""); }
+}
+function coopLine(from, text) {
+  if (coop.state === "joined" && from === "h" && text.startsWith("go|")) { coopGo(text.slice(3)); return; }
+  if (window.Games && Games.running()) Games.netIn(from, text);
+}
+function coopGone(id) {
+  if (window.Games && Games.running()) Games.netGone(id);
+  if (id === "h" && coop.state === "joined") { coopState({ state: "off", error: "The host's game closed." }); $("#coop").hidden = false; }
+}
+$("#coopOpen").addEventListener("click", () => { $("#coop").hidden = !$("#coop").hidden; });
+$("#coopClose").addEventListener("click", () => { $("#coop").hidden = true; });
+$("#coopHost").addEventListener("click", () => send("coopHost", { name: coopName() }));
+$("#coopJoin").addEventListener("click", () => {
+  const a = $("#coopAddr").value.trim();
+  if (!a) { coopNote("Type the host's address first.", true); return; }
+  send("coopJoin", { address: a, name: coopName() });
+});
+$("#coopAddr").addEventListener("keydown", e => { if (e.key === "Enter") $("#coopJoin").click(); });
+$("#coopLeave").addEventListener("click", () => send("coopLeave"));
+$("#coopStart").addEventListener("click", () => {
+  if (window.Games && Games.inCoop()) { coopNote("A game is already on."); return; }
+  const tabs = coop.roster.split("\n").filter(Boolean).join("\t");
+  coopSend("*", "go|" + tabs);
+  coopGo(tabs);
 });
 
 // ------------------------------------------------------------ the window's own top bar
@@ -283,7 +363,7 @@ $("#tbClose").addEventListener("click", () => send("winClose"));
 // ------------------------------------------------------------ preview in a plain browser
 function demoHandle(m) {
   if (m.cmd === "ready") {
-    onMessage({ type: "init", version: "2.4.5", filter: 0, notify: true });
+    onMessage({ type: "init", version: "2.5.0", filter: 0, notify: true });
     onMessage({ type: "watch", text: "Watching WoW Forever (_forever_), 2 accounts" });
     onMessage({ type: "status", text: "Collected 3 new lines at 18:42." });
     onMessage({ type: "counts", text: "214 lines  |  2 errors" });
@@ -305,7 +385,7 @@ function demoHandle(m) {
       ["MilkSuite_Finder", "Finder", "Search every item in the game, with real tooltips.", 0],
       ["MilkSuite_Emotes", "Emote bar", "A small button with your favourite emotes, as a bar or a wheel.", 1]];
     onMessage({ type: "parts", canInstall: true, list: L.map(([folder, name, about, on], i) => ({ folder, name, about, on: !!on, core: i === 0, installedIn: on ? ["_forever_"] : [] })) });
-    onMessage({ type: "installs", text: "WoW Forever (_forever_): MilkSuite 2.2.0", bundled: "2.4.5", app: "2.4.5", installed: false });
+    onMessage({ type: "installs", text: "WoW Forever (_forever_): MilkSuite 2.2.0", bundled: "2.5.0", app: "2.5.0", installed: false });
     onMessage({ type: "data", text: "Last backup: today 18:30 (12 tables, 4,812 records)\n21 backups kept" });
   }
   // the Games tab in a plain browser: serve the repository root and open /app/ui/index.html#games

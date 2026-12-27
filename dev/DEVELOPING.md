@@ -124,6 +124,30 @@ Tests: `app/test/test_arcade_runs.lua` (every game on the imitation) and
 `app/test/test_score_sync.lua` run with the others. To see the tab in a browser, serve the
 repository root and open `/app/ui/index.html#games` (the preview pretends to be the app).
 
+### Playing together (co-op, since 2.5.0)
+
+Murloc Massacre co-op runs only in the app; in WoW none of it runs (`team` stays nil).
+
+- **The link** (`app/src/CoopNet.cs`): the host's app listens on TCP port 47815 (and asks the router
+  to open it with UPnP); friends connect. Lines of UTF-8 text end in `\n`. A friend says
+  `hello|<version>|<name>`, the host answers `welcome|<id>|<roster>` (`full` or `old|<v>` otherwise).
+  The host is `h`, friends `1`-`3`. The app passes every other line to the page untouched.
+  `MainForm.Coop.cs` joins it to the page (`coopHost`, `coopJoin`, `coopSend`, `coopLeave`; back:
+  `coop`, `coopRoster`, `coopAddress`, `coopLine`, `coopGone`, `coopNote`). Check it with
+  `MilkSuiteLog.exe --nettest`.
+- **The page** (`app/ui/app.js`, the Play together panel): the host's Start sends `go|<roster>` and
+  every page calls `Games.coop(...)` (`games.js`), which calls `G.Coop` and starts the game. Lines in
+  go to `G.NetIn`, someone leaving to `G.NetGone`.
+- **The game** (`Murloc.lua`, "Co-op" sections): the host's game runs everyone. The code was written
+  for one hero `p`; `Be(m)` swaps a hero in, `Each(f)` runs `f` for each one. A friend's app moves its
+  own hero at once and sends `in|angle|x|y|keys|force` 30 times a second, plus `act|...` for keys like
+  R, 1-4 and F; the host sends `snap|{world}|{events}` 20 times a second (a small text form, `Pack`
+  and `Unpack`, never `loadstring`). When the host's game moves a friend (a charge), it bumps their
+  `force` number and their app snaps to the host's place. Anything odd in a message is ignored.
+  The helpers sit in the table `C`, because the file is close to Lua's limit of 200 local names.
+- **Tests:** `app/test/test_coop.lua` (two copies of the game wired together, in one Lua) runs with
+  the others; `node app/test/coop_browser_test.js <repo>` plays two real pages in Chromium.
+
 ## The desktop app
 
 `app/src`, .NET Framework 4.8 WinForms. Build with

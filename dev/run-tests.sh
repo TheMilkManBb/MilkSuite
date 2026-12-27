@@ -64,6 +64,8 @@ run "upgrade: load it on this version" "$H/test_upgrade.lua" "$ADDONS" "$H" "$TM
 run "upgrade: and again"          "$H/test_upgrade.lua" "$ADDONS" "$H" "$TMP/up2.lua" "$TMP/up3.lua"
 run "app games: the arcade runs in the app" "$HERE/../app/test/test_arcade_runs.lua" "$HERE/.."
 run "app games: sharing high scores with WoW" "$HERE/../app/test/test_score_sync.lua" "$HERE/.."
+run "app games: Murloc Massacre weapons" "$HERE/../app/test/test_murloc_weapons.lua" "$HERE/.."
+run "app games: co-op, a host and a friend" "$HERE/../app/test/test_coop.lua" "$HERE/.."
 # MilkTable (a separate addon in extras/, shipped in the same zip)
 if bash "$HERE/../extras/MilkTable-tests/run.sh" > "$TMP/milktable.log" 2>&1; then pass=$((pass+1)); echo "PASS  MilkTable: rules and window ($(tail -1 "$TMP/milktable.log"))"
 else fail=$((fail+1)); echo "FAIL  MilkTable"; cat "$TMP/milktable.log"; fi

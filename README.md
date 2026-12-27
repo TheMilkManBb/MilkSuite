@@ -29,6 +29,8 @@ The app installs it along with MilkSuite (untick it on the Parts page to leave i
 
 **Games in the app:** MilkSuite Log's **Games** page runs the same arcade outside WoW, full window, with WoW's own
 icons and creature sounds fetched on your PC. High scores are shared both ways with WoW.
+Since 2.5.0 you can **play Murloc Massacre together** there: one player hosts, up to three friends join
+with the host's address (see the app's README).
 
 ## Step-by-step guide
 

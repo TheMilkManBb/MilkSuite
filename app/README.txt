@@ -1,4 +1,4 @@
-MilkSuite Log 2.4.5
+MilkSuite Log 2.5.0
 ===================
 Collects the MilkSuite addon's log from WoW into one file you can share.
 Each time WoW saves (/reload, logging out, or exiting), the app picks up the
@@ -51,6 +51,19 @@ GAMES (2.4.1)
   folder next to MilkSuiteLog.exe (the games are read from it). High scores are shared:
   WoW's show in the app, and the app's go into WoW's saved files while WoW is closed,
   so you see them at your next login. The app backs up your saved data before that.
+
+PLAYING TOGETHER (2.5.0)
+  Murloc Massacre co-op, up to 4 players. On the Games page click "Play together".
+  - The host clicks "Host a game". The panel shows two addresses: "Friends elsewhere"
+    (send them that one) and "Same house" (for someone on your home network).
+    Windows may ask to let MilkSuite Log through the firewall the first time: say Allow.
+  - Friends type the address and click "Join". Everyone needs the same version of the app.
+  - When everyone's listed, the host clicks "Start Murloc Massacre" and you each pick a class.
+  - Fallen friends are helped up by standing next to them for 3 seconds.
+  - Keep the app open on screen while you play (minimised, Windows slows it down).
+  If friends elsewhere can't connect: the app asks your router to let them in on its own,
+  and some routers don't allow that. Then forward port 47815 (TCP) on your router to the
+  host's PC, or let a friend with a friendlier router host.
 
 CHOOSING PARTS
   Parts page (classic: Update addon > Choose which parts to install...): untick the

@@ -4,6 +4,29 @@ From 2.0.0 the addons and the MilkSuite Log app share one version number and com
 Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
 
+## 2.5.0
+
+- **Play Murloc Massacre together (co-op), in the app.** On the Games page click **Play together**.
+  One player clicks **Host a game** and tells the others the address it shows; they type it and click
+  **Join**. Up to 4 players. When everyone's in, the host clicks **Start**, each of you picks a class,
+  and you all go through the same dungeon:
+  - murlocs go after whoever is closest, and are tougher with more of you;
+  - when someone falls they're **down, not out**: stand next to them for 3 seconds to help them up.
+    The game ends when everyone is down;
+  - Flash Heal and Power Word: Shield also help friends close by;
+  - the next level starts once everyone has picked their upgrade;
+  - you see your friends, their boars and what they fire, and their dots on the map.
+  The host's app runs the game and the others' apps follow it. The app asks your router to let
+  friends in (most home routers allow this). If it can't, friends in the same house can still join,
+  and for friends elsewhere the host forwards port 47815 (TCP) to their PC. Night of the Undead,
+  boss scenes and the surprise upgrade are single player for now.
+- **Mage:** the AK now fires **magic bullets** and never needs ammo or reloading. It hits a little softer
+  and fires a little slower to make up for it. **Ice Shield** replaces Blink: it soaks 50 damage,
+  stops you being chilled, and bursts when it breaks, freezing murlocs close by.
+- **Night of the Undead:** everyone starts with a **pistol**. Your class's own gun and its second weapon
+  are for sale in the starting hall (the warrior's sword, the priest's book, the hunter's bow, the
+  rogue's dagger, and a new **Frostbolt** for the mage). Press 4 to switch between them.
+
 ## 2.4.5
 
 - **MilkTable 0.2.0** (installed along with MilkSuite):

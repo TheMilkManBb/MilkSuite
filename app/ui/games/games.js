@@ -609,6 +609,7 @@
   };
   Games.pause = function () {
     if (!loopOn) return;
+    if (Games.inCoop()) return;          // friends are playing: the game goes on
     loopOn = false;
     try { lua.doStringSync("if MilkSuite_Arcade.Pause then MilkSuite_Arcade.Pause() end"); } catch (e) { }
     save();
@@ -627,6 +628,35 @@
     lua.global.set("__name", name || "You"); lua.global.set("__realm", realm || "");
     lua.doStringSync("WOW.name, WOW.realm = __name, __realm");
   };
+  // ------------------------------------------------------------ playing together
+  // The app carries the lines between computers; here they go in and out of the game.
+  let netSend = null;
+  Games.coop = function (host, myId, roster, send) {
+    if (!lua) return false;
+    netSend = send;
+    lua.global.set("__netSend", (to, text) => { if (netSend) netSend(String(to), String(text)); });
+    lua.global.set("__coopHost", !!host); lua.global.set("__coopMe", String(myId)); lua.global.set("__coopRoster", String(roster));
+    const ok = lua.doStringSync(`
+      local g = __A.games.murloc
+      if not g or not g.Coop then return false end
+      if not HOST_Shown() then __A.Toggle() end
+      if not g.Coop(__coopHost, __coopMe, __coopRoster, function(to, text) __netSend(to, text) end) then return false end
+      __A.Play("murloc")
+      return true`);
+    Games.resume();
+    return !!ok;
+  };
+  Games.netIn = function (from, text) {
+    if (!lua) return;
+    lua.global.set("__netFrom", String(from)); lua.global.set("__netText", String(text));
+    try { lua.doStringSync("local g = __A.games.murloc if g and g.NetIn then g.NetIn(__netFrom, __netText) end"); } catch (e) { status("Co-op: " + (e && e.message || e)); }
+  };
+  Games.netGone = function (id) {
+    if (!lua) return;
+    lua.global.set("__netFrom", String(id));
+    try { lua.doStringSync("local g = __A.games.murloc if g and g.NetGone then g.NetGone(__netFrom) end"); } catch (e) { }
+  };
+  Games.inCoop = () => !!lua && !!lua.doStringSync("local g = __A.games.murloc return g and g.InCoop and g.InCoop() or false");
   Games.running = () => !!lua;
   // for checks: the Lua engine
   Games._lua = () => lua;

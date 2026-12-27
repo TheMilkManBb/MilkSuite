@@ -245,7 +245,7 @@ for k, v in pairs(LEVELS[#LEVELS]) do RUSH[k] = v end
 RUSH.name, RUSH.rush, RUSH.boss, RUSH.final, RUSH.hard, RUSH.portal, RUSH.spawns = "BOSS RUSH!", 0.4, nil, nil, 0.75, { 12, 11 }, nil
 RUSH.mobs = { { "king", 12, 4.6 }, { "gulp", 7, 9.8 }, { "tide", 17, 9.8 }, { "queen", 9.4, 5.4 }, { "cinder", 14.6, 5.4 }, { "gristle", 12, 8 }, { "forge", 12, 13 } }
 -- the secret mode. 1-3 doors to buy, s where they climb out, and what's for sale: j health, r speed of attack, v running, f a second life,
--- u better weapon, ? the chest, w bullets
+-- u better weapon, ? the chest, w bullets, e your class's gun, k its second weapon (you start with a pistol)
 local UNDEAD = { name = "Night of the Undead", hard = 1, wall = 1, alt = 9, floor = { 0.11, 0.14, 0.11 }, sky = { 0.04, 0.07, 0.07 }, fog = 0.04, undead = true, air = { r = 0.5, g = 1, b = 0.6, up = 0.12, size = 0.04 }, map = {
     "########################",
     "#s.....#......#.......s#",
@@ -256,9 +256,9 @@ local UNDEAD = { name = "Night of the Undead", hard = 1, wall = 1, alt = 9, floo
     "#......#......#........#",
     "####.###......###..#####",
     "#......#......#........#",
-    "#..X...#..P...#....X...#",
+    "#..X...#..P..k#....X...#",
     "#s.X...1......#....X..s#",
-    "#......#....m.#........#",
+    "#......#.e..m.#........#",
     "#....u.##.w..##.f......#",
     "#..XX..#..XX..#....XX..#",
     "#......#......#........#",
@@ -266,7 +266,8 @@ local UNDEAD = { name = "Night of the Undead", hard = 1, wall = 1, alt = 9, floo
     "########################" },
     doors = { ["1"] = 750, ["2"] = 1000, ["3"] = 1250 },
     shop = { j = { "Ogre Ale", "50 more health", 2500, { 1, 0.35, 0.3 } }, r = { "Swift Cider", "attack 25% faster", 2000, { 0.4, 1, 0.5 } }, v = { "Boar Brew", "run faster", 1500, { 1, 0.75, 0.3 } },
-        f = { "Phoenix Fizz", "get back up once", 1500, { 0.45, 0.7, 1 } }, u = { "Better weapon", "30% more damage", 2000, { 0.85, 0.5, 1 } }, ["?"] = { "Mystery chest", "who knows?", 950 }, w = { "Bullets", "fill up your gun", 500 }, m = { "Mogrin the Outfitter", "gear", 0, { 1, 0.75, 0.35 } } } }
+        f = { "Phoenix Fizz", "get back up once", 1500, { 0.45, 0.7, 1 } }, u = { "Better weapon", "30% more damage", 2000, { 0.85, 0.5, 1 } }, ["?"] = { "Mystery chest", "who knows?", 950 }, w = { "Bullets", "fill up your gun", 500 },
+        e = { "Your gun", "your class's own gun", 1500, { 1, 0.85, 0.3 } }, k = { "Second weapon", "your class's other weapon", 1250, { 0.6, 0.8, 1 } }, m = { "Mogrin the Outfitter", "gear", 0, { 1, 0.75, 0.35 } } } }
 
 ------------------------------------------------------------------------
 -- State
@@ -282,6 +283,88 @@ local score, kills, total, clock, msg, msgLeft, hurt, flash, recoil, bob, won, l
 local phase, class, shots, pet, cards                -- "class", "play" or "upgrade"; your fireballs; the hunter's boar
 local lastClass, ui = 1, {}
 local opt = { fov = 80, mouse = 5 }                  -- saved: how wide the view is (degrees) and how quick the mouse is (1-10)
+
+------------------------------------------------------------------------
+-- Co-op (the desktop app only): friends in the same dungeon. The host's app runs the whole game;
+-- each friend's app moves its own hero, sends what they press, and draws what the host sends back.
+-- In WoW, and playing alone, none of this runs: team stays nil.
+------------------------------------------------------------------------
+local team, cur, me, NET            -- everyone playing; whose turn the game is taking right now; your own place; the app's link
+local C = { outbox = {}, byId = {}, from = {} }    -- the rest of co-op's helpers, kept in one table
+C.PERSONAL = { coin = true, eat = true, pick = true, lose = true, block = true, hurt = true, heal = true }
+-- the game was written for one hero, p: in co-op it takes each hero's turn by swapping them in
+local function Be(m)
+    if cur == m or not m then return end
+    if cur then cur.p, cur.class, cur.shots, cur.pet, cur.hurt, cur.flash, cur.recoil, cur.bob = p, class, shots, pet, hurt, flash, recoil, bob end
+    cur = m
+    p, class, shots, pet, hurt, flash, recoil, bob = m.p, m.class, m.shots, m.pet, m.hurt or 0, m.flash or 0, m.recoil or 0, m.bob or 0
+end
+function C.Hosting() return team and NET and NET.host end
+local function Remote() return cur and cur.remote end
+-- something for one friend to hear or read (or, with no one named, for every friend)
+function C.Tell(m, ...)
+    if not C.Hosting() then return end
+    local e = { ... }
+    if m then
+        if m.remote and C.outbox[m.id] then local box = C.outbox[m.id]; box[#box + 1] = e end
+    else for _, o in ipairs(team) do if o.remote and C.outbox[o.id] then local box = C.outbox[o.id]; box[#box + 1] = e end end end
+end
+-- a sound: in co-op everyone hears it, except the small ones that are only about you
+function C.Out(kind, what)
+    if not C.Hosting() then return true end
+    if C.PERSONAL[what] and Remote() then C.Tell(cur, kind, what) return false end
+    C.Tell(nil, kind, what)
+    return true
+end
+local function Sound(what) if C.Out("s", what) then A.Sound(what) end end
+function C.GameSound(id)
+    if not A.GameSound then return false end
+    C.Tell(nil, "g", id)
+    return A.GameSound(id)
+end
+local function Say(text, secs)
+    if C.Hosting() and Remote() then C.Tell(cur, "say", text, secs or 2) return end
+    msg, msgLeft = text, secs or 2
+end
+local function SayAll(text, secs) msg, msgLeft = text, secs or 2; C.Tell(nil, "say", text, secs or 2) end      -- news for the whole team
+local function Noise(name) if A.SoundFile and C.Out("n", name) then A.SoundFile(MEDIA .. name .. ".mp3") end end
+-- keys: yours, or in co-op the ones the friend whose turn it is has down
+local function Held(k) if Remote() then return cur.keys[k] end return A.Held(k) end
+-- whoever is standing nearest to something
+function C.Nearest(o)
+    local best, far
+    for _, m in ipairs(team) do
+        local q = m.p
+        if q and not q.down then
+            local d = (q.x - o.x) ^ 2 + (q.y - o.y) ^ 2
+            if not far or d < far then best, far = m, d end
+        end
+    end
+    return best, far
+end
+-- run f for you, or in co-op for each hero still standing (all: the fallen too)
+local function Each(f, all)
+    if not team then return f(nil, 1) end
+    local was = cur
+    for i, m in ipairs(team) do if m.p then Be(m); if all or not p.down then f(m, i) end end end
+    Be(was)
+end
+-- who is standing right here (in co-op: the nearest hero still standing), within the square of r2
+function C.Touch(x, y, r2)
+    if not team then return (x - p.x) ^ 2 + (y - p.y) ^ 2 < r2 and true or nil end
+    local m, d = C.Nearest({ x = x, y = y })
+    return m and d < r2 and m or nil
+end
+-- the other heroes standing near you (hurt: only those missing health)
+function C.Friends(r, hurtOnly)
+    local list = {}
+    if not team then return list end
+    for _, m in ipairs(team) do
+        local q = m.p
+        if m ~= cur and q and q.x and not q.down and (q.x - p.x) ^ 2 + (q.y - p.y) ^ 2 < r * r and (not hurtOnly or q.hp < q.maxhp) then list[#list + 1] = q end
+    end
+    return list
+end
 -- a flat picture stretches at the sides when the view is wide, so the wider it is the more it is bent back
 local function SetView()
     -- in the desktop app the view is drawn much bigger, so it gets twice the strips again
@@ -333,8 +416,6 @@ local field, fieldW, fieldH                          -- the caves: how far each 
 local hazards, air, lamps, pools, decor = {}, {}, {}, {}, {}
 local z                                              -- the secret mode: round, points and what's switched on
 
-local function Say(text, secs) msg, msgLeft = text, secs or 2 end
-local function Noise(name) if A.SoundFile then A.SoundFile(MEDIA .. name .. ".mp3") end end
 -- how far from the nearest wall a spot in a cave is (below 0: inside it), and which way is out
 local function Room(x, y)
     x, y = x * 2, y * 2
@@ -426,18 +507,27 @@ end
 -- count cells outward from you; murlocs just walk downhill
 local queue = {}
 local function MapSteps()
+    local from = C.from
     local here = floor(p.y) * gw + floor(p.x)
-    if here == stepsFor then return end
-    stepsFor = here
+    local key = here
+    wipe(from)
+    if team then                                     -- in co-op: from every hero still standing
+        key = ""
+        for _, m in ipairs(team) do
+            local q = m.p
+            if q and q.x and not q.down then local c = floor(q.y) * gw + floor(q.x); from[#from + 1] = c; key = key .. c .. "," end
+        end
+    else from[1] = here end
+    if key == stepsFor then return end
+    stepsFor = key
     wipe(steps)
-    steps[here] = 0
-    queue[1] = here
-    local head, tail = 1, 1
+    local head, tail = 1, 0
+    for _, c in ipairs(from) do if not steps[c] then steps[c] = 0; tail = tail + 1; queue[tail] = c end end
     if field then                                    -- in a tight corner of a cave: start from the open squares around it
-        for y = -1, 1 do for x = -1, 1 do
-            local k = here + y * gw + x
+        for _, c in ipairs(from) do for y = -1, 1 do for x = -1, 1 do
+            local k = c + y * gw + x
             if grid[k] == 0 and not steps[k] then steps[k] = 1; tail = tail + 1; queue[tail] = k end
-        end end
+        end end end
     end
     while head <= tail do
         local c = queue[head]; head = head + 1
@@ -621,6 +711,9 @@ end
 local function AddMob(kind, x, y, awake)
     local k = KIND[kind]
     local m = { kind = kind, k = k, x = x, y = y, hp = k.hp, max = k.hp, awake = awake, look = random() * 0.3, cool = 0.8 + random(), step = random() * 6 }
+    G.seq = (G.seq or 0) + 1
+    m.id = G.seq
+    if team then m.hp = floor(m.hp * (1 + 0.6 * (#team - 1))); m.max = m.hp end      -- tougher with more of you
     mobs[#mobs + 1] = m
     total = total + 1
     return m
@@ -763,7 +856,7 @@ local function LoadLevel(n)
         ground[i]:SetColorTexture(lv.floor[1] * f * 1.2, lv.floor[2] * f * 1.2, lv.floor[3] * f * 1.2, 1)
     end
     DrawMini()
-    Say(lv.name, 2.6)
+    SayAll(lv.name, 2.6)
 end
 
 ------------------------------------------------------------------------
@@ -771,14 +864,15 @@ end
 ------------------------------------------------------------------------
 local function HurtYou(n, chill)
     if won or leaving or p.hp <= 0 then return end
-    if chill then p.chill = 1.3 end
+    if chill and not p.ice then p.chill = 1.3 end
     n = n * (z and 1 + 0.06 * (z.round - 1) or lv.hard or 1)
     n = n * p.worn.take
     if p.wall then n = n * 0.25 end
     if p.shield > 0 then
         local soak = min(p.shield, n)
         p.shield, n = p.shield - soak, n - soak
-        if n <= 0 then A.Sound("block") return end
+        if p.ice and p.shield <= 0 then G.Shatter() end
+        if n <= 0 then Sound("block") return end
     end
     p.hp = max(0, p.hp - n)
     hurt = 0.35
@@ -822,7 +916,7 @@ function G.Voice(m, what)
     local i = random(#list)
     if #list > 1 and list[i] == s.last[list] then i = i % #list + 1 end
     s.last[list] = list[i]
-    if A.GameSound and A.GameSound(list[i]) then return end
+    if C.GameSound(list[i]) then return end
     if what == "die" and not boss then Noise("die")
     elseif boss and what ~= "hurt" and what ~= "hit" then Noise(m.k.king and "kingroar" or "boss")
     elseif what == "wake" and clock - (ui.heard or -99) > 12 then ui.heard = clock; Noise("mrgl") end
@@ -839,7 +933,7 @@ local function OpenPortal()
     -- enough time to walk there with a little to spare
     portal.time = 9 + (steps[floor(portal.y) * gw + floor(portal.x)] or 20) * 0.6
     portal.tick = floor(portal.time)
-    A.Sound("quest"); Say("All clear! Run for the portal!", 3)
+    Sound("quest"); SayAll("All clear! Run for the portal!", 3)
 end
 local function Earn(n)
     n = n * (z.double and 2 or 1)
@@ -848,6 +942,7 @@ end
 
 -- how much a hit did, floating up from whoever took it: white for weapons, yellow for abilities, green for poison
 function G.Pop(m, n, how)
+    if C.Hosting() and Remote() then C.Tell(cur, "pop", m.id, n, how) return end
     local list = G.nums
     if not list then return end
     if how ~= "poison" then n = min(n, max(1, m.hp)) end
@@ -998,7 +1093,7 @@ local function HurtMob(m, n, how)
         return
     end
     -- a drop now and then, more often when you're short
-    local roll, low = random(), p.mag + p.ammo < class.gun.mag * 1.3
+    local roll, low = random(), not p.gun.mana and p.mag + p.ammo < p.gun.mag * 1.3
     if random() < 0.03 then
         local what = random() < 0.5 and "lust" or "berserk"
         items[#items + 1] = { pic = PIC[what], kind = what, x = m.x, y = m.y, left = 10 }
@@ -1046,10 +1141,10 @@ local function Ambush(dmg)
 end
 
 local function Shoot()
-    local gun = class.gun
-    local magic = p.mag + p.ammo <= 0
+    local gun = p.gun
+    local magic = not gun.mana and p.mag + p.ammo <= 0
     p.cool = magic and MAGIC_RATE or gun.rate / (1 + 0.67 * (1 - 0.7 ^ p.up.rate)) / (p.lust and 1.7 or 1) / p.worn.rate
-    if not magic then p.mag = p.mag - 1 end
+    if not magic and not gun.mana then p.mag = p.mag - 1 end
     p.shots = p.shots + 1
     flash, recoil = 0.05, min(1.4, recoil + (magic and 0.8 or gun.kick))
     Noise(magic and "zap" or gun.sound)
@@ -1062,8 +1157,9 @@ local function Shoot()
         if m then
             hit = true
             if all then for _, o in ipairs(all) do HurtMob(o, dmg) end else HurtMob(m, dmg) end
+            if gun.mana then Puff(PIC.magic, m.x, m.y, m.k.size * 0.5, 0.22, 0.15) end
         elseif wall < 20 and i < 5 then
-            Puff(magic and PIC.magic or PIC.puff, p.x + cos(a) * (wall - 0.06), p.y + sin(a) * (wall - 0.06), 0.4 + random() * 0.12, 0.16, 0.15)
+            Puff((magic or gun.mana) and PIC.magic or PIC.puff, p.x + cos(a) * (wall - 0.06), p.y + sin(a) * (wall - 0.06), 0.4 + random() * 0.12, 0.16, 0.15)
         end
     end
     if hit then p.hits = p.hits + 1 end
@@ -1071,8 +1167,8 @@ local function Shoot()
 end
 
 local function Reload()
-    if p.sword or p.reload or p.mag >= p.magMax or p.ammo <= 0 then return end
-    p.reloadFor = class.gun.reload / (1 + 0.35 * p.up.reload)
+    if p.sword or p.reload or p.gun.mana or p.mag >= p.magMax or p.ammo <= 0 then return end
+    p.reloadFor = p.gun.reload / (1 + 0.35 * p.up.reload)
     p.reload = p.reloadFor
     Noise("reload")
 end
@@ -1117,7 +1213,7 @@ local function Hold(m, secs) m.still = m.k.boss and secs * 0.4 or secs; m.wind, 
 -- your own weapon needs no bullets. Sword and dagger hit everyone in front of you that they
 -- can reach; the bow and the holy book send something flying
 local function Swing()
-    local s = class.sword
+    local s = p.blade
     local sneak = p.stealth
     p.cool = s.rate / (1 + 0.1 * p.up.swift) / (p.lust and 1.7 or 1) / p.worn.rate
     p.swing, p.swingFor = p.cool * 0.8, p.cool * 0.8
@@ -1146,12 +1242,18 @@ local function Swing()
 end
 -- change between the sword and the gun
 local function Swap()
-    if not class.sword or p.charge or won or leaving then return end
+    if not p.blade or p.charge or won or leaving then return end
     p.sword, p.reload, p.swing = not p.sword, nil, nil
     p.cool = max(p.cool, 0.25)
-    G.arms:SetTexture(MEDIA .. "arms" .. (p.sword and class.sword.arms or class.arms) .. ".tga")
-    Say(p.sword and class.sword.name or class.gun.name, 1)
-    A.Sound("pick")
+    Say(p.sword and p.blade.name or p.gun.name, 1)
+    Sound("pick")
+end
+
+-- the Ice Shield breaks: a burst of frost holds whoever is close
+function G.Shatter()
+    p.ice = nil
+    Near(2.6, function(m) Hold(m, 1.5); m.ice = true; HurtMob(m, 4, "spell") end)
+    p.ring = { 0.6, 0.9, 1, 0.45 }; Noise("ice")
 end
 
 local ICON = "Interface\\Icons\\"
@@ -1164,10 +1266,9 @@ local ABILITY = {
         local a = AimAngle()
         shots[#shots + 1] = { x = p.x + cos(a) * 0.3, y = p.y + sin(a) * 0.3, dx = cos(a), dy = sin(a) }
         Noise("bolt") end },
-    blink = { name = "Blink", icon = ICON .. "Spell_Arcane_Blink", cd = 8, use = function()
-        local c, s = cos(p.a) * 0.1, sin(p.a) * 0.1
-        for _ = 1, 32 do if Fits(p.x + c, p.y + s, RADIUS) then p.x, p.y = p.x + c, p.y + s else break end end
-        p.ring = { 0.7, 0.4, 1, 0.3 }; Noise("cast") end },
+    iceshield = { name = "Ice Shield", icon = ICON .. "Spell_Ice_Lament", cd = 16, use = function()      -- soaks 50 damage, no chill; bursts when it breaks
+        p.shield, p.ice = max(p.shield, 50), true
+        p.ring = { 0.5, 0.85, 1, 0.35 }; Noise("ice") end },
     charge = { name = "Charge", icon = ICON .. "Ability_Warrior_Charge", cd = 9, use = function()
         local m, d = Aimed(AimAngle())
         if not m or d > 10 then Say("Aim at someone to charge", 1) return false end
@@ -1177,9 +1278,13 @@ local ABILITY = {
         p.ring = { 1, 0.8, 0.6, 0.25 }; p.spin = 0.35; Noise("slash") end },
     wall = { name = "Shield Wall", icon = ICON .. "Ability_Warrior_ShieldWall", cd = 20, use = function() p.wall = 7; Noise("cast") end },
     heal = { name = "Flash Heal", icon = ICON .. "Spell_Holy_FlashHeal", cd = 10, use = function()
-        if p.hp >= p.maxhp then Say("You're at full health", 1) return false end
-        p.hp = min(p.maxhp, p.hp + 30); p.ring = { 1, 0.95, 0.5, 0.3 }; Noise("heal") end },
-    shield = { name = "Power Word: Shield", icon = ICON .. "Spell_Holy_PowerWordShield", cd = 15, use = function() p.shield = 40; p.ring = { 1, 0.95, 0.6, 0.25 }; Noise("cast") end },
+        local mates = C.Friends(5, true)                  -- in co-op it heals friends close by too
+        if p.hp >= p.maxhp and #mates == 0 then Say(team and "Everyone's at full health" or "You're at full health", 1) return false end
+        p.hp = min(p.maxhp, p.hp + 30); p.ring = { 1, 0.95, 0.5, 0.3 }; Noise("heal")
+        for _, q in ipairs(mates) do q.hp = min(q.maxhp, q.hp + 30) end end },
+    shield = { name = "Power Word: Shield", icon = ICON .. "Spell_Holy_PowerWordShield", cd = 15, use = function()
+        p.shield = 40; p.ring = { 1, 0.95, 0.6, 0.25 }; Noise("cast")
+        for _, q in ipairs(C.Friends(5)) do q.shield = max(q.shield or 0, 40) end end },
     scream = { name = "Psychic Scream", icon = ICON .. "Spell_Shadow_PsychicScream", cd = 16, use = function()
         Near(4.5, function(m) if m.k.boss then Hold(m, 3) else m.fear = 4; m.wind, m.casting = nil, nil end; Wake(m) end)
         p.ring = { 0.6, 0.2, 0.8, 0.35 }; Noise("boss") end },
@@ -1189,9 +1294,9 @@ local ABILITY = {
         for i = 1, min(4, #list) do HurtMob(list[i].m, 6, "spell") end
         flash, recoil = 0.08, 1; Noise("rifle") end },
     trap = { name = "Explosive Trap", icon = ICON .. "Spell_Fire_SelfDestruct", cd = 11, use = function()
-        items[#items + 1] = { pic = PIC.trap, kind = "trap", x = p.x, y = p.y }; A.Sound("pick") end },
+        items[#items + 1] = { pic = PIC.trap, kind = "trap", x = p.x, y = p.y }; Sound("pick") end },
     pet = { name = "Call Boar", icon = ICON .. "Ability_Hunter_BeastCall", cd = 28, use = function()
-        pet = { x = p.x, y = p.y, left = 16, cool = 0, step = 0 }; Say("Good boar!", 1.5); A.Sound("murloc") end },
+        pet = { x = p.x, y = p.y, left = 16, cool = 0, step = 0 }; Say("Good boar!", 1.5); Sound("murloc") end },
     stealth = { name = "Stealth", icon = ICON .. "Ability_Stealth", cd = 15, use = function() p.stealth = 6; Noise("cast") end },
     knives = { name = "Fan of Knives", icon = ICON .. "INV_ThrowingKnife_02", cd = 7, use = function()
         local list = InFront(6)
@@ -1204,8 +1309,9 @@ local ABILITY = {
 local CLASSES = {
     { name = "Warrior", color = { 0.78, 0.61, 0.43 }, hp = 120, speed = 1.04, arms = 2, sword = { name = "Sword", arms = 6, rate = 0.62, dmg = 4.4, reach = 1.1, arc = 0.36, x = 330, slide = 60 }, abilities = { "charge", "whirl", "wall" },
         gun = { name = "Shotgun", mag = 6, ammo = 18, rate = 0.72, dmg = 1.15, pellets = 8, spread = 0.085, reload = 1.2, sound = "shotgun", kick = 1.2 } },
-    { name = "Mage", color = { 0.41, 0.80, 0.94 }, hp = 100, speed = 1, arms = 1, abilities = { "nova", "fireball", "blink" },
-        gun = { name = "AK-47", mag = 30, ammo = 60, rate = 0.105, dmg = 1, spread = 0.012, reload = 1.0, sound = "shot", kick = 0.45 } },
+    { name = "Mage", color = { 0.41, 0.80, 0.94 }, hp = 100, speed = 1, arms = 1, abilities = { "nova", "fireball", "iceshield" },
+        gun = { name = "Arcane AK", mag = 30, ammo = 60, rate = 0.13, dmg = 0.8, spread = 0.016, reload = 1.0, sound = "zap", kick = 0.35, mana = true },   -- magic bullets: no ammo, a bit weaker
+        extra = { name = "Frostbolt", arms = 15, rate = 0.55, dmg = 3.4, pic = "ice1", v = 4.2, size = 0.3, sound = "ice", wake = 4, x = 240 } },          -- its second weapon, in Night of the Undead
     { name = "Priest", color = { 1, 1, 1 }, hp = 90, speed = 1, arms = 3, sword = { name = "Holy Book", arms = 8, rate = 0.3, dmg = 1.85, pic = "light", v = 3.4, size = 0.32, sound = "zap", wake = 6, x = 262 }, abilities = { "heal", "shield", "scream" },
         gun = { name = "Holy Tommy", mag = 50, ammo = 100, rate = 0.08, dmg = 0.75, spread = 0.035, reload = 1.4, sound = "smg", kick = 0.3 } },
     { name = "Hunter", color = { 0.67, 0.83, 0.45 }, hp = 100, speed = 1, arms = 4, sword = { name = "Bow", arms = 7, rate = 0.62, dmg = 5, pic = "arrow", v = 5.5, size = 0.2, sound = "bow", wake = 4, pierce = true, x = 322 }, abilities = { "multi", "trap", "pet" },
@@ -1236,7 +1342,7 @@ function G.Bless()
     Refit()
     p.hp = p.maxhp
     p.ring = { 1, 0.85, 0.3, 0.5 }
-    A.Sound("quest"); Say("Blessing of Kings! +100 health, double damage", 4)
+    Sound("quest"); Say("Blessing of Kings! +100 health, double damage", 4)
 end
 local UPGRADES = {
     { id = "dmg", name = "Bigger Bullets", text = "30% more damage,\nless each time", icon = ICON .. "INV_Misc_Ammo_Bullet_02" },
@@ -1299,6 +1405,7 @@ function MOVES.slam(m)
 end
 
 local function Think(m, dt)
+    if team then local t = C.Nearest(m); if not t then return end; Be(t) end     -- in co-op: after whoever is closest
     local k = m.k
     if m.ouch then m.ouch = m.ouch - dt; if m.ouch <= 0 then m.ouch = nil end end
     if m.poison then
@@ -1401,6 +1508,7 @@ end
 -- left and right edges you keep turning. The crosshair stays in the middle.
 -- (An addon can't lock the pointer, so it counts in the view and a little way past its edges.)
 local function ReadMouse()
+    if Remote() then p.aimX, p.aimY, p.inside = W / 2, HORIZON, true; if cur.a then p.a = cur.a end return 0 end
     p.aimX, p.aimY, p.inside = W / 2, HORIZON, false
     if A.Look then
         -- the desktop app can lock the pointer: every sideways move turns you exactly that far,
@@ -1441,8 +1549,8 @@ local function MoveYou(dt)
         bob = bob + dt * 16
         return
     end
-    local turn = (A.Held("RIGHT") and 1 or 0) - (A.Held("LEFT") and 1 or 0)
-    local side = (A.Held("E") and 1 or 0) - (A.Held("Q") and 1 or 0)
+    local turn = (Held("RIGHT") and 1 or 0) - (Held("LEFT") and 1 or 0)
+    local side = (Held("E") and 1 or 0) - (Held("Q") and 1 or 0)
     if ui.mouse and p.inside then side, turn = max(-1, min(1, side + turn)), 0 end     -- with the mouse, A and D sidestep
     if turn == 0 then p.turn = 0
     else
@@ -1459,7 +1567,7 @@ local function MoveYou(dt)
         if p.shove[3] <= 0 then p.shove = nil end
     end
     local fast = class.speed * (p.sprint and 1.7 or 1) * (p.chill and 0.6 or 1) * (p.brew or 1) * p.worn.run * (p.bless > 0 and 1.1 or 1)
-    local go = (A.Held("UP") and MOVE or A.Held("DOWN") and -BACK or 0) * fast
+    local go = (Held("UP") and MOVE or Held("DOWN") and -BACK or 0) * fast
     side = side * STRAFE * fast
     if go ~= 0 or side ~= 0 then
         local c, s = cos(p.a), sin(p.a)
@@ -1487,7 +1595,7 @@ local function UseGun(dt)
     end
     if p.swing then p.swing = p.swing - dt; if p.swing <= 0 then p.swing = nil end end
     if p.mag <= 0 and p.ammo > 0 and not p.sword then Reload() return end
-    if (A.Held("SPACE") or p.trigger) and p.cool <= 0 and not won and not p.charge then if p.sword then Swing() else Shoot() end end
+    if (Held("SPACE") or p.trigger) and p.cool <= 0 and not won and not p.charge then if p.sword then Swing() else Shoot() end end
 end
 
 -- the hunter's boar: bites whoever it can see, otherwise comes back to you
@@ -1545,16 +1653,16 @@ local function PickUp(dt)
                     break
                 end
             end
-        elseif abs(it.x - p.x) < 0.5 and abs(it.y - p.y) < 0.5 then
+        elseif not p.down and abs(it.x - p.x) < 0.5 and abs(it.y - p.y) < 0.5 then
             local took
-            local most = class.gun.mag * 4
+            local most = p.gun.mag * 4
             if it.kind == "ammo" and p.ammo < most then
-                local n = floor(class.gun.mag * (it.few and 0.5 or 1))
+                local n = floor(p.gun.mag * (it.few and 0.5 or 1))
                 p.ammo = min(most, p.ammo + n); took = "+" .. n .. " bullets"
-                A.Sound("coin")
+                Sound("coin")
             elseif it.kind == "potion" and p.hp < p.maxhp then
                 p.hp = min(p.maxhp, p.hp + 30); took = "+30 health"
-                A.Sound("eat")
+                Sound("eat")
             elseif it.kind == "max" then p.mag, p.ammo, p.hp = p.magMax, most, p.maxhp; took = "Max everything!"; Noise("heal")
             elseif it.kind == "x2" then z.double = 25; took = "Double gold!"; Noise("cast")
             elseif it.kind == "insta" then z.insta = 20; took = "One hit kills!"; Noise("cast")
@@ -1575,7 +1683,7 @@ end
 -- The game
 ------------------------------------------------------------------------
 function Refit()                                  -- what your upgrades add up to
-    p.magMax = floor(class.gun.mag * (1 + 0.4 * p.up.mag) + 0.5)
+    p.magMax = floor(p.gun.mag * (1 + 0.4 * p.up.mag) + 0.5)
     p.maxhp = floor((class.hp + 25 * p.up.hp + 50 * p.up.hp2 + 100 * p.bless) * (p.bless > 0 and 1.1 or 1) + 0.5)
     G.Wear()
     p.maxhp = p.maxhp + p.worn.hp
@@ -1693,6 +1801,7 @@ local function PickClass()
         end
     end
     ShowSecret()
+    if team then ui.secret:Hide(); ui.head:SetText(("Pick your class  -  co-op, %d players"):format(#team)) end
     ui.screen:Show()
 end
 
@@ -1702,8 +1811,8 @@ function G.Upgrade()
     ui.head:SetText("Pick an upgrade")
     ui.foot:SetText(z and ("Next: round %d.  Your score so far: %d"):format(z.round + 1, score) or ("Next: %s"):format(LEVELS[level + 1].name))
     local pool = {}
-    for _, u in ipairs(UPGRADES) do if u.id ~= "swift" or class.sword then pool[#pool + 1] = u end end
-    local odd = not lv.rush and random() < (G.odds or 0.08) and random(3)          -- once in a while: a surprise
+    for _, u in ipairs(UPGRADES) do if (u.id ~= "swift" or p.blade) and (u.id ~= "mag" and u.id ~= "reload" or not p.gun.mana) then pool[#pool + 1] = u end end
+    local odd = not team and not lv.rush and random() < (G.odds or 0.08) and random(3)          -- once in a while: a surprise
     ui.offer = {}
     for i = 1, 3 do
         local u = table.remove(pool, random(#pool))
@@ -1736,8 +1845,8 @@ end
 local function Deal(i)
     local o = G.PLACES[i]
     if o then
-        if (z.gearAt or 0) > z.round or p.gear and p.gear[o.id] == z.set then A.Sound("lose") return end
-        if z.cash < z.price then A.Sound("lose"); ui.head:SetText(("You need %d more gold"):format(ceil((z.price - z.cash) / 10))) return end
+        if (z.gearAt or 0) > z.round or p.gear and p.gear[o.id] == z.set then Sound("lose") return end
+        if z.cash < z.price then Sound("lose"); ui.head:SetText(("You need %d more gold"):format(ceil((z.price - z.cash) / 10))) return end
         z.cash = z.cash - z.price
         p.gear = p.gear or {}
         p.gear[o.id] = z.set
@@ -1745,7 +1854,7 @@ local function Deal(i)
         local was = p.maxhp
         Refit()
         p.hp = min(p.maxhp, p.hp + max(0, p.maxhp - was))
-        A.Sound("coin")
+        Sound("coin")
         local n = G.Count(z.set)
         Say(("%s %s!%s"):format(G.SETS[z.set].name, o.name, (n == 2 or n == 4) and ("  %d pieces: %s"):format(n, n == 2 and G.SETS[z.set].two or G.SETS[z.set].four) or ""), 3)
     elseif i ~= 5 then return end
@@ -1755,37 +1864,64 @@ local function Deal(i)
     G.Draw()
 end
 
+function C.NewHero(i)                         -- a fresh hero of this class, as p
+    class = CLASSES[i]
+    p = { x = 0, y = 0, a = 0, turn = 0, hp = class.hp, maxhp = class.hp, mag = class.gun.mag, ammo = class.gun.ammo, cool = 0, shots = 0, hits = 0, gun = class.gun, blade = class.sword,
+        cd = { 0, 0, 0 }, cdMax = { 1, 1, 1 }, shield = 0, aimX = W / 2, aimY = HORIZON,
+        up = { dmg = 0, rate = 0, mag = 0, reload = 0, cd = 0, leech = 0, hp = 0, hp2 = 0, swift = 0 }, might = 1, bless = 0 }
+    Refit()
+    p.sword = class.sword and true
+end
+-- Night of the Undead: everyone starts with a pistol; the class's own weapons are bought in the hall
+G.PISTOL = { name = "Pistol", mag = 12, ammo = 60, rate = 0.3, dmg = 1.7, spread = 0.008, reload = 0.9, sound = "shot", kick = 0.55, center = true }
+function G.Pistol()
+    p.gun, p.blade, p.sword = G.PISTOL, nil, nil
+    p.mag, p.ammo = G.PISTOL.mag, G.PISTOL.ammo
+    Refit()
+end
+function C.ShowHero()                         -- your arms and ability buttons
+    G.armIs = nil
+    for k = 1, 3 do G.slots[k].icon:SetTexture(ABILITY[class.abilities[k]].icon) end
+end
+
 function G.Pick(i)
     if phase == "vendor" and A.State() == "play" then Deal(i) return end
     if A.State() ~= "play" then return end
     if phase == "class" and i == 6 then
-        if Unlocked() then ui.undead = not ui.undead; A.Sound("pick"); ShowSecret()
-        else A.Sound("lose"); ui.head:SetText("Locked! Beat every level first") end
+        if team then return end
+        if Unlocked() then ui.undead = not ui.undead; Sound("pick"); ShowSecret()
+        else Sound("lose"); ui.head:SetText("Locked! Beat every level first") end
         return
     end
     if phase == "class" then
         if not CLASSES[i] then return end
-        lastClass, class = i, CLASSES[i]
-        p = { x = 0, y = 0, a = 0, turn = 0, hp = class.hp, maxhp = class.hp, mag = class.gun.mag, ammo = class.gun.ammo, cool = 0, shots = 0, hits = 0,
-            cd = { 0, 0, 0 }, cdMax = { 1, 1, 1 }, shield = 0, aimX = W / 2, aimY = HORIZON,
-            up = { dmg = 0, rate = 0, mag = 0, reload = 0, cd = 0, leech = 0, hp = 0, hp2 = 0, swift = 0 }, might = 1, bless = 0 }
-        Refit()
-        p.sword = class.sword and true
-        G.arms:SetTexture(MEDIA .. "arms" .. (p.sword and class.sword.arms or class.arms) .. ".tga")
-        for k = 1, 3 do G.slots[k].icon:SetTexture(ABILITY[class.abilities[k]].icon) end
+        lastClass = i
+        if team then                                 -- co-op: the level starts when everyone has picked
+            if NET.host then C.CoopPick(me, i)
+            elseif not me.picked then
+                C.NewHero(i); C.ShowHero()
+                me.picked, me.classN = true, i
+                NET.send("h", "class|" .. i)
+                Sound("pick"); ui.head:SetText("Waiting for the others to pick...")
+            end
+            return
+        end
+        C.NewHero(i)
+        C.ShowHero()
         if ui.undead and Unlocked() then
             z = { round = 0, left = 0, wait = 0, gap = 0, drops = 0, cash = 500, rest = 0, pause = 4, doors = {}, shop = {} }
+            G.Pistol()
             LoadLevel(0)
         else LoadLevel(1) end
     elseif phase == "upgrade" then
         local u = ui.offer[i]
         if not u then return end
-        if p.up[u.id] then p.up[u.id] = p.up[u.id] + 1 end
-        local was = p.maxhp
-        Refit()
-        p.hp = min(p.maxhp, p.hp + p.maxhp * 0.4 + p.maxhp - was)
-        p.mag, p.reload = p.magMax, nil
-        p.ammo = max(p.ammo, class.gun.mag * 2)
+        if team then
+            if NET.host then C.CoopUp(me, u.id)
+            elseif not me.picked then me.picked = true; NET.send("h", "up|" .. u.id); Sound("pick"); ui.head:SetText("Waiting for the others to pick...") end
+            return
+        end
+        C.ApplyUp(u.id)
         if z then                                    -- same place, next round
             z.pause, p.mx = 2, nil
             if u.id == "surprise" then if random() < 0.5 then G.Bless() else z.doom = true; Noise("kingroar"); Say("Uh oh...", 2) end end
@@ -1793,13 +1929,14 @@ function G.Pick(i)
         elseif random() < 0.5 then LoadLevel(level + 1); G.Bless()
         else p.hp = p.maxhp; LoadLevel(-1); Noise("kingroar") end
     else return end
-    A.Sound("pick")
+    Sound("pick")
     phase, p.trigger = "play", nil
     ui.screen:Hide()
     G.Draw()
 end
 
 function G.Start(field)
+    G.fresh = nil
     if A.db then A.db.murloc = A.db.murloc or opt; opt = A.db.murloc; SetView() end
     BuildScreen(field)
     BuildCards()
@@ -1817,6 +1954,7 @@ function G.Start(field)
     root:Show()
     A.BeginDraw(); A.EndDraw()
     p, level, z = nil, 0, nil
+    if team then for _, m in ipairs(team) do m.p, m.class, m.picked, m.shots, m.pet = nil, nil, nil, {}, nil end; cur = nil end
     queen, G.met, G.metAll, G.scene = nil, nil, nil, nil
     if G.stage then G.stage:Hide() end
     score, clock, hurt, flash, recoil, bob, won, leaving = 0, 0, 0, 0, 0, 0, nil, nil
@@ -1825,6 +1963,11 @@ function G.Start(field)
 end
 
 function G.Stop()
+    if team and not G.fresh then                                     -- leaving a co-op game: tell the others
+        if NET.host then NET.send("*", "over|" .. G._Pack({ score, "The host left the game.", "Game ended" }))
+        else NET.send("h", "bye") end
+        G.EndCoop()
+    end
     A.Music(nil)
     if root then root:Hide(); G.viewBtn:Hide(); G.mouseBtn:Hide() end
 end
@@ -1843,11 +1986,11 @@ function G.Key(key)
         if n then G.Pick(n) elseif key == "F" and phase == "vendor" then G.Pick(5) elseif key == "SPACE" and phase == "class" then G.Pick(lastClass) end
         return
     end
-    if key == "R" then Reload()
+    if key == "R" then C.Act("r")
     elseif key == "M" then ui.mouse = not ui.mouse; Say(ui.mouse and "Mouse on: move to turn, click to shoot" or "Mouse off", 2)
-    elseif n and n <= 3 then UseAbility(n)
-    elseif n == 4 then Swap()
-    elseif key == "F" then Buy() end
+    elseif n and n <= 3 then C.Act("a" .. n)
+    elseif n == 4 then C.Act("s")
+    elseif key == "F" then C.Act("f") end
 end
 
 -- a click in the view turns the mouse on; after that it shoots. Right click is ability 1.
@@ -1859,25 +2002,26 @@ function G.Click(button)
         return
     end
     if not ui.mouse then ui.mouse = true; Say("Mouse on: move to turn, M turns it off", 2.5) return end
-    if button == "RightButton" then UseAbility(1) else p.trigger = true end
+    if button == "RightButton" then C.Act("a1") else p.trigger = true end
 end
 
 local function Finish()
+    if team then Be(me) end
     local acc = p.shots > 0 and floor(p.hits / p.shots * 100 + 0.5) or 0
     if z then
         local u, r = Unlocked() or {}, z.round
         local new = r > (u.best or 0)
         if new then u.best = r end
         u.score = max(u.score or 0, score)
-        A.GameOver(score, ("%s made it to round %d%s. Accuracy %d%%"):format(class.name, r, new and ", your best yet" or "", acc), "Overrun!", "undead")
+        C.Over(score, ("%s made it to round %d%s. Accuracy %d%%"):format(class.name, r, new and ", your best yet" or "", acc), "Overrun!", "undead")
     elseif won then
         score = score + floor(p.hp) * 20 + max(0, 12000 - floor(clock) * 10)
         local first = A.db and not A.db.undead
         if first then A.db.undead = { best = 0, by = class.name, on = date and date("%Y-%m-%d") or "" } end       -- saved for good
-        A.GameOver(score, ("%s beat the Frost King! Time %d:%02d, accuracy %d%%%s"):format(class.name, floor(clock / 60), floor(clock % 60), acc,
+        C.Over(score, ("%s beat the Frost King! Time %d:%02d, accuracy %d%%%s"):format(class.name, floor(clock / 60), floor(clock % 60), acc,
             first and "\n|cff80ff90Achievement: Dungeon Cleared!\nNight of the Undead is unlocked for good|r" or ""), "You win!")
     else
-        A.GameOver(score, (p.drowned and (lv.flood and lv.flood[1] or "The tide") .. " got you in %s. Accuracy %d%%" or "You fell in %s. Accuracy %d%%"):format(lv.name, acc), "Mrglglgl!")
+        C.Over(score, (p.drowned and (lv.flood and lv.flood[1] or "The tide") .. " got you in %s. Accuracy %d%%" or "You fell in %s. Accuracy %d%%"):format(lv.name, acc), "Mrglglgl!")
     end
 end
 
@@ -1904,17 +2048,19 @@ local function Hazards(dt)
         local h = hazards[i]
         if h.wait > 0 then
             h.wait = h.wait - dt
-            if h.wait <= 0 and (h.x - p.x) ^ 2 + (h.y - p.y) ^ 2 < h.r * h.r then HurtYou(h.dmg, h.chill) end
+            if h.wait <= 0 then Each(function() if (h.x - p.x) ^ 2 + (h.y - p.y) ^ 2 < h.r * h.r then HurtYou(h.dmg, h.chill) end end) end
         else
             h.left = h.left - dt
             if h.left <= 0 then table.remove(hazards, i) end
         end
     end
-    for _, o in ipairs(pools) do
-        if (o.x - p.x) ^ 2 + (o.y - p.y) ^ 2 < 0.14 and not leaving and not won then
-            p.hp = p.hp - 6 * dt; hurt = max(hurt, 0.12)
+    Each(function()
+        for _, o in ipairs(pools) do
+            if (o.x - p.x) ^ 2 + (o.y - p.y) ^ 2 < 0.14 and not leaving and not won then
+                p.hp = p.hp - 6 * dt; hurt = max(hurt, 0.12)
+            end
         end
-    end
+    end)
 end
 
 G.TALK = {
@@ -2014,7 +2160,459 @@ G.settings = {
     { "View", function() return opt.fov .. " degrees" end, function(up) if up and opt.fov < 110 or not up and opt.fov > 60 then G.Setting("fov", up); Shown() end end },
     { "Graphics", function() return opt.low and "Low (faster)" or "High" end, function(up) if up == (opt.low and true or false) then G.Setting("low") end end },
 }
+------------------------------------------------------------------------
+-- Co-op: picking, levels, and what goes back and forth between the apps
+------------------------------------------------------------------------
+do
+-- a small text form of a table (numbers, strings, true, lists and tables of them) and back
+local Pack, Unpack
+do
+    local fmt, concat, tostr = string.format, table.concat, tostring
+    local function Num(v)
+        if v == floor(v) and abs(v) < 1e9 then return tostr(v) end
+        local t = fmt("%.3f", v):gsub("0+$", "")
+        return t
+    end
+    function Pack(v)
+        local k = type(v)
+        if k == "number" then return Num(v)
+        elseif k == "string" then return '"' .. v:gsub('[\\"]', "\\%0"):gsub("\n", "\\n") .. '"'
+        elseif k == "boolean" then return v and "T" or "F"
+        elseif k == "table" then
+            local out, n = {}, #v
+            for i = 1, n do out[i] = Pack(v[i]) end
+            for key, val in pairs(v) do
+                if type(key) == "string" and type(val) ~= "function" then out[#out + 1] = key .. "=" .. Pack(val) end
+            end
+            return "{" .. concat(out, ",") .. "}"
+        end
+        return "F"
+    end
+    local s, i
+    local function Value()
+        local c = s:sub(i, i)
+        if c == "{" then
+            i = i + 1
+            local t, n = {}, 0
+            while s:sub(i, i) ~= "}" do
+                local key = s:match("^([%a_][%w_]*)=", i)
+                if key then i = i + #key + 1; t[key] = Value() else n = n + 1; t[n] = Value() end
+                if s:sub(i, i) == "," then i = i + 1 elseif s:sub(i, i) ~= "}" then error("bad list") end
+            end
+            i = i + 1
+            return t
+        elseif c == '"' then
+            local out, j = {}, i + 1
+            while true do
+                local q = s:find('[\\"]', j)
+                if not q then error("bad text") end
+                out[#out + 1] = s:sub(j, q - 1)
+                if s:sub(q, q) == '"' then i = q + 1 break end
+                local e = s:sub(q + 1, q + 1)
+                out[#out + 1] = e == "n" and "\n" or e
+                j = q + 2
+            end
+            return concat(out)
+        elseif c == "T" then i = i + 1 return true
+        elseif c == "F" then i = i + 1 return false end
+        local num = s:match("^%-?[%d%.]+[eE]?[%-+]?%d*", i)
+        if not num or num == "" then error("bad value") end
+        i = i + #num
+        return tonumber(num) or 0
+    end
+    function Unpack(text)
+        s, i = text, 1
+        local ok, v = pcall(Value)
+        return ok and v or nil
+    end
+end
+G._Pack, G._Unpack = Pack, Unpack
+
+local PICNAME
+function C.PicName(pic)
+    if not pic then return nil end
+    if not PICNAME then
+        PICNAME = {}
+        for name, v in pairs(PIC) do if type(v) == "table" and type(v[1]) == "string" then PICNAME[v] = name end end
+    end
+    return PICNAME[pic]
+end
+function C.Send(to, text) if NET and NET.send then NET.send(to, text) end end
+function C.Names(list) local t = {} for _, m in ipairs(list) do t[#t + 1] = m.name end return table.concat(t, ", ") end
+function C.AllPicked() for _, m in ipairs(team) do if not m.picked then return false end end return true end
+function C.Waiting()
+    local slow = {}
+    for _, m in ipairs(team) do if not m.picked then slow[#slow + 1] = m end end
+    if #slow > 0 then ui.head:SetText("Waiting for " .. C.Names(slow) .. "...") end
+end
+
+-- everyone else starts next to the host, back on their feet
+local SPOTS = { { 0.7, 0 }, { 0, 0.7 }, { -0.7, 0 }, { 0, -0.7 }, { 0.6, 0.6 }, { -0.6, -0.6 }, { 0.6, -0.6 }, { -0.6, 0.6 }, { 0, 0 } }
+function C.Gather()
+    local h, used = me.p, 0
+    for _, m in ipairs(team) do
+        if m.p then
+            Be(m)
+            if p.down or p.hp <= 0 then p.down, p.revive, p.hp = nil, nil, max(1, floor(p.maxhp * 0.35)) end
+            if m ~= me then
+                shots, pet = {}, nil
+                p.charge, p.ring, p.stealth, p.ambush, p.shove, p.trigger = nil, nil, nil, nil, nil, nil
+                for k = used + 1, #SPOTS do
+                    local o = SPOTS[k]
+                    used = k
+                    if k == #SPOTS or Fits(h.x + o[1], h.y + o[2], RADIUS) then p.x, p.y = h.x + o[1], h.y + o[2] break end
+                end
+                p.a, p.turn = h.a, 0
+                m.force, m.nx = (m.force or 0) + 1, nil
+            end
+        end
+    end
+    Be(me)
+end
+function C.CoopLevel(n)
+    Be(me)
+    LoadLevel(n)
+    C.Gather()
+    for _, m in ipairs(team) do m.picked = nil end
+    phase = "play"
+    ui.screen:Hide()
+    C.Send("*", "level|" .. n)
+    C.HostSend(0, true)
+end
+-- the host: someone picked their class
+function C.CoopPick(m, i)
+    if not CLASSES[i] or phase ~= "class" or m.picked then return end
+    Be(m); C.NewHero(i); m.picked, m.classN = true, i; Be(me)
+    if m == me then C.ShowHero(); Sound("pick") end
+    if C.AllPicked() then C.CoopLevel(1) else C.Waiting() end
+end
+function C.ApplyUp(id)
+    if p.up[id] then p.up[id] = p.up[id] + 1 end
+    local was = p.maxhp
+    Refit()
+    p.hp = min(p.maxhp, p.hp + p.maxhp * 0.4 + p.maxhp - was)
+    p.mag, p.reload = p.magMax, nil
+    p.ammo = max(p.ammo, p.gun.mag * 2)
+end
+-- the host: someone picked their upgrade
+function C.CoopUp(m, id)
+    if phase ~= "upgrade" or m.picked or not m.p then return end
+    Be(m); C.ApplyUp(id); m.picked = true; Be(me)
+    if m == me then Sound("pick") end
+    if C.AllPicked() then C.CoopLevel(level + 1) else C.Waiting() end
+end
+-- abilities and the like: done here, or in a friend's app sent to the host
+function C.Act(what)
+    if team and not NET.host then
+        if p and not p.down then C.Send("h", "act|" .. what) end
+        return
+    end
+    if p and p.down then return end
+    if what == "r" then Reload() elseif what == "s" then Swap() elseif what == "f" then Buy()
+    else local n = tonumber(what:sub(2)); if n then UseAbility(n) end end
+end
+
+-- the host: what everyone needs to draw the dungeon, about 20 times a second
+local sendIn = 0
+function C.Flag(v) return v and 1 or nil end
+function C.HostSend(dt, now)
+    if not C.Hosting() then return end
+    sendIn = sendIn - dt
+    if sendIn > 0 and not now then return end
+    sendIn = 0.05
+    Be(me)
+    local w = { t = clock, sc = score, k = kills, n = total, lv = level, won = C.Flag(won), go = C.Flag(leaving), q = queen and queen.id }
+    if portal then w.po = { x = portal.x, y = portal.y, o = C.Flag(portal.open), tm = portal.time } end
+    local list = {}
+    for i, m in ipairs(mobs) do
+        list[i] = { i = m.id, k = m.kind, x = m.x, y = m.y, h = m.hp, M = m.max, d = m.dead, o = C.Flag(m.ouch), s = C.Flag(m.still), f = C.Flag(m.fear), w = C.Flag(m.wind),
+            st = m.step, ic = C.Flag(m.ice), pz = m.pose, an = C.Flag(m.angry), fl = C.Flag(m.fell), aw = C.Flag(m.awake), po = C.Flag(m.poison) }
+    end
+    w.m = list
+    list = {}
+    for i, it in ipairs(items) do list[i] = { k = it.kind, x = it.x, y = it.y, p = C.PicName(it.pic), l = it.left, g = it.gone } end
+    w.it = list
+    list = {}
+    for i, b in ipairs(bolts) do list[i] = { x = b.x, y = b.y, s = b.shot, li = b.lit } end
+    w.b = list
+    list = {}
+    for i, f in ipairs(puffs) do list[i] = { p = C.PicName(f.pic), x = f.x, y = f.y, z = f.z, sz = f.size, l = f.left, s = f.secs } end
+    w.pf = list
+    list = {}
+    for i, h in ipairs(hazards) do list[i] = { x = h.x, y = h.y, r = h.r, w = h.wait, fu = h.full, li = h.lit, p = C.PicName(h.pic), l = h.left } end
+    w.hz = list
+    list = {}
+    for i, m in ipairs(team) do
+        local q = m.p
+        local r = { id = m.id }
+        if q then
+            if m.remote and m.atX and (q.x - m.atX) ^ 2 + (q.y - m.atY) ^ 2 > 0.003 then m.force = (m.force or 0) + 1 end   -- the game moved them (a charge, a blink)
+            r.c = m.classN; r.x, r.y, r.a = q.x, q.y, q.a
+            r.hp, r.mh, r.mg, r.am, r.mm, r.cool = q.hp, q.maxhp, q.mag, q.ammo, q.magMax, q.cool
+            r.cd, r.cx, r.sh = q.cd, q.cdMax, q.shield
+            r.sw, r.rl, r.rf, r.sg, r.sf, r.ca = C.Flag(q.sword), q.reload, q.reloadFor, q.swing, q.swingFor, q.casting
+            r.st, r.lu, r.be, r.wa, r.sp, r.ch, r.ri = q.stealth, q.lust, q.berserk, q.wall, q.sprint, q.chill, q.ring
+            r.dn, r.rv, r.fc = C.Flag(q.down), q.revive, m.force
+            r.hu, r.fx, r.rc = m.hurt, m.flash, m.recoil
+            local sh = {}
+            for k, b in ipairs(m.shots or {}) do sh[k] = { x = b.x, y = b.y, p = C.PicName(b.pic), z = b.z, s = b.size, d = C.Flag(b.dmg) } end
+            r.so = sh
+            local pt = m.pet
+            if pt then r.pt = { x = pt.x, y = pt.y, st = pt.step, b = C.Flag(pt.bite), l = pt.left } end
+        end
+        list[i] = r
+    end
+    w.tm = list
+    local world = Pack(w)
+    for _, m in ipairs(team) do
+        if m.remote then
+            local box = C.outbox[m.id] or {}
+            C.Send(m.id, "snap|" .. world .. (#box > 0 and ("|" .. Pack(box)) or ""))
+            C.outbox[m.id] = {}
+        end
+    end
+end
+
+-- a friend's app: the host says what's where
+local seen = {}
+function C.Fill(t, list, make)
+    for i = 1, #list do t[i] = make(list[i], t[i]) end
+    for i = #list + 1, #t do t[i] = nil end
+end
+function C.GuestSnap(world, events)
+    local w = world and Unpack(world)
+    if w and phase == "play" then
+        if abs(clock - (w.t or clock)) > 0.4 then clock = w.t end
+        score, kills, total, level = w.sc or score, w.k or kills, w.n or total, w.lv or level
+        won, leaving = w.won and 3 or nil, w.go and 1 or nil
+        portal = w.po and { x = w.po.x, y = w.po.y, open = w.po.o == 1, time = w.po.tm or 0 } or nil
+        local keep = {}
+        for i, r in ipairs(w.m or {}) do
+            local m = seen[r.i]
+            if not m or m.kind ~= r.k then m = { id = r.i, kind = r.k, k = KIND[r.k] or KIND.grunt, x = r.x, y = r.y }; seen[r.i] = m end
+            m.fx, m.fy, m.tx, m.ty, m.lt = m.x, m.y, r.x, r.y, 0
+            m.hp, m.max, m.dead, m.step, m.pose = r.h, r.M, r.d, r.st or 0, r.pz
+            m.ouch, m.still, m.fear, m.wind, m.ice = r.o and 0.1, r.s and 1, r.f and 1, r.w and 1, r.ic
+            m.angry, m.fell, m.awake, m.poison = r.an, r.fl, r.aw, r.po and 1
+            keep[r.i] = m
+            mobs[i] = m
+        end
+        for i = #(w.m or {}) + 1, #mobs do mobs[i] = nil end
+        seen = keep
+        queen = w.q and seen[w.q] or nil
+        C.Fill(items, w.it or {}, function(r) return { kind = r.k, x = r.x, y = r.y, pic = PIC[r.p or ""] or PIC.ammo, left = r.l, gone = r.g } end)
+        C.Fill(bolts, w.b or {}, function(r) return { x = r.x, y = r.y, shot = r.s, lit = r.li } end)
+        C.Fill(puffs, w.pf or {}, function(r) return { pic = PIC[r.p or ""] or PIC.puff, x = r.x, y = r.y, z = r.z, size = r.sz, left = r.l, secs = r.s } end)
+        C.Fill(hazards, w.hz or {}, function(r) return { x = r.x, y = r.y, r = r.r, wait = r.w, full = r.fu, lit = r.li, pic = PIC[r.p or ""] or PIC.fire1, left = r.l } end)
+        for _, r in ipairs(w.tm or {}) do
+            local m = C.byId[r.id]
+            if m and r.c then
+                m.classN, m.class = r.c, CLASSES[r.c]
+                local q
+                if m == me then q = p else m.p = m.p or {}; q = m.p end
+                if q then
+                    if m ~= me then
+                        q.fx, q.fy, q.tx, q.ty, q.lt = q.x or r.x, q.y or r.y, r.x, r.y, 0
+                        q.x, q.y = q.x or r.x, q.y or r.y
+                        q.a = r.a
+                    elseif (r.fc or 0) ~= (NET.fseq or 0) then
+                        q.x, q.y, q.a, NET.fseq = r.x, r.y, r.a, r.fc        -- the game moved you
+                    end
+                    q.hp, q.maxhp, q.mag, q.ammo, q.magMax, q.cool = r.hp, r.mh, r.mg, r.am, r.mm, r.cool
+                    q.cd, q.cdMax, q.shield = r.cd or { 0, 0, 0 }, r.cx or { 1, 1, 1 }, r.sh or 0
+                    q.sword, q.reload, q.reloadFor, q.swing, q.swingFor, q.casting = r.sw == 1, r.rl, r.rf, r.sg, r.sf, r.ca
+                    q.stealth, q.lust, q.berserk, q.wall, q.sprint, q.chill, q.ring = r.st, r.lu, r.be, r.wa, r.sp, r.ch, r.ri
+                    q.down, q.revive = r.dn == 1, r.rv
+                    if m == me then
+                        if (r.hu or 0) > hurt then hurt = r.hu end
+                        if (r.fx or 0) > flash then flash = r.fx end
+                        if (r.rc or 0) > recoil then recoil = r.rc end
+                    end
+                end
+                local sh = {}
+                for k, b in ipairs(r.so or {}) do sh[k] = { x = b.x, y = b.y, pic = PIC[b.p or ""], z = b.z, size = b.s, dmg = b.d == 1 } end
+                local pt = r.pt and { x = r.pt.x, y = r.pt.y, step = r.pt.st or 0, bite = r.pt.b == 1, left = r.pt.l or 0 } or nil
+                if m == me then shots, pet = sh, pt else m.shots, m.pet = sh, pt end
+            end
+        end
+    end
+    local box = events and Unpack(events)
+    for _, e in ipairs(box or {}) do
+        local kind = e[1]
+        if kind == "say" then msg, msgLeft = e[2], e[3] or 2
+        elseif kind == "s" then A.Sound(e[2])
+        elseif kind == "n" then if A.SoundFile then A.SoundFile(MEDIA .. e[2] .. ".mp3") end
+        elseif kind == "g" then if A.GameSound then A.GameSound(e[2]) end
+        elseif kind == "pop" then local m = seen[e[2]]; if m then G.Pop(m, e[3], e[4]) end end
+    end
+end
+
+-- a friend's app: the host started a level
+function C.GuestLevel(n)
+    if not p then return end
+    LoadLevel(n)
+    mobs, items, bolts, puffs, hazards, seen = {}, {}, {}, {}, {}, {}
+    portal, queen = nil, nil
+    phase = "play"
+    ui.screen:Hide()
+    NET.fseq = -1          -- take the host's word for where you start
+end
+
+-- a friend's app, every frame: move yourself at once, tell the host, draw what it said
+local inputIn = 0
+function C.Guest(dt)
+    A.Music(queen and queen.awake and not queen.dead and phase == "play" and queen.k.song or nil)
+    if phase ~= "play" or not p then return end
+    clock = clock + dt
+    if msgLeft then msgLeft = msgLeft - dt; if msgLeft <= 0 then msg, msgLeft = nil, nil end end
+    hurt, flash, recoil = max(0, hurt - dt), max(0, flash - dt), max(0, recoil - dt * 6)
+    if not p.down and not won and not leaving then MoveYou(dt) end
+    inputIn = inputIn - dt
+    if inputIn <= 0 then
+        inputIn = 1 / 30
+        C.Send("h", ("in|%.3f|%.3f|%.3f|%s|%d"):format(p.a, p.x, p.y, (A.Held("SPACE") or p.trigger) and "S" or "", NET.fseq or 0))
+    end
+    for _, m in ipairs(mobs) do
+        if m.tx then m.lt = m.lt + dt; local f = min(1, m.lt / 0.06); m.x, m.y = m.fx + (m.tx - m.fx) * f, m.fy + (m.ty - m.fy) * f end
+    end
+    for _, m in ipairs(team) do
+        local q = m.p
+        if m ~= me and q and q.tx then q.lt = q.lt + dt; local f = min(1, q.lt / 0.06); q.x, q.y = q.fx + (q.tx - q.fx) * f, q.fy + (q.ty - q.fy) * f end
+    end
+    Drift(dt)
+    G.Draw()
+end
+
+-- the host: a fallen hero gets back up when a friend stands next to them; returns true when nobody is left standing
+function C.Fallen(dt)
+    local up = 0
+    for _, m in ipairs(team) do
+        local q = m.p
+        if q and q.hp <= 0 and not q.down then
+            q.hp, q.down, q.revive = 0, true, 0
+            q.charge, q.trigger, q.stealth = nil, nil, nil
+            SayAll(m.name .. " is down! Stand next to them to help them up", 3)
+        end
+        if q and not q.down then up = up + 1 end
+    end
+    if up == 0 then return true end
+    for _, m in ipairs(team) do
+        local q = m.p
+        if q and q.down then
+            local helped
+            for _, o in ipairs(team) do local h = o.p; if h and not h.down and (h.x - q.x) ^ 2 + (h.y - q.y) ^ 2 < 1.4 then helped = true end end
+            q.revive = helped and (q.revive or 0) + dt or max(0, (q.revive or 0) - dt)
+            if q.revive >= 3 then
+                q.down, q.revive, q.hp = nil, nil, max(1, floor(q.maxhp * 0.35))
+                SayAll(m.name .. " is back on their feet!", 2)
+                C.Tell(nil, "s", "quest")
+                if m == me then A.Sound("quest") end
+            end
+        end
+    end
+end
+
+-- the app starts co-op: host true or false, your id, everyone as "id=name" lines (the host first), and how to send
+function G.Coop(host, myId, roster, send)
+    team, C.outbox, C.byId, cur, me = {}, {}, {}, nil, nil
+    NET = { host = host, me = myId, send = send }
+    for line in tostring(roster):gmatch("[^\n]+") do
+        local id, name = line:match("^([^=]+)=(.*)$")
+        if id then
+            local m = { id = id, name = name ~= "" and name or "Friend", remote = host and id ~= myId, keys = {}, acts = {}, shots = {} }
+            team[#team + 1] = m
+            C.byId[id] = m
+            if id == myId then me = m end
+            if m.remote then C.outbox[id] = {} end
+        end
+    end
+    if not me then team, NET = nil, nil return false end
+    G.coop, G.plain, G.fresh = true, true, true          -- fresh: until the game starts, stopping the last one keeps co-op
+    return true
+end
+function C.EndCoop()
+    if not team then return end
+    Be(me)
+    team, NET, me, cur, C.outbox, C.byId = nil, nil, nil, nil, {}, {}
+    G.coop, G.plain = nil, nil
+end
+G.EndCoop = C.EndCoop
+-- the game ended at the host: everyone sees the same ending
+function C.Over(sc, line, title, board)
+    if team and NET.host then C.Send("*", "over|" .. Pack({ sc, line or "", title or "" })) end
+    A.GameOver(sc, line, title, board)
+    C.EndCoop()
+end
+-- a message from another app
+function G.NetIn(from, text)
+    if not team then return end
+    local kind, rest = tostring(text):match("^(%a+)|?(.*)$")
+    if not kind then return end
+    if NET.host then
+        local m = C.byId[from]
+        if not m or not m.remote then return end
+        if kind == "in" then
+            local a, x, y, keys, fs = rest:match("^([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)")
+            a, x, y = tonumber(a), tonumber(x), tonumber(y)
+            if a and x and y and a == a and x == x and y == y then m.a, m.nx, m.ny = a, x, y end
+            m.keys.SPACE = keys == "S"
+            m.seen = tonumber(fs) or 0
+        elseif kind == "act" then if #m.acts < 8 then m.acts[#m.acts + 1] = rest end
+        elseif kind == "class" then C.CoopPick(m, tonumber(rest))
+        elseif kind == "up" then C.CoopUp(m, rest)
+        elseif kind == "bye" then G.NetGone(from) end
+    elseif from == "h" then
+        if kind == "snap" then
+            local world, events = rest:match("^(%b{})|?(.*)$")
+            C.GuestSnap(world, events ~= "" and events or nil)
+        elseif kind == "level" then C.GuestLevel(tonumber(rest) or 1)
+        elseif kind == "upgrade" then if p then G.Upgrade() end
+        elseif kind == "over" then
+            local o = Unpack(rest) or {}
+            A.GameOver(o[1] or score, o[2], o[3])
+            C.EndCoop()
+        end
+    end
+end
+-- someone left. Returns false when the game can't go on.
+function G.NetGone(id)
+    if not team then return true end
+    if not NET.host then
+        if id == "h" then
+            if A.State() == "play" then A.GameOver(score, "The host left, so the game ended.", "Game ended") end
+            C.EndCoop()
+            return false
+        end
+        return true
+    end
+    local m = C.byId[id]
+    if not m then return true end
+    for i, o in ipairs(team) do if o == m then table.remove(team, i) break end end
+    C.byId[id], C.outbox[id] = nil, nil
+    if cur == m then cur = nil; Be(me) end
+    SayAll(m.name .. " left the game", 3)
+    if (phase == "class" or phase == "upgrade") and C.AllPicked() then
+        if phase == "class" then C.CoopLevel(1) else C.CoopLevel(level + 1) end
+    end
+    return true
+end
+function G.InCoop() return team and true or false end
+
+end
+
+function C.Struck(who, dmg, chill)            -- HurtYou for whoever was hit
+    if who == true then return HurtYou(dmg, chill) end
+    local was = cur
+    Be(who); HurtYou(dmg, chill); Be(was)
+end
+function C.AtPortal()
+    if not team then return abs(portal.x - p.x) < 0.55 and abs(portal.y - p.y) < 0.55 end
+    for _, m in ipairs(team) do local q = m.p; if q and not q.down and abs(portal.x - q.x) < 0.55 and abs(portal.y - q.y) < 0.55 then return true end end
+end
+
 function G.Update(dt)
+    if team and not NET.host then return C.Guest(dt) end
+    if team then Be(me) end
     if phase == "play" and lv and queen and queen.awake and not queen.dead and G.met ~= queen then   -- a boss just turned up
         G.met = queen
         local all = lv.rush or z and z.rush
@@ -2028,17 +2626,43 @@ function G.Update(dt)
     if phase ~= "play" then return end
     clock = clock + dt
     if msgLeft then msgLeft = msgLeft - dt; if msgLeft <= 0 then msg, msgLeft = nil, nil end end
-    hurt, flash, recoil = max(0, hurt - dt), max(0, flash - dt), max(0, recoil - dt * 6)
+    Each(function() hurt, flash, recoil = max(0, hurt - dt), max(0, flash - dt), max(0, recoil - dt * 6) end, true)
 
     if leaving then
         leaving = leaving - dt
-        if leaving <= 0 then leaving = nil return G.Upgrade() end
-        return G.Draw()
+        if leaving <= 0 then
+            leaving = nil
+            G.Upgrade()
+            if team then for _, m in ipairs(team) do m.picked = nil end; NET.send("*", "upgrade"); C.HostSend(0, true) end
+            return
+        end
+        G.Draw()
+        if team then C.HostSend(dt) end
+        return
     end
 
-    MoveYou(dt)
-    UseGun(dt)
-    PickUp(dt)
+    if team then
+        Each(function(m)
+            if m.remote then                             -- a friend's app says where they are
+                if m.a then p.a = m.a end
+                if m.nx and (m.seen or 0) >= (m.force or 0) and not (p.charge or p.shove) then
+                    if (m.nx - p.x) ^ 2 + (m.ny - p.y) ^ 2 < 4 and Fits(m.nx, m.ny, RADIUS * 0.7) then p.x, p.y = m.nx, m.ny
+                    else m.force = (m.force or 0) + 1 end
+                end
+                m.atX, m.atY = p.x, p.y
+            end
+            MoveYou(dt)
+            UseGun(dt)
+            local acts = m.acts
+            m.acts = {}
+            for _, a in ipairs(acts) do C.Act(a) end
+        end)
+        Each(function(_, i) PickUp(i == 1 and dt or 0) end, true)
+    else
+        MoveYou(dt)
+        UseGun(dt)
+        PickUp(dt)
+    end
     MapSteps()
     Drift(dt); Hazards(dt)
     if z then Rounds(dt) end
@@ -2046,7 +2670,9 @@ function G.Update(dt)
         local m = mobs[i]
         if m.dead then m.dead = m.dead + dt else Think(m, dt) end
     end
-    MovePet(dt)
+    if team then Be(me) end
+    Each(function() MovePet(dt) end, true)
+    Each(function()
     for i = #shots, 1, -1 do                             -- your fireballs
         local b = shots[i]
         local gone
@@ -2069,11 +2695,12 @@ function G.Update(dt)
             if b.dmg then Puff(b.pic == PIC.light and PIC.light or PIC.puff, b.x, b.y, 0.44, 0.26, 0.15) else Boom(b.x, b.y, 1.9, 12); WakeNear(8) end
         end
     end
+    end, true)
     for i = #bolts, 1, -1 do
         local b = bolts[i]
         b.x, b.y, b.left = b.x + b.dx * 3.4 * dt, b.y + b.dy * 3.4 * dt, b.left - dt
-        local dx, dy = b.x - p.x, b.y - p.y
-        if dx * dx + dy * dy < 0.09 then HurtYou(b.dmg, b.shot == "ice"); table.remove(bolts, i)
+        local who = C.Touch(b.x, b.y, 0.09)
+        if who then C.Struck(who, b.dmg, b.shot == "ice"); table.remove(bolts, i)
         elseif b.left <= 0 or Solid(b.x, b.y) then
             Puff(PIC.bolt2, b.x - b.dx * 0.1, b.y - b.dy * 0.1, 0.42, 0.4, 0.15)
             table.remove(bolts, i)
@@ -2084,22 +2711,24 @@ function G.Update(dt)
         if puffs[i].left <= 0 then table.remove(puffs, i) end
     end
 
-    if portal and portal.open and not won and abs(portal.x - p.x) < 0.55 and abs(portal.y - p.y) < 0.55 then
+    if portal and portal.open and not won and C.AtPortal() then
         leaving = 1.2
         local bonus = 1000 + max(0, floor(portal.time)) * 50
         score = score + bonus
-        A.Sound("life"); Say(("Level clear! +%d"):format(bonus), 1.2)
+        Sound("life"); SayAll(("Level clear! +%d"):format(bonus), 1.2)
     elseif portal and portal.open and not won then       -- get out before the tide comes in
         portal.time = portal.time - dt
         if portal.time < portal.tick and portal.tick >= 0 then
             if portal.tick <= 5 then Noise("tick") end
-            if portal.tick == 0 then Say((lv.flood and lv.flood[1] or "The tide") .. " is coming! Get out!", 3); Noise("boss") end
+            if portal.tick == 0 then SayAll((lv.flood and lv.flood[1] or "The tide") .. " is coming! Get out!", 3); Noise("boss") end
             portal.tick = portal.tick - 1
         end
         if portal.time <= 0 then
-            p.hp = p.hp - 7 * dt
-            hurt = max(hurt, 0.15)
-            if p.hp <= 0 then p.hp, p.drowned = 0, true end
+            Each(function()
+                p.hp = p.hp - 7 * dt
+                hurt = max(hurt, 0.15)
+                if p.hp <= 0 then p.hp, p.drowned = 0, true end
+            end)
         end
     end
     if won then
@@ -2111,8 +2740,11 @@ function G.Update(dt)
             for i = 1, 12 do local a = i * 0.52; Puff(PIC.ice1, queen.x + cos(a) * 0.4, queen.y + sin(a) * 0.4, 0.3 + (i % 4) * 0.3, 0.5, 1.2) end
         end
         if won <= 0 then G.Draw() return Finish() end
+    elseif team then
+        if C.Fallen(dt) then G.Draw() return Finish() end
     elseif p.hp <= 0 then G.Draw() return Finish() end
     G.Draw()
+    if team then C.HostSend(dt) end
 end
 
 ------------------------------------------------------------------------
@@ -2186,7 +2818,7 @@ do
             if z.big and z.wait < z.left * 0.6 and Rise(BIG[(z.round / 3 - 1) % #BIG + 1]) then z.big = nil end
             if alive == 0 and z.wait <= 0 and not z.big then
                 z.pause, z.pick, bolts, hazards = 3, true, {}, {}
-                A.Sound("life"); Say(("Round %d survived!"):format(z.round), 3)
+                Sound("life"); Say(("Round %d survived!"):format(z.round), 3)
             end
         end
         for i = #mobs, 1, -1 do if mobs[i].dead and mobs[i].dead > 7 then table.remove(mobs, i) end end
@@ -2225,7 +2857,7 @@ do
         local s = z and z.near
         if not s then return end
         if s.id == "m" then G.Vendor() return end
-        if z.cash < s.cost then A.Sound("lose"); Say(("You need %d more gold"):format(ceil((s.cost - z.cash) / 10)), 1.5) return end
+        if z.cash < s.cost then Sound("lose"); Say(("You need %d more gold"):format(ceil((s.cost - z.cash) / 10)), 1.5) return end
         local said
         if s.cell then
             for i, d in ipairs(z.doors) do if d == s then table.remove(z.doors, i) break end end
@@ -2238,9 +2870,20 @@ do
         elseif s.id == "f" then
             if p.phoenix then Say("You already have one", 1.5) return end
             p.phoenix = true
+        elseif s.id == "e" then
+            if p.gun == class.gun then Say("You have it already", 1.5) return end
+            p.gun, p.sword, p.reload = class.gun, nil, nil
+            Refit(); p.mag, p.ammo = p.magMax, class.gun.ammo
+            said = class.gun.name .. "!"
+        elseif s.id == "k" then
+            local b = class.sword or class.extra
+            if p.blade then Say("You have it already", 1.5) return end
+            p.blade, p.sword, p.reload = b, true, nil
+            said = b.name .. "!  Press 4 to switch weapons"
         elseif s.id == "u" then p.up.dmg = p.up.dmg + 1; said = ("Weapon level %d"):format(p.up.dmg + 1)
         elseif s.id == "w" then
-            local most = class.gun.mag * 4
+            local most = p.gun.mag * 4
+            if p.gun.mana then Say("Your gun never runs out", 1.5) return end
             if p.ammo >= most then Say("You're full", 1.5) return end
             p.mag, p.ammo = p.magMax, most
         else                                             -- the chest
@@ -2257,9 +2900,10 @@ do
         z.cash = z.cash - s.cost
         paid = paid - floor(z.cash / 10)
         if s.id == "u" then s.cost = floor(s.cost * 1.6 / 50) * 50 end
+        if s.id == "e" or s.id == "k" then s.sold = true end
         if s.id == "f" then s.cost = s.cost + 1000 end
         if s.id == "?" then G.MoveChest(s); said = said .. "  The chest moved!" end
-        A.Sound("coin"); Say(("%s  |cffff6060-%d gold|r"):format(said or s.name .. "!", paid), 2.2)
+        Sound("coin"); Say(("%s  |cffff6060-%d gold|r"):format(said or s.name .. "!", paid), 2.2)
     end
 end
 
@@ -2481,6 +3125,30 @@ local function DrawScene()
 end
 
 PIC.white = { 1, 1, 1 }
+function C.DrawMates()                               -- your friends, their boars and what they fire
+    for _, m in ipairs(team) do
+        local q = m.p
+        if m ~= cur and q and q.x and m.class then
+            local down = q.down
+            Lie(PIC.shadow, q.x, q.y, 0.42, 0.6)
+            See(m.class.faces[down and 2 or 1], q.x, q.y, down and 0.14 or 0.36, down and 0.3 or 0.46, q.stealth and 0.4 or 1, 1, down and 0.5 or 1, down and 0.5 or 1)
+            local pt = m.pet
+            if pt then See(pt.bite and PIC.pet3 or floor(pt.step or 0) % 2 == 0 and PIC.pet1 or PIC.pet2, pt.x, pt.y, 0.24, 0.5) end
+            for _, b in ipairs(m.shots or {}) do See(b.pic or PIC.fireball, b.x, b.y, b.z or 0.42, b.size or 0.45) end
+        end
+    end
+end
+function C.MiniMates()
+    for _, m in ipairs(team) do local q = m.p; if m ~= cur and q and q.x and m.class then local c = m.class.color; MiniDot(q.x, q.y, 4, c[1], c[2], c[3]) end end
+end
+function C.Arms()                                    -- the right arms in front of you (a friend's swap comes from the host)
+    local arm = p.sword and p.blade and p.blade.arms or p.gun.center and 9 + class.arms or class.arms
+    if G.armIs ~= arm then G.armIs = arm; G.arms:SetTexture(MEDIA .. "arms" .. arm .. ".tga") end
+end
+function C.DownText()
+    G.msgText:SetText(("|cffff6060You're down!|r A friend can stand next to you to help you up%s"):format((p.revive or 0) > 0 and ("  " .. floor(p.revive / 3 * 100) .. "%") or ""))
+end
+
 function G.Draw()
     if G.blind then return end             -- for tests
     cosA, sinA = cos(p.a), sin(p.a)
@@ -2510,6 +3178,7 @@ function G.Draw()
         elseif not it.gone and not (it.left and it.left < 4 and floor(it.left * 6) % 2 == 0) then See(it.pic, it.x, it.y, 0.17 + sin(clock * 3 + i) * 0.02, 0.32) end
     end
     if pet then See(pet.bite and PIC.pet3 or floor(pet.step) % 2 == 0 and PIC.pet1 or PIC.pet2, pet.x, pet.y, 0.24, 0.5) end
+    if team then C.DrawMates() end
     for i = 1, #shots do local b = shots[i]; if not b.dmg or (b.x - p.x) ^ 2 + (b.y - p.y) ^ 2 > 0.8 then See(b.pic or PIC.fireball, b.x, b.y, b.z or 0.42, b.size or 0.45) end end
     if portal and portal.open then See(floor(clock * 6) % 2 == 0 and PIC.portal1 or PIC.portal2, portal.x, portal.y, 0.42, 0.85) end
     if portal and portal.open then Shine(PIC.glow, portal.x, portal.y, 0.45, 1.6, 0.35 + 0.12 * sin(clock * 5), 0.7, 0.3, 1) end
@@ -2527,13 +3196,15 @@ function G.Draw()
     for i = slotsUsed + 1, #slots do slots[i]:Hide() end
 
     -- arms: they sway as you walk, kick when you fire, dip while you reload and follow your aim
-    local magic = p.casting or not p.sword and p.mag + p.ammo <= 0
+    C.Arms()
+    local magic = p.casting or not p.sword and not p.gun.mana and p.mag + p.ammo <= 0
+    local mid = magic or not p.sword and p.gun.center       -- a pistol is held in the middle
     local dip = p.reload and sin(min(1, (p.reloadFor - p.reload) / p.reloadFor) * PI) * 10 or 0
-    local ax = 322 + cos(bob / 2) * 6 + recoil * 5 - (magic and 82 or 0) + (p.aimX - W / 2) * 0.12
-    local ay = HUD_H + 104 - abs(sin(bob / 2)) * 6 - recoil * 7 - dip - (magic and 4 or 0) + min(0, p.aimY - HORIZON) * 0.1
+    local ax = 322 + cos(bob / 2) * 6 + recoil * 5 - (mid and 82 or 0) + (p.aimX - W / 2) * 0.12
+    local ay = HUD_H + 104 - abs(sin(bob / 2)) * 6 - recoil * 7 - dip - (mid and 4 or 0) + min(0, p.aimY - HORIZON) * 0.1
     if p.sword then
-        ax = class.sword.x + cos(bob / 2) * 6 + (p.aimX - W / 2) * 0.12 - (magic and class.sword.reach and 60 or 0)
-        if p.swing then ax = ax - (class.sword.slide or 0) * (1 - p.swing / p.swingFor); ay = ay + 6 end
+        ax = p.blade.x + cos(bob / 2) * 6 + (p.aimX - W / 2) * 0.12 - (magic and p.blade.reach and 60 or 0)
+        if p.swing then ax = ax - (p.blade.slide or 0) * (1 - p.swing / p.swingFor); ay = ay + 6 end
     end
     local cell = magic and 3 or p.sword and (not p.swing and 0 or p.swing > p.swingFor * 0.5 and 1 or 2) or p.reload and 2 or flash > 0 and 1 or 0
     local cx, cy = cell % 2 / 2, floor(cell / 2) / 2
@@ -2541,10 +3212,10 @@ function G.Draw()
     G.arms:SetVertexColor(1, 1, 1, p.stealth and 0.35 or 1)
     G.arms:ClearAllPoints(); G.arms:SetPoint("CENTER", root, "BOTTOMLEFT", ax, ay)
     if flash > 0 and not p.reload and not p.sword then
-        local s = 54 + random() * 22 + (class.gun.kick > 0.9 and 22 or 0)
-        Put(G.flash, magic and PIC.magic or PIC.flash)
+        local s = 54 + random() * 22 + (p.gun.kick > 0.9 and 22 or 0)
+        Put(G.flash, (magic or p.gun.mana) and PIC.magic or PIC.flash)
         G.flash:SetSize(s, s); G.flash:ClearAllPoints()
-        G.flash:SetPoint("CENTER", root, "BOTTOMLEFT", ax + (magic and 10 or -43), ay + (magic and -36 or 17))
+        G.flash:SetPoint("CENTER", root, "BOTTOMLEFT", ax + (magic and 10 or p.gun.center and 0 or -43), ay + (magic and -36 or p.gun.center and 34 or 17))
         G.flash:Show()
     else G.flash:Hide() end
     for i = 1, 4 do
@@ -2572,9 +3243,10 @@ function G.Draw()
         else s.dark:Hide(); s.text:SetText("") end
     end
     G.hpText:SetText(("Health %d"):format(max(0, floor(p.hp + 0.5))))
-    G.ammoText:SetText(p.sword and class.sword.name or p.mag + p.ammo <= 0 and "Magic only!" or p.reload and "Reloading..." or ("%d / %d"):format(p.mag, p.ammo))
+    G.ammoText:SetText(p.sword and p.blade.name or p.gun.mana and (p.gun.name .. "  |cff9fd8ffno ammo needed|r") or p.mag + p.ammo <= 0 and "Magic only!" or p.reload and "Reloading..." or ("%d / %d"):format(p.mag, p.ammo))
     G.leftText:SetText(z and ("|cffffd100Gold: %d|r"):format(floor(z.cash / 10)) or portal and portal.open and "The portal is open!" or lv.rush and ("Bosses left: %d"):format(total - kills) or lv.boss and "Defeat " .. queen.k.name or ("%s left: %d"):format(lv.foes or "Murlocs", total - kills))
     G.msgText:SetText(msg or "")
+    if p.down then C.DownText() end
     local buffs = ""
     if p.lust then buffs = buffs .. ("|cffff5040Bloodlust %d|r  "):format(p.lust + 1) end
     if p.berserk then buffs = buffs .. ("|cffc060ffBerserking %d|r  "):format(p.berserk + 1) end
@@ -2594,7 +3266,7 @@ function G.Draw()
         G.timeText:SetText(portal.time > 0 and ("%d"):format(portal.time + 1) or lv.flood and lv.flood[2] or "THE TIDE!")
         if portal.time < 6 then G.timeText:SetTextColor(1, 0.25, 0.2) else G.timeText:SetTextColor(1, 0.82, 0) end
     else G.timeText:SetText("") end
-    if hurt > 0 then G.red:SetColorTexture(0.8, 0, 0, 1); G.red:SetAlpha(hurt); G.red:Show()
+    if hurt > 0 or p.down then G.red:SetColorTexture(0.8, 0, 0, 1); G.red:SetAlpha(p.down and 0.3 or hurt); G.red:Show()
     elseif p.ring then G.red:SetColorTexture(p.ring[1], p.ring[2], p.ring[3], 1); G.red:SetAlpha(min(0.5, p.ring[4] * 1.4)); G.red:Show()
     else G.red:Hide() end
     if queen and queen.awake and not queen.dead then
@@ -2608,6 +3280,7 @@ function G.Draw()
     for i = 1, #mobs do local m = mobs[i]; if not m.dead then MiniDot(m.x, m.y, m.k.boss and 6 or 3, 1, 0.3, 0.25) end end
     if z then for i = 1, #z.shop do local s = z.shop[i]; if not s.sold then MiniDot(s.x, s.y, 3, 1, 0.85, 0.3) end end end
     if portal and portal.open then MiniDot(portal.x, portal.y, 5, 0.8, 0.4, 1) end
+    if team then C.MiniMates() end
     MiniDot(p.x, p.y, 4, 0.3, 1, 0.4)
     MiniDot(p.x + cosA * 1.2, p.y + sinA * 1.2, 2, 0.8, 1, 0.8)
     for i = dotsUsed + 1, #mini.dots do mini.dots[i]:Hide() end
@@ -2617,6 +3290,11 @@ end
 
 -- for tests
 function G._Z() return z end
+function G._HitMe(n, chill) HurtYou(n, chill) end
+-- co-op test hooks: a hero by id, hurting a hero, and putting one next to another
+function G._Mate(id) local m = team and C.byId[id]; if not m then return nil end; if m == cur then return p end; return m.p end
+function G._HurtHero(id, n) local q = G._Mate(id); if q then q.hp = q.hp - n end end
+function G._Beside(a, b) local qa, qb = G._Mate(a), G._Mate(b); if qa and qb then qa.x, qa.y = qb.x + 0.3, qb.y end end
 function G._Hurt(m, n) HurtMob(m, n) end
 function G._Unlock(v) A.db.undead = v end
 function G._State() return { hazards = hazards, room = field and Room, spawns = spawns, phase = phase, class = class, pet = pet, shots = shots, offer = ui.offer, ui = ui, p = p, mobs = mobs, items = items, bolts = bolts, portal = portal, queen = queen, level = level, score = score,

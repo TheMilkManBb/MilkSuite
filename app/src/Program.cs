@@ -23,6 +23,7 @@ namespace MilkSuiteLog
             if (args.Length > 0 && args[0] == "--selftest") return SelfTest(args);
             if (args.Length > 0 && args[0] == "--updatetest") return UpdateTest(args);
             if (args.Length > 0 && args[0] == "--datatest") return DataTest(args);
+            if (args.Length > 0 && args[0] == "--nettest") return CoopNet.SelfTest(Console.Out) == 0 ? 0 : 1;
             if (args.Length > 0 && args[0] == "--reporttest") return ReportTest(args);
             if (args.Length > 0 && args[0] == "--othertest") return OtherTest(args);
             if (args.Length > 0 && args[0] == "--recipetest") return RecipeTest(args);

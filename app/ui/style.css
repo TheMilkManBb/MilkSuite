@@ -209,3 +209,18 @@ body.games-full .side, body.games-full .banner, body.games-full .games-bar, body
 body.games-full main { left: 0; }
 body.games-full #page-games { padding: 0; }
 body.games-full .games-wrap { border: 0; }
+/* playing together */
+.coop { position: absolute; right: 12px; top: 12px; width: 360px; max-width: calc(100% - 24px); z-index: 3; padding: 12px 14px; font-size: 13px; }
+.coop-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; color: var(--gold-hi); }
+.coop-head .muted { font-size: 12px; }
+.coop-x { margin-left: auto; padding: 0 8px; }
+.coop p { margin: 4px 0 8px; }
+.coop-row { display: flex; gap: 8px; margin: 8px 0; }
+.coop-row input { flex: 1; background: #0a1424; color: var(--text); border: 1px solid var(--line); border-radius: 2px; padding: 6px 8px; }
+.coop-addr { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+.coop-addr code { color: var(--gold-hi); font-size: 15px; user-select: all; }
+.coop-list { margin: 8px 0; border-top: 1px solid var(--line); padding-top: 6px; }
+.coop-list div { padding: 2px 0; }
+.coop-note { color: var(--gold-hi); min-height: 1em; margin-top: 4px; }
+.coop-note.bad { color: #ff8a7a; }
+body.games-full .coop { display: none !important; }

@@ -334,6 +334,11 @@ namespace MilkSuiteLog
                 case "gamesSave": GamesSave(WebUi.Str(m, "text")); break;
                 case "gamesWrite": GamesWrite(WebUi.List(m, "keys"), WebUi.List(m, "texts")); break;
                 case "gamesName": GamesName(WebUi.Str(m, "name")); break;
+                case "coopHost": CoopHost(WebUi.Str(m, "name")); break;
+                case "coopJoin": CoopJoin(WebUi.Str(m, "address"), WebUi.Str(m, "name")); break;
+                case "coopSend": CoopSend(WebUi.Str(m, "to"), WebUi.Str(m, "text")); break;
+                case "coopLeave": CoopLeave(); WebPost("coop", new Dictionary<string, object> { { "state", "off" } }); break;
+                case "coopKick": if (coop != null && coop.Hosting) coop.Kick(WebUi.Str(m, "id")); break;
                 case "drop": if (files.Length > 0) BeginInvoke((Action)(() => InstallFrom(files[0]))); break;
             }
         }

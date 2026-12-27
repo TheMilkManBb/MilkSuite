@@ -26,7 +26,7 @@ What's in here
                      INSIDE it into World of Warcraft\_forever_\Interface\AddOns
   AddOns\MilkTable   a separate addon: board, dice and card games with friends or the computer (/table).
                      The app installs it along with MilkSuite
-  README.txt         the full app guide
+  README.txt         the full app guide (including how to play Murloc Massacre together)
 
 MemeBoard comes with one test sound and stand-in pictures. Click MemeBoard Converter in
 the app to add your own.

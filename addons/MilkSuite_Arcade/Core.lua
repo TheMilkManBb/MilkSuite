@@ -276,6 +276,7 @@ end
 
 function A.Pause(why)
     if state ~= "play" then return end
+    if cur and cur.InCoop and cur.InCoop() then return end      -- playing with friends: pausing would stop everyone
     state = "pause"
     wipe(held)
     A.Music(nil)

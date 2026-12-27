@@ -13,7 +13,7 @@ namespace MilkSuiteLog
     public sealed partial class MainForm : Form
     {
         public const string AppName = "MilkSuite Log";
-        public static readonly string AppVersion = "2.4.5";
+        public static readonly string AppVersion = "2.5.0";
         public static string OnlyWow;
 
         readonly string logsDir, dataDir, archiveDir, backupDir, settingsFile;
@@ -336,6 +336,7 @@ namespace MilkSuiteLog
             tray.Visible = false;
             if (converter != null) converter.Quit();
             if (embedded != null) embedded.Quit();
+            CoopLeave();
             try { store.Save(); } catch { }
             base.OnFormClosing(e);
         }

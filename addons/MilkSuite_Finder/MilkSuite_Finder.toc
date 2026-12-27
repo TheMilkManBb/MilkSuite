@@ -3,7 +3,7 @@
 ## Notes: Search every item in the game by name, with real tooltips. Part of MilkSuite (/milk).
 ## X-MilkSuite-About: Search every item in the game, with real tooltips.
 ## Author: MilkMan
-## Version: 2.4.5
+## Version: 2.5.0
 ## IconTexture: Interface\Icons\INV_Misc_Spyglass_03
 ## Group: MilkSuite
 ## Dependencies: MilkSuite
