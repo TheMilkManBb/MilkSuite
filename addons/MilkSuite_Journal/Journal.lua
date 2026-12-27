@@ -3,7 +3,10 @@
 local ADDON, J = ...
 _G.MilkSuite_Journal = J
 
-local DEFAULTS = { showLoot = false, sortTracker = true, trackTop = true, trackerNewestFirst = true, clickTracks = true, locked = false, scale = 1,
+-- autoUntrack: let go of tracked quests to keep only keepTracked of them (off: never untrack anything)
+-- clickTracks: clicking a quest in the book tracks it (off: it only shows it; the Track button tracks)
+local DEFAULTS = { showLoot = false, sortTracker = true, autoUntrack = false, keepTracked = 10, trackerNewestFirst = true,
+    clickTracks = false, trackerButton = true, locked = false, scale = 1,
     sort = "level", desc = false, hsort = "date", hdesc = true }
 
 J.quests, J.known = {}, {}
@@ -255,16 +258,19 @@ function J.Track(q)
         if not i then return end
         if C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID and q.id then pcall(C_SuperTrack.SetSuperTrackedQuestID, q.id) end
         if not IsWatched(i, q) then
-            -- the tracker is full: let go of the quest that is last in the journal
-            local max = MAX_WATCHABLE_QUESTS or 5
-            local watched = {}
-            for _, o in ipairs(J.ActiveOrder()) do
-                local oi = FindIndex(o)
-                if oi and IsWatched(oi, o) then watched[#watched + 1] = o end
-            end
-            if #watched >= max then
-                local drop = watched[#watched]
-                Unwatch(FindIndex(drop), drop)
+            -- only if you asked for it: keep the tracker to your number by letting go of
+            -- the quests that are last in the journal
+            if DB.settings.autoUntrack then
+                local max = J.Keep()
+                local watched = {}
+                for _, o in ipairs(J.ActiveOrder()) do
+                    local oi = FindIndex(o)
+                    if oi and IsWatched(oi, o) then watched[#watched + 1] = o end
+                end
+                for n = #watched, max, -1 do
+                    local drop = watched[n]
+                    if drop then Unwatch(FindIndex(drop), drop) end
+                end
             end
             Watch(FindIndex(q), q)
         end
@@ -274,13 +280,20 @@ function J.Track(q)
     RefreshTracker()
 end
 
--- After you change the sort: track the quests at the top of the book, as many as
--- the game's tracker holds, and let go of the rest, then put them in the book's order.
+-- After you change the sort: put the tracked quests in the book's order. With "let go
+-- of extra quests" on, the top quests of the book (your number of them) become the tracked ones.
+-- How many quests to keep tracked when "let go of extra quests" is on
+function J.Keep()
+    local n = tonumber(DB and DB.settings.keepTracked) or 10
+    return math.max(1, math.min(25, math.floor(n)))
+end
+
 local topQueued
 function J.TrackTop()
-    if not DB or not DB.settings.sortTracker or not DB.settings.trackTop then return J.SortTracker() end
+    if not DB or not DB.settings.sortTracker then return end
+    if not DB.settings.autoUntrack then return J.SortTracker(true) end   -- just put them in order
     if InCombatLockdown and InCombatLockdown() then topQueued = true; return end
-    local max = MAX_WATCHABLE_QUESTS or 5
+    local max = J.Keep()
     WithExpanded(function()
         local order = J.ActiveOrder()
         for n = #order, max + 1, -1 do
@@ -384,6 +397,12 @@ function J.LoadDB()
     DB.backup = DB.backup or {}
     DB.xp = DB.xp or {}
     DB.settings = DB.settings or {}
+    -- 2.5.3: clicking a quest only shows it now, and nothing is untracked unless you turn that on
+    if not DB.settings.v253 then
+        DB.settings.v253 = true
+        DB.settings.clickTracks = false
+        DB.settings.trackTop = nil
+    end
     for k, v in pairs(DEFAULTS) do if DB.settings[k] == nil then DB.settings[k] = v end end
     local key = CharKey()
     DB.chars[key] = DB.chars[key] or { history = {}, count = 0 }
@@ -434,6 +453,7 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3)
         J.LoadDB()
     elseif event == "PLAYER_LOGIN" then
         scanAt = GetTime() + 1
+        if J.PlaceTrackerButton then J.PlaceTrackerButton() end
     elseif event == "PLAYER_LOGOUT" then
         SaveBackup()
     elseif event == "QUEST_LOG_UPDATE" or event == "PLAYER_LEVEL_UP" then

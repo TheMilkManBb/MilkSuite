@@ -422,7 +422,7 @@ local function Refresh()
     if mode == "active" then win.actions:Show() else win.actions:Hide() end
     if picked then
         if mode == "history" then ShowHistory(picked) else ShowQuest(picked) end
-        win.trackBtn.label:SetText((mode == "active" and J.IsTracked(picked)) and "Stop tracking" or "Track")
+        win.trackBtn.label:SetText((mode == "active" and J.IsTracked(picked)) and "Stop tracking" or "Track this quest")
         win.picked = picked
     else
         R.Clear(); win.rTitle:SetText(""); R.Finish(); win.actions:Hide(); win.picked = nil
@@ -522,9 +522,9 @@ local function Build()
             local S2 = J.DB.settings
             local sk, dk = "sort", "desc"
             if mode == "history" then sk, dk = "hsort", "hdesc" end
+            if mode == "active" then J.SetSort(self.key) return end
             if S2[sk] == self.key then S2[dk] = not S2[dk] else S2[sk] = self.key; S2[dk] = self.defDesc end
             page = 1
-            if mode == "active" then J.TrackTop() end
             Refresh()
         end)
         sorts[i] = b
@@ -630,7 +630,7 @@ local function Build()
     -- track / share under the right page
     win.actions = CreateFrame("Frame", nil, win)
     win.actions:SetSize(1, 1); At(win.actions, 0, 0)
-    win.trackBtn = TextButton(win.actions, "Track", 10, RED, 90, 16)
+    win.trackBtn = TextButton(win.actions, "Track this quest", 10, RED, 90, 16)
     At(win.trackBtn, 196, 205)
     win.trackBtn:SetScript("OnClick", function()
         local q = win.picked
@@ -662,17 +662,30 @@ local function Build()
     -- one option per ruled line of the page
     Check(ROW0, "Show item rewards (loot)", "showLoot")
     Check(ROW0 + ROWH, "Sort the quest tracker to match", "sortTracker", function() J.SortTracker(true) end)
-    Check(ROW0 + ROWH * 2, "Sorting tracks the top quests", "trackTop", function() J.TrackTop() end)
+    local keep = Check(ROW0 + ROWH * 2, "", "autoUntrack", function() J.TrackTop() end)
+    keep.label:SetWidth(96 * 2)
+    local upd = keep.Update
+    function keep.Update() upd(); keep.label:SetText("Keep only " .. J.Keep() .. " tracked") end
+    for i, d in ipairs({ { "-", -1 }, { "+", 1 } }) do
+        local b = TextButton(keep, d[1], 14, RED, 22, 22)
+        At(b, 128 + (i - 1) * 13, ROW0 + ROWH * 2 - 1)
+        b:SetScript("OnClick", function()
+            J.DB.settings.keepTracked = math.max(1, math.min(25, J.Keep() + d[2]))
+            if J.DB.settings.autoUntrack then J.TrackTop() end
+            Refresh()
+        end)
+    end
     Check(ROW0 + ROWH * 3, "Tracker order upside down? Flip it", "trackerNewestFirst", function() J.SortTracker(true) end)
     Check(ROW0 + ROWH * 4, "Clicking a quest tracks it", "clickTracks")
-    Check(ROW0 + ROWH * 5, "Lock the book in place", "locked")
+    Check(ROW0 + ROWH * 5, "Button beside the quest tracker", "trackerButton", function() if J.PlaceTrackerButton then J.PlaceTrackerButton() end end)
+    Check(ROW0 + ROWH * 6, "Lock the book in place", "locked")
     local sizeRow = CreateFrame("Frame", nil, win); sizeRow:SetSize(1, 1); At(sizeRow, 0, 0)
-    local sizeLabel = Text(sizeRow, 11, INK); At(sizeLabel, 24, ROW0 + ROWH * 6 + 2)
+    local sizeLabel = Text(sizeRow, 11, INK); At(sizeLabel, 24, ROW0 + ROWH * 7 + 2)
     sizeLabel:SetText("Book size:")
     local sizes = {}
     for i, def in ipairs({ { "Small", 0.8 }, { "Normal", 1 }, { "Large", 1.2 } }) do
         local b = TextButton(sizeRow, def[1], 11, INK, 44 * 2 / 2 + 20, 16)
-        At(b, 66 + (i - 1) * 32, ROW0 + ROWH * 6 + 1)
+        At(b, 66 + (i - 1) * 32, ROW0 + ROWH * 7 + 1)
         b:SetScript("OnClick", function() J.DB.settings.scale = def[2]; win:SetScale(def[2]); Refresh() end)
         sizes[i] = { b = b, v = def[2] }
     end
@@ -684,10 +697,6 @@ local function Build()
         end
     end
     opts[#opts + 1] = sizeRow
-    local noteRow = CreateFrame("Frame", nil, win); noteRow:SetSize(1, 1); At(noteRow, 0, 0)
-    local note = Text(noteRow, 9, INK2, FONT, "CENTER"); note:SetWidth(134 * 2); At(note, 90, ROW0 + ROWH * 7 + 4, "TOP")
-    note:SetText("History is kept for each character and backed up when you log out.")
-    opts[#opts + 1] = noteRow
     for _, o in ipairs(opts) do o:Hide() end
 end
 
@@ -698,3 +707,113 @@ function J.Toggle()
 end
 J.OnScan = function() if win and win:IsShown() then Refresh() end end
 J.OnHistory = J.OnScan
+
+------------------------------------------------------------------------
+-- Sorting from outside the book (the button beside the tracker)
+------------------------------------------------------------------------
+J.SORT_NAMES = { level = "Level", zone = "Zone", xp = "XP", gold = "Gold" }
+function J.SetSort(key, desc)
+    local S = J.DB.settings
+    if desc == nil then
+        if S.sort == key then desc = not S.desc
+        else
+            desc = false
+            for _, d in ipairs(SORTS.active) do if d[1] == key then desc = d[3] end end
+        end
+    end
+    S.sort, S.desc = key, desc and true or false
+    page = 1
+    J.TrackTop()
+    if win and win:IsShown() then Refresh() end
+end
+
+------------------------------------------------------------------------
+-- A small button to the left of the game's quest tracker:
+-- left-click picks how to sort, right-click opens the journal.
+------------------------------------------------------------------------
+local tbtn, tmenu
+local TRACKERS = { "QuestWatchFrame", "WatchFrame", "ObjectiveTrackerFrame" }
+local function Tracker()
+    for _, n in ipairs(TRACKERS) do if _G[n] then return _G[n] end end
+end
+
+local function OpenSortMenu()
+    if not tmenu then
+        tmenu = CreateFrame("Frame", "MilkSuite_JournalSortMenu", UIParent)
+        tmenu:SetFrameStrata("FULLSCREEN_DIALOG")
+        tmenu:EnableMouse(true)
+        local bg = tmenu:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.96, 0.9, 0.76, 0.97)
+        local edge = tmenu:CreateTexture(nil, "BORDER"); edge:SetPoint("TOPLEFT", -2, 2); edge:SetPoint("BOTTOMRIGHT", 2, -2)
+        edge:SetColorTexture(0.35, 0.2, 0.1, 1)
+        tmenu.title = Text(tmenu, 11, RED, FONT); tmenu.title:SetPoint("TOPLEFT", 8, -6); tmenu.title:SetText("Sort the tracker by")
+        tmenu.items = {}
+        local keys = { "level", "zone", "xp", "gold" }
+        for i, k in ipairs(keys) do
+            local b = TextButton(tmenu, "", 12, INK, 150, 18)
+            b.label:ClearAllPoints(); b.label:SetPoint("LEFT", 10, 0)
+            b:SetPoint("TOPLEFT", 4, -22 - (i - 1) * 19)
+            b:SetScript("OnClick", function() tmenu:Hide(); J.SetSort(k) end)
+            b.key = k
+            tmenu.items[i] = b
+        end
+        local open = TextButton(tmenu, "Open Quest Journal", 11, RED, 150, 18)
+        open.label:ClearAllPoints(); open.label:SetPoint("LEFT", 10, 0)
+        open:SetPoint("TOPLEFT", 4, -22 - #keys * 19 - 4)
+        open:SetScript("OnClick", function() tmenu:Hide(); J.Toggle() end)
+        tmenu:SetSize(158, 22 + #keys * 19 + 28)
+        tmenu:SetScript("OnShow", function(self) self.t = 0 end)
+        tmenu:SetScript("OnUpdate", function(self, dt)
+            self.t = (self.t or 0) + dt
+            if self.t > 0.3 and not self:IsMouseOver() and IsMouseButtonDown and IsMouseButtonDown() then self:Hide() end
+        end)
+        tinsert(UISpecialFrames, "MilkSuite_JournalSortMenu")
+    end
+    local S = J.DB.settings
+    for _, b in ipairs(tmenu.items) do
+        local on = S.sort == b.key
+        local arrow = on and (S.desc and "  (high to low)" or "  (low to high)") or ""
+        b.label:SetText((on and "> " or "   ") .. J.SORT_NAMES[b.key] .. arrow)
+    end
+    tmenu:ClearAllPoints()
+    tmenu:SetPoint("TOPRIGHT", tbtn, "TOPLEFT", -4, 0)
+    tmenu:Show()
+end
+
+function J.PlaceTrackerButton()
+    if not J.DB then return end
+    if not tbtn then
+        tbtn = CreateFrame("Button", "MilkSuite_JournalTrackerButton", UIParent)
+        tbtn:SetSize(22, 22)
+        tbtn:SetFrameStrata("MEDIUM")
+        tbtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        local icon = tbtn:CreateTexture(nil, "ARTWORK"); icon:SetAllPoints(); icon:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
+        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        local hl = tbtn:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.2)
+        tbtn:SetScript("OnClick", function(_, button)
+            if button == "RightButton" then
+                if tmenu then tmenu:Hide() end
+                J.Toggle()
+            elseif tmenu and tmenu:IsShown() then tmenu:Hide()
+            else OpenSortMenu() end
+        end)
+        tbtn:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+            GameTooltip:AddLine("Quest Journal")
+            GameTooltip:AddLine("Left-click: sort the tracker", 1, 1, 1)
+            GameTooltip:AddLine("Right-click: open the journal", 1, 1, 1)
+            GameTooltip:Show()
+        end)
+        tbtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        local tr = Tracker()
+        if tr and tr.HookScript then
+            tr:HookScript("OnShow", function() J.PlaceTrackerButton() end)
+            tr:HookScript("OnHide", function() J.PlaceTrackerButton() end)
+        end
+    end
+    local tr = Tracker()
+    tbtn:ClearAllPoints()
+    if tr then tbtn:SetPoint("TOPRIGHT", tr, "TOPLEFT", -4, 0)
+    else tbtn:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -230, -260) end
+    local show = J.DB.settings.trackerButton and (not tr or tr:IsShown())
+    if show then tbtn:Show() else tbtn:Hide(); if tmenu then tmenu:Hide() end end
+end

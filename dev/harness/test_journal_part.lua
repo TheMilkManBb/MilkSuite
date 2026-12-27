@@ -133,7 +133,13 @@ if #rowsFound == 0 then
 else
   check(ClickQuest(102), "click The Burning Caravan")
 end
-check(J.CHAR.tracked == 102, "the clicked quest becomes the tracked quest")
+if #rowsFound > 0 then
+  check(J.CHAR.tracked ~= 102 and not (function() for _, w in ipairs(WATCH) do if w == 102 then return true end end end)(),
+    "clicking a quest only shows it: it isn't tracked")
+  check(AnyText("Track this quest"), "the right page offers a Track this quest button")
+  J.win.trackBtn:Click()
+end
+check(J.CHAR.tracked == 102, "the Track button makes it the tracked quest")
 check(WATCH[1] == 102 or (function() for _, w in ipairs(WATCH) do if w == 102 then return true end end end)(), "it is on the game's quest tracker")
 check(AnyText("The Burning Caravan") and AnyText("Tracked in game"), "the right page shows it, marked as tracked")
 check(AnyText("1,400 experience"), "and its XP reward")
@@ -164,8 +170,7 @@ check(table.concat(WATCH, ",") == "104,107", "with the option off, the tracker i
 db.settings.sortTracker = true
 -- changing the sort tracks the quests at the top of the book (as many as the tracker holds)
 do
-  local oldMax = MAX_WATCHABLE_QUESTS
-  MAX_WATCHABLE_QUESTS = 3
+  db.settings.autoUntrack, db.settings.keepTracked = true, 3
   local function topIds() local t = {}; for n, q in ipairs(J.ActiveOrder()) do if n <= 3 then t[#t + 1] = q.id end end; return t end
   local function shown() local t = {}; for k = #WATCH, 1, -1 do t[#t + 1] = WATCH[k] end; return table.concat(t, ",") end  -- newest on top
   WATCH = { 103, 105 }
@@ -175,22 +180,46 @@ do
   db.settings.sort, db.settings.desc = "level", true
   J.TrackTop()
   check(#WATCH == 3 and shown() == table.concat(topIds(), ","), "sorting high to low swaps in the 3 highest (" .. shown() .. ")")
-  db.settings.trackTop = false
+  db.settings.autoUntrack = false
   WATCH = { 104 }
   J.TrackTop()
   check(table.concat(WATCH, ",") == "104", "with that option off, sorting doesn't change which quests are tracked")
-  db.settings.trackTop = true
-  MAX_WATCHABLE_QUESTS = oldMax
+  WATCH = { 104, 109, 105, 101, 107, 102, 103 }
+  J.TrackTop()
+  check(#WATCH == 7, "and nothing is untracked (" .. table.concat(WATCH, ",") .. ")")
 end
 
--- a full tracker: the new pick bumps the quest that is last in the book
+-- with "let go of extra quests" off (the default), tracking one more never drops any
 db.settings.sort, db.settings.desc = "level", false
+WATCH = { 104, 109, 105, 101, 107 }
+J.Track({ id = 103, title = "Into the Blackfathom" })
+check(#WATCH == 6, "tracking one more keeps all the others (" .. table.concat(WATCH, ",") .. ")")
+-- with it on and 5 to keep: the new pick bumps the quest that is last in the book
+db.settings.autoUntrack, db.settings.keepTracked = true, 5
 WATCH = { 104, 109, 105, 101, 107 }
 J.Track({ id = 103, title = "Into the Blackfathom" })
 local has103, has107 = false, false
 for _, w in ipairs(WATCH) do if w == 103 then has103 = true end; if w == 107 then has107 = true end end
 check(#WATCH == 5 and has103 and not has107, "a full tracker drops the quest that is last in the book (" .. table.concat(WATCH, ",") .. ")")
 check(LOG[4].collapsed == true, "Ashenvale is folded back up after tracking a quest inside it")
+db.settings.autoUntrack = false
+
+-- the button beside the quest tracker
+J.PlaceTrackerButton()
+local tb = _G.MilkSuite_JournalTrackerButton
+check(tb and tb:IsShown(), "a button sits beside the quest tracker")
+tb:Click("LeftButton")
+local menu = _G.MilkSuite_JournalSortMenu
+check(menu and menu:IsShown(), "left-click opens the sort choices")
+menu.items[2]:Click()
+check(db.settings.sort == "zone" and not menu:IsShown(), "picking Zone sorts by zone")
+local wasShown = J.win:IsShown()
+tb:Click("RightButton")
+check(J.win:IsShown() ~= wasShown, "right-click opens or closes the journal")
+if not J.win:IsShown() then J.Toggle() end
+db.settings.trackerButton = false; J.PlaceTrackerButton()
+check(not tb:IsShown(), "the option hides it")
+db.settings.trackerButton = true; J.PlaceTrackerButton()
 
 -- history
 check(#J.History() == 0, "history starts empty")

@@ -30,9 +30,14 @@ function ns.BuildPage(page)
     end
     Flag("Show item rewards (loot)", "Show the items a quest gives on the right-hand page.", "showLoot")
     Flag("Sort the quest tracker to match", "Puts the quests on your on-screen tracker in the same order as the journal.", "sortTracker", function() J.SortTracker(true) end)
-    Flag("Sorting tracks the top quests", "When you change the sort, the quests at the top of the book become the ones on your tracker (as many as it holds), in the book's order.", "trackTop", function() J.TrackTop() end)
+    Flag("Let go of extra tracked quests", "Off (the default): Quest Journal never untracks anything. On: tracking a quest or changing the sort keeps only the number below tracked, the ones at the top of the book.", "autoUntrack", function() J.TrackTop() end)
+    W.Slider(page, "Quests to keep tracked: %d", "Used only when \"Let go of extra tracked quests\" is on.", 1, 25, 1, 220,
+        function() return J.Keep and J.Keep() or 10 end,
+        function(v) J.DB.settings.keepTracked = v; if J.DB.settings.autoUntrack then J.TrackTop() end end, 24, y - 14)
+    y = y - 44
     Flag("Tracker shows the newest quest on top", "Your game's quest tracker lists the quest added last at the top, so the journal adds them bottom-up to match the book. Untick this if the tracker comes out upside down.", "trackerNewestFirst", function() J.SortTracker(true) end)
-    Flag("Clicking a quest tracks it", "Clicking a quest in the journal makes it your tracked quest in the game.", "clickTracks")
+    Flag("Clicking a quest tracks it", "Off (the default): clicking a quest only shows it, and the \"Track this quest\" button tracks it. On: clicking tracks it straight away.", "clickTracks")
+    Flag("Button beside the quest tracker", "A small book to the left of your on-screen quest list. Left-click: pick how to sort it. Right-click: open the journal.", "trackerButton", function() if J.PlaceTrackerButton then J.PlaceTrackerButton() end end)
     Flag("Lock the book in place", "Stops the book being dragged around.", "locked")
     local open = W.Button(page, "Open the journal", 160, 22, function() J.Toggle() end)
     open:SetPoint("TOPLEFT", 4, y - 4)

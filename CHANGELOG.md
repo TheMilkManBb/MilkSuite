@@ -4,6 +4,18 @@ From 2.0.0 the addons and the MilkSuite Log app share one version number and com
 Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
 
+## 2.5.3
+
+- **Quest Journal no longer untracks your quests on its own.** Before, tracking a quest or changing
+  the sort let go of quests until only 5 were left. Now nothing is untracked unless you turn on
+  **Keep only N tracked** in the journal's Options (or MilkSuite's Quest Journal page) and pick how
+  many to keep, 1 to 25.
+- **Clicking a quest just shows it.** To track it, click **Track this quest** under the right-hand
+  page. (Want the old way? Tick "Clicking a quest tracks it" in Options.)
+- **A button beside your on-screen quest list:** a small book to the left of it. Left-click it to pick
+  how to sort the list (level, zone, XP or gold; pick the same one again to flip it). Right-click it to
+  open Quest Journal. You can hide it in Options.
+
 ## 2.5.2
 
 - **Finder starts with its list already filled in:** about 25,000 item names, shared from a

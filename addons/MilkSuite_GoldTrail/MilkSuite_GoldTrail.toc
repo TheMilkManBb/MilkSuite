@@ -3,7 +3,7 @@
 ## Notes: Tracks your gold: gains and losses, gold per played hour, history and a graph with notes. Part of MilkSuite (/milk).
 ## X-MilkSuite-About: Gold history, gold per hour, a graph and notes.
 ## Author: MilkMan
-## Version: 2.5.2
+## Version: 2.5.3
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01
 ## Group: MilkSuite
 ## Dependencies: MilkSuite
