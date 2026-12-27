@@ -15,6 +15,34 @@ local function ClassColor(class)
   return "|cffffffff"
 end
 
+-- a character's name with what tells two of the same name apart: level, class and realm
+local function CharLabel(c, key)
+  if c.all then return "|cffffd100All characters|r" end
+  local bits = {}
+  if c.level then bits[#bits + 1] = tostring(c.level) end
+  if c.class then bits[#bits + 1] = c.class:sub(1, 1) .. c.class:sub(2):lower() end
+  if c.realm and c.realm ~= "" then bits[#bits + 1] = c.realm end
+  return ClassColor(c.class) .. (c.name or key) .. "|r |cff777777" .. table.concat(bits, " ") .. "|r"
+end
+UI.CharLabel = CharLabel
+
+-- the ways to sort the character list, in the order the button steps through them
+local SORTS = { gold = "gold", name = "name", class = "class", level = "level", recent = "recent" }
+local SORT_ORDER = { "gold", "name", "class", "level", "recent" }
+local function SortChars(items, how)
+  local function name(x) return ((x.ch.name or x.key) .. " " .. (x.ch.realm or "")):lower() end
+  local by = {
+    gold = function(x, y) return (x.ch.money or 0) > (y.ch.money or 0) end,
+    name = function(x, y) return name(x) < name(y) end,
+    class = function(x, y) local a, b = x.ch.class or "~", y.ch.class or "~"; if a ~= b then return a < b end return name(x) < name(y) end,
+    level = function(x, y) local a, b = x.ch.level or 0, y.ch.level or 0; if a ~= b then return a > b end return name(x) < name(y) end,
+    recent = function(x, y) return (x.ch.lastSeen or 0) > (y.ch.lastSeen or 0) end,
+  }
+  local f = by[how] or by.gold
+  table.sort(items, function(x, y) if f(x, y) then return true end if f(y, x) then return false end return x.key < y.key end)
+end
+UI.SortChars = SortChars
+
 local function Refresh()
   if UI.frame and UI.frame:IsVisible() then UI.RefreshTab() end
   if UI.ticker then UI.RefreshTicker() end
@@ -96,6 +124,7 @@ function GT.OpenNoteEditor(note, t)
         if n.auto then
           -- your edit makes it your own note; that day won't get a new auto note
           local ch = GT.ViewChar()
+          if ch.all then ch = ch.noteOwner[n] or GT.char end
           ch.autoDismissed = ch.autoDismissed or {}
           ch.autoDismissed[n.day] = true
           n.auto, n.day = nil, nil
@@ -168,7 +197,14 @@ local function BuildSummary(page)
   ses:SetSize(colW, 84)
   P.ses = StatRows(ses, { "Session length / played", "Net change", "Net gold per played hour" }, 24, 18)
 
-  local chars = W.Panel(page, "Characters (click to view)")
+  local chars = W.Panel(page, "Characters")
+  P.sort = W.Button(chars, "", 110, 16, function()
+    local cur = S().charSort or "gold"
+    for i, v in ipairs(SORT_ORDER) do if v == cur then S().charSort = SORT_ORDER[i % #SORT_ORDER + 1] break end end
+    UI.RefreshTab()
+  end)
+  P.sort:SetPoint("TOPRIGHT", -108, -3)
+  P.sort.tip = "Click to sort the list another way. Click a character to view them."
   chars:SetPoint("TOPLEFT", ses, "BOTTOMLEFT", 0, -6)
   chars:SetPoint("BOTTOM", page, "BOTTOM", 0, 0)
   chars:SetWidth(colW)
@@ -180,14 +216,14 @@ local function BuildSummary(page)
     r.hl = r:CreateTexture(nil, "HIGHLIGHT")
     r.hl:SetAllPoints(); r.hl:SetColorTexture(1, 1, 1, 0.07)
     r.sel = W.Fill(r, { 0.45, 0.35, 0.08, 0.35 })
-    r.name = W.Label(r, ""); r.name:SetPoint("LEFT", 4, 0); r.name:SetWidth(150)
+    r.name = W.Label(r, ""); r.name:SetPoint("LEFT", 4, 0); r.name:SetWidth(160); r.name:SetJustifyH("LEFT")
     r.net = W.Label(r, ""); r.net:SetPoint("RIGHT", -110, 0); r.net:SetJustifyH("RIGHT")
     r.gold = W.Label(r, ""); r.gold:SetPoint("RIGHT", -2, 0); r.gold:SetJustifyH("RIGHT")
     r:SetScript("OnClick", function(self) GT.viewKey = self.key; UI.RefreshTab() end)
     return r
   end, function(r, it)
     r.key = it.key
-    r.name:SetText(ClassColor(it.ch.class) .. (it.ch.name or it.key) .. "|r |cff777777" .. (it.ch.realm or "") .. "|r")
+    r.name:SetText(CharLabel(it.ch, it.key))
     r.net:SetText(GT.Money(it.net, true, true))
     r.gold:SetText(GT.Money(it.ch.money or 0, false, true))
     r.sel:SetShown(it.key == GT.viewKey)
@@ -300,8 +336,11 @@ local function BuildSummary(page)
       items[#items + 1] = { key = key, ch = c, net = cs.net }
       total = total + (c.money or 0)
     end
-    table.sort(items, function(x, y) return (x.ch.money or 0) > (y.ch.money or 0) end)
+    SortChars(items, S().charSort)
+    local all = GT.AllChars()
+    table.insert(items, 1, { key = GT.ALL, ch = all, net = GT.Stats(all, GT.PeriodStart(tNow), tNow).net })
     P.chars:SetItems(items)
+    P.sort:SetLabel("Sort: " .. (SORTS[S().charSort] or SORTS.gold))
     P.total:SetText("Total: " .. GT.Money(total, false, true))
 
     -- goal
@@ -688,6 +727,7 @@ local function BuildSettings(page)
   reset:SetPoint("BOTTOMLEFT", 0, 0)
   reset.tip = "Clears gold history and played time for the character you're viewing. Notes are kept. Click twice to confirm."
   reset:SetScript("OnClick", function(self)
+    if GT.viewKey == GT.ALL then self:SetLabel("Pick one character first"); return end
     if confirm == GT.viewKey then
       GT.ResetChar(GT.viewKey); confirm = nil; self:SetLabel("Reset this character's data")
     else
@@ -734,13 +774,14 @@ function GT.BuildPage(root)
 
   UI.charBtn = W.Button(root, "", 150, 22, function(self)
     local items = {}
-    local keys = {}
-    for k in pairs(GT.db.chars) do keys[#keys + 1] = k end
-    table.sort(keys)
-    for _, k in ipairs(keys) do
-      local c = GT.db.chars[k]
+    local list = {}
+    for k, c in pairs(GT.db.chars) do list[#list + 1] = { key = k, ch = c } end
+    SortChars(list, S().charSort)
+    table.insert(list, 1, { key = GT.ALL, ch = { all = true } })
+    for _, it in ipairs(list) do
+      local k = it.key
       items[#items + 1] = {
-        text = ClassColor(c.class) .. (c.name or k) .. "|r - " .. (c.realm or ""),
+        text = CharLabel(it.ch, k),
         checked = k == GT.viewKey,
         func = function() GT.viewKey = k; UI.RefreshTab() end,
       }
@@ -780,11 +821,13 @@ function UI.RefreshTab()
   if not UI.frame or not GT.db then return end
   local ch = GT.ViewChar()
   UI.gold:SetText(GT.Money(ch.money or 0))
-  UI.charBtn:SetLabel(ClassColor(ch.class) .. (ch.name or "?") .. "|r  v")
+  UI.charBtn:SetLabel((ch.all and "|cffffd100All characters|r" or ClassColor(ch.class) .. (ch.name or "?") .. "|r") .. "  v")
   if not GT.IsEnabled() then
     UI.status:SetText("|cffff5555Off|r")
   elseif ch == GT.char then
     UI.status:SetText(GT.IsCounting() and "|cff55ff55Tracking|r" or "|cffffaa00Paused (AFK)|r")
+  elseif ch.all then
+    UI.status:SetText("|cffaaaaaaAll characters, added up|r")
   else
     UI.status:SetText("|cffaaaaaaViewing an alt|r")
   end

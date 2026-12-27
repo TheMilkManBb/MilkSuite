@@ -1,4 +1,4 @@
-MilkSuite Log 2.5.0
+MilkSuite Log 2.5.1
 ===================
 Collects the MilkSuite addon's log from WoW into one file you can share.
 Each time WoW saves (/reload, logging out, or exiting), the app picks up the
@@ -100,6 +100,12 @@ UPDATING
     to copy their sounds and pictures over (once). Files MilkSuite already has
     are left alone. You can also do that any time: Update addon > Copy my files
     from the old MemeBoard / GoldTrail addons.
+  - If old separate versions of MilkSuite's parts (GoldTrail, MemeBoard, MilkArcade,
+    OneBagSort, MilkJournal, MilkEmotes...) are still in your AddOns folder, it asks
+    whether to remove them. "No" keeps them. "Yes" moves them into the backups folder
+    (nothing is deleted, and their saved settings stay). Any time: Updates page >
+    "Remove old separate addons..." (classic window: Update addon > Remove the old
+    separate addons MilkSuite replaced...).
 
 INSTALLING OTHER ADDONS
   Update addon > Install another addon (.zip)... (or "from a folder..."), or just

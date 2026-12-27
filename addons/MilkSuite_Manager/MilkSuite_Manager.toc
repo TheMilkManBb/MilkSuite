@@ -3,7 +3,7 @@
 ## Notes: Clickable Cooldown Manager icons, and a marquee when a cooldown is ready. Part of MilkSuite (/milk).
 ## X-MilkSuite-About: Clickable cooldown icons, and a marquee when one is ready.
 ## Author: MilkMan
-## Version: 2.5.0
+## Version: 2.5.1
 ## IconTexture: Interface\Icons\Ability_Warrior_PunishingBlow
 ## Group: MilkSuite
 ## Dependencies: MilkSuite

@@ -9,7 +9,7 @@ local GT = Suite:Module("gold", {
   icon  = "Interface\\Icons\\INV_Misc_Coin_01",
 })
 
-GT.VERSION = "1.1.0"
+GT.VERSION = "1.2.0"
 local DAY = 86400
 
 ---------------------------------------------------------------------------
@@ -21,6 +21,7 @@ local DEFAULTS = {
   periodHours  = 24,
   resetHour    = 0,         -- local hour for "daily" mode
   pauseAFK     = true,      -- AFK time does not count toward played time
+  charSort     = "gold",    -- the character list: "gold", "name", "class", "level" or "recent"
   retentionDays = 90,
   clock24      = false,
   compactMoney = false,
@@ -157,6 +158,63 @@ function GT.CharKey()
   return name .. " - " .. realm
 end
 
+-- Where this character's history lives. Two of your characters can have the same name and realm
+-- (before 2.5.1 they then shared one history), so each record also keeps the game's own id for the
+-- character. An older record with no id goes to the first character of that name to log in;
+-- another one with the same name gets a record of its own.
+function GT.PickKey(chars)
+  local base = GT.CharKey()
+  local guid = UnitGUID and UnitGUID("player")
+  if not guid then return base end
+  for k, c in pairs(chars) do if c.guid == guid then return k end end
+  local c = chars[base]
+  if not c or not c.guid then return base end
+  local key, n = base .. " #" .. tostring(guid):sub(-6), 2
+  while chars[key] and chars[key].guid ~= guid do key = base .. " #" .. tostring(guid):sub(-6) .. "-" .. n; n = n + 1 end
+  return key
+end
+
+-- "All characters": one view of everything, added up. Made fresh when asked (never saved).
+GT.ALL = "*all*"
+local allCache, allAt = nil, -1
+function GT.AllChars()
+  local t = time()
+  if allCache and t - allAt < 2 then return allCache end
+  local keys = {}
+  for k in pairs(GT.db.chars) do keys[#keys + 1] = k end
+  table.sort(keys)
+  local ev, segs, notes, owner, money = {}, {}, {}, {}, 0
+  for _, k in ipairs(keys) do
+    local c = GT.db.chars[k]
+    money = money + (c.money or 0)
+    for _, e in ipairs(c.events or {}) do ev[#ev + 1] = { e = e, k = k } end
+    for _, sg in ipairs(c.segs or {}) do segs[#segs + 1] = { sg[1], sg[2] } end
+    for _, n in ipairs(c.notes or {}) do notes[#notes + 1] = n; owner[n] = c end
+  end
+  table.sort(ev, function(a, b) if a.e[1] ~= b.e[1] then return a.e[1] < b.e[1] end return a.k < b.k end)
+  -- the balance after each event: every character's last known balance, added up
+  local last, total, merged = {}, 0, {}
+  for i, x in ipairs(ev) do
+    local e = x.e
+    total = total - (last[x.k] or 0) + (e[2] or 0)
+    last[x.k] = e[2] or 0
+    merged[i] = { e[1], total, e[3], e[4], e[5], e[6] }
+  end
+  -- played time: when any of them was online
+  table.sort(segs, function(a, b) return a[1] < b[1] end)
+  local joined = {}
+  for _, sg in ipairs(segs) do
+    local top = joined[#joined]
+    if top and sg[1] <= top[2] then top[2] = math.max(top[2], sg[2]) else joined[#joined + 1] = sg end
+  end
+  if GT.IsCounting() and joined[#joined] then joined[#joined][2] = math.max(joined[#joined][2], t) end
+  table.sort(notes, function(a, b) return a.t < b.t end)
+  allCache = { all = true, name = "All characters", realm = "", events = merged, segs = joined, notes = notes, noteOwner = owner, money = money }
+  allAt = t
+  return allCache
+end
+function GT.ForgetAll() allCache = nil end
+
 function GT.InitDB()
   MilkSuite_GoldDB = MilkSuite_GoldDB or {}
   local db = MilkSuite_GoldDB
@@ -166,7 +224,7 @@ function GT.InitDB()
   db.chars = db.chars or {}
   GT.db = db
 
-  local key = GT.CharKey()
+  local key = GT.PickKey(db.chars)
   local ch = db.chars[key]
   if not ch then
     ch = { events = {}, segs = {}, notes = {} }
@@ -179,6 +237,10 @@ function GT.InitDB()
   ch.realm = GetRealmName and GetRealmName() or ""
   local _, class = UnitClass("player")
   ch.class = class
+  ch.guid = UnitGUID and UnitGUID("player") or ch.guid
+  ch.level = UnitLevel and UnitLevel("player") or ch.level
+  local race = UnitRace and UnitRace("player")
+  if race then ch.race = race end
   ch.faction = UnitFactionGroup and UnitFactionGroup("player") or nil
   GT.char = ch
   GT.charKey = key
@@ -187,6 +249,7 @@ end
 
 -- The character currently shown in the window (can be an alt)
 function GT.ViewChar()
+  if GT.viewKey == GT.ALL and GT.db then return GT.AllChars() end
   return (GT.db and GT.db.chars[GT.viewKey]) or GT.char
 end
 
@@ -550,6 +613,8 @@ end
 ---------------------------------------------------------------------------
 function GT.AddNote(t, text, ch)
   ch = ch or GT.ViewChar()
+  if ch.all then ch = GT.char end            -- a note while viewing everyone goes on the character you're playing
+  GT.ForgetAll()
   local n = { t = t or now(), text = text or "" }
   n.g = GT.BalanceAt(ch, n.t) or ch.money
   table.insert(ch.notes, n)
@@ -561,6 +626,8 @@ end
 function GT.DeleteNote(n, ch)
   if not n then return end
   ch = ch or GT.ViewChar()
+  if ch.all then ch = ch.noteOwner[n] or GT.char end
+  GT.ForgetAll()
   for i, x in ipairs(ch.notes) do
     if x == n then Suite:AllowShrink("MilkSuite_GoldDB"); table.remove(ch.notes, i); break end
   end
@@ -597,6 +664,7 @@ function GT.ResetChar(key)
   Suite:AllowShrink("MilkSuite_GoldDB")   -- the player asked for this (clicked twice)
   local ch = GT.db.chars[key]
   if not ch then return end
+  GT.ForgetAll()
   if key == GT.charKey then
     ch.events, ch.segs = {}, {}
     curSeg = nil

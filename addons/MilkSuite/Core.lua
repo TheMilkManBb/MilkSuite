@@ -16,7 +16,7 @@ _G.MilkSuite = Suite
 
 Suite.NAME    = ADDON_NAME
 Suite.TITLE   = "MilkSuite"
-Suite.VERSION = "2.5.0"
+Suite.VERSION = "2.5.1"
 
 Suite.modules = {}   -- [key] = the module's private namespace table
 Suite.log     = {}   -- debug log lines, oldest first

@@ -13,7 +13,7 @@ namespace MilkSuiteLog
     public sealed partial class MainForm : Form
     {
         public const string AppName = "MilkSuite Log";
-        public static readonly string AppVersion = "2.5.0";
+        public static readonly string AppVersion = "2.5.1";
         public static string OnlyWow;
 
         readonly string logsDir, dataDir, archiveDir, backupDir, settingsFile;
@@ -159,6 +159,7 @@ namespace MilkSuiteLog
             updateMenu.Items.Add("Open backups folder", null, (s, e) => OpenFolder(backupDir));
             updateMenu.Items.Add(new ToolStripSeparator());
             updateMenu.Items.Add("Copy my files from the old MemeBoard / GoldTrail addons", null, (s, e) => CopyOldMemeBoard(true));
+            updateMenu.Items.Add("Remove the old separate addons MilkSuite replaced...", null, (s, e) => RemoveOldAddons(true));
             update.Click += (s, e) => updateMenu.Show(update, new Point(0, update.Height));
 
             var dataBtn = new Button { Text = "Data backups \u25BE", AutoSize = true };
@@ -1135,12 +1136,53 @@ namespace MilkSuiteLog
                 WebParts();
                 if (allOk && source != Bundle.AddOns) RefreshBundled(staged, version);
                 if (allOk) CopyOldMemeBoard(false, targets);
+                if (allOk) RemoveOldAddons(false, targets);
                 if (allOk) OfferAppUpdate(staged);
             }
             finally
             {
                 try { Directory.Delete(temp, true); } catch { }
             }
+        }
+
+        /// <summary>
+        /// Offers to remove the old separate addons (GoldTrail, MemeBoard, MilkArcade...) that MilkSuite's
+        /// parts now do the job of. "No" keeps them. They're moved to the backups folder, not deleted.
+        /// </summary>
+        void RemoveOldAddons(bool asked, List<AddOnsFolder> only = null)
+        {
+            var addons = only ?? AddOnsOrComplain();
+            var found = addons.Select(a => new { a, old = Updater.FindOldStandalone(a) }).Where(x => x.old.Count > 0).ToList();
+            if (found.Count == 0)
+            {
+                if (asked) MessageBox.Show(this, "There are no old separate MilkSuite addons next to MilkSuite, so there's nothing to remove.",
+                    AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (!asked)
+            {
+                // after an update, ask only once for the same set of old addons
+                var key = string.Join("|", found.Select(x => x.a.Path + ":" + string.Join(",", x.old.Select(o => o[0]))));
+                if (settings.OfferedOldRemove.Contains(key)) return;
+                settings.OfferedOldRemove.Add(key);
+                settings.Save(settingsFile);
+            }
+            string list = string.Join("\n", found.Select(x => "  " + x.a.Label + ":  " + string.Join(", ", x.old.Select(o => o[1]))));
+            if (MessageBox.Show(this, "These old separate addons are still in your AddOns folder:\n" + list + "\n\n" +
+                    "MilkSuite does their job now, so if they're turned on, things can happen twice.\n\n" +
+                    "Remove them? They're moved into the app's backups folder first, so nothing is lost, and your saved settings stay.\n\n" +
+                    "Yes: remove them.    No: keep them (you can remove them later on the Updates page).",
+                    AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button1) != DialogResult.Yes)
+            {
+                SetStatus("Kept the old addons.");
+                return;
+            }
+            if (!WaitForWowToClose()) return;
+            var lines = new List<string>();
+            foreach (var x in found) lines.AddRange(Updater.RemoveOldStandalone(x.a, x.old, backupDir));
+            SetStatus(lines.Count > 0 ? lines[lines.Count - 1] : "Done.");
+            MessageBox.Show(this, string.Join("\n", lines) + "\n\nThe copies are in the app's backups folder (Updates page > Open folder) if you ever want one back.",
+                AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         /// <summary>Offers to bring sounds and pictures over from the old MemeBoard and GoldTrail addon folders.</summary>

@@ -14,6 +14,7 @@ namespace MilkSuiteLog
         [DataMember] public int Filter;
         [DataMember] public string SkippedAddon;   // bundled addon version the user said no to
         [DataMember] public List<string> OfferedMemeCopy = new List<string>();
+        [DataMember] public List<string> OfferedOldRemove = new List<string>();   // sets of old addons already offered for removal
         [DataMember] public List<string> SharedRecipes = new List<string>();   // recipe lines already shared on GitHub
         [DataMember] public List<string> SkippedParts = new List<string>();    // MilkSuite parts unticked on the Parts page
         [DataMember] public bool ClassicLook;                                  // the plain window instead of the themed one
@@ -31,6 +32,7 @@ namespace MilkSuiteLog
                         var s = (Settings)new DataContractJsonSerializer(typeof(Settings)).ReadObject(fs);
                         if (s.ExtraFolders == null) s.ExtraFolders = new List<string>();
                         if (s.OfferedMemeCopy == null) s.OfferedMemeCopy = new List<string>();
+                        if (s.OfferedOldRemove == null) s.OfferedOldRemove = new List<string>();
                         if (s.SharedRecipes == null) s.SharedRecipes = new List<string>();
                         if (s.SkippedParts == null) s.SkippedParts = new List<string>();
                         return s;

@@ -416,6 +416,72 @@ namespace MilkSuiteLog
         }
 
         // ------------------------------------------------------------------
+        // The old separate addons that a MilkSuite part now does the job of
+        // ------------------------------------------------------------------
+        /// <summary>Old addon folder, its name, and the MilkSuite part that replaced it.</summary>
+        public static readonly string[][] OldStandalone = {
+            new[] { "ThreatCallouts",  "Threat Callouts",   "MilkSuite_Threat" },
+            new[] { "MilkMansBuffer",  "MilkMans Buffer",   "MilkSuite_Buffer" },
+            new[] { "MilkMan-ager",    "MilkMan-ager",      "MilkSuite_Manager" },
+            new[] { "MilkMansJourney", "MilkMan's Journey", "MilkSuite_Journey" },
+            new[] { "MemeBoard",       "MemeBoard",         "MilkSuite_MemeBoard" },
+            new[] { "GoldTrail",       "GoldTrail",         "MilkSuite_GoldTrail" },
+            new[] { "Whatsit4",        "Whatsit4",          "MilkSuite_Whatsit" },
+            new[] { "FrameTune",       "FrameTune",         "MilkSuite_FrameTune" },
+            new[] { "OneBagSort",      "OneBagSort",        "MilkSuite_BagSort" },
+            new[] { "MilkJournal",     "MilkJournal",       "MilkSuite_Journal" },
+            new[] { "MilkArcade",      "MilkArcade",        "MilkSuite_Arcade" },
+            new[] { "MilkEmotes",      "MilkEmotes",        "MilkSuite_Emotes" },
+        };
+
+        /// <summary>Old separate addons in this AddOns folder whose MilkSuite part is installed there too.</summary>
+        public static List<string[]> FindOldStandalone(AddOnsFolder a)
+        {
+            var found = new List<string[]>();
+            foreach (var o in OldStandalone)
+            {
+                string dir = System.IO.Path.Combine(a.Path, o[0]);
+                if (!Directory.Exists(dir) || !Directory.Exists(System.IO.Path.Combine(a.Path, o[2]))) continue;
+                if (Directory.GetFiles(dir, "*.toc").Length == 0) continue;   // not an addon (or already emptied)
+                found.Add(o);
+            }
+            return found;
+        }
+
+        /// <summary>
+        /// Moves the old addons into the backups folder (copied, then removed), so nothing is lost and
+        /// they can be put back by hand. Their saved settings in WTF are not touched.
+        /// </summary>
+        public static List<string> RemoveOldStandalone(AddOnsFolder a, IEnumerable<string[]> which, string backupDir)
+        {
+            var lines = new List<string>();
+            string keep = System.IO.Path.Combine(backupDir, "Old addons " + DateTime.Now.ToString("yyyy-MM-dd HHmmss"), Safe(a.Label));
+            foreach (var o in which)
+            {
+                string dir = System.IO.Path.Combine(a.Path, o[0]);
+                if (!Directory.Exists(dir)) continue;
+                string to = System.IO.Path.Combine(keep, o[0]);
+                try
+                {
+                    CopyDir(dir, to);
+                    Directory.Delete(dir, true);
+                    lines.Add("Removed " + o[1] + " from " + a.Label + " (a copy is in the backups folder).");
+                }
+                catch (Exception ex)
+                {
+                    lines.Add("Couldn't remove " + o[1] + " from " + a.Label + ": " + ex.Message);
+                }
+            }
+            return lines;
+        }
+
+        static string Safe(string s)
+        {
+            foreach (var c in System.IO.Path.GetInvalidFileNameChars()) s = (s ?? "").Replace(c, '_');
+            return string.IsNullOrEmpty(s) ? "AddOns" : s;
+        }
+
+        // ------------------------------------------------------------------
         // The old GoldTrail addon's pictures (AddOns\GoldTrail\Media)
         // ------------------------------------------------------------------
         public static string OldGoldTrailMedia(AddOnsFolder a)

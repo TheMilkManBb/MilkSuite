@@ -4,6 +4,25 @@ From 2.0.0 the addons and the MilkSuite Log app share one version number and com
 Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
 
+## 2.5.1
+
+- **GoldTrail: characters with the same name no longer share one history.** Before, two of your
+  characters with the same name on the same realm were counted as one. Now each character gets its own
+  history (GoldTrail goes by the game's own id for the character). Existing history stays with the
+  first one of that name to log in, and the others start fresh from then on.
+- **GoldTrail: "All characters".** The top of the character list (and the character menu) has an
+  **All characters** choice. It adds everyone's gold together, along with what came in and went out,
+  the graph and your notes. A note you add while viewing everyone goes on the character you're playing.
+- **GoldTrail: sort the character list** by most gold, name, class, level or last played (click the
+  **Sort** button above the list). Each character also shows its level and class, so two characters
+  with the same name are easy to tell apart.
+- **App: remove the old separate addons.** After an update, if the old separate versions (GoldTrail,
+  MemeBoard, MilkArcade, OneBagSort, MilkJournal, MilkEmotes and the rest) are still in your AddOns
+  folder next to MilkSuite, the app offers to remove them. **No** keeps them. You can also do it any
+  time with **Remove old separate addons...** on the Updates page. They're moved to the app's backups
+  folder rather than deleted, and their saved settings aren't touched. Only addons whose MilkSuite
+  part is installed are offered.
+
 ## 2.5.0
 
 - **Play Murloc Massacre together (co-op), in the app.** On the Games page click **Play together**.

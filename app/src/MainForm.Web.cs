@@ -328,6 +328,7 @@ namespace MilkSuiteLog
                 case "otherZip": PickAndInstallOther(false); break;
                 case "otherFolder": PickAndInstallOther(true); break;
                 case "copyOldMeme": CopyOldMemeBoard(true); break;
+                case "removeOld": RemoveOldAddons(true); break;
                 case "report": ReportOnGitHub(); break;
                 case "shareRecipes": ShareRecipes(); break;
                 case "gamesOpen": GamesOpen(); break;

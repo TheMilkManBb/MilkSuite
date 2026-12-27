@@ -117,6 +117,10 @@ namespace MilkSuiteLog
             int n;
             Console.WriteLine(Updater.CopyOldMemeBoard(a, out n));
             Console.WriteLine(Updater.CopyOldGoldTrail(a, out n));
+            var old = Updater.FindOldStandalone(a);
+            Console.WriteLine("old addons: " + (old.Count == 0 ? "-" : string.Join(",", old.Select(o => o[0]))));
+            if (Environment.GetEnvironmentVariable("REMOVE_OLD") == "1")
+                foreach (var l in Updater.RemoveOldStandalone(a, old, args[2])) Console.WriteLine(l);
             return r.Ok ? 0 : 1;
         }
 
