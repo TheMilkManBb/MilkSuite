@@ -1,23 +1,31 @@
-MilkSuite 2.0: everything in one download
-=========================================
+MilkSuite: everything in one download
+====================================
 
-1. Extract the whole zip first (right-click it > Extract All...), to a place you'll
-   keep, such as Documents. Don't run the app from inside the zip.
+1. Extract the whole zip first (right-click it > Extract All...). Don't run the app
+   from inside the zip.
 2. Exit WoW.
 3. Open the "MilkSuite App and Addons" folder and run MilkSuiteLog.exe.
    Windows may say "Windows protected your PC": click More info > Run anyway.
-4. It finds WoW and asks to install the addons. Click OK.
+4. It asks to install itself on this PC: click Yes. It goes in your own Programs folder
+   (no admin needed) with shortcuts on the desktop and in the Start menu, and replaces
+   any older MilkSuite Log there. After that you can delete the zip and this folder.
+5. It finds WoW and asks to install the addons. Click OK.
    Can't find WoW? Click "WoW folder..." and pick your World of Warcraft folder.
-5. Start WoW and type /milk
+6. Start WoW and type /milk
 
-Updating from an older version? Exit the old app first: right-click its hearthstone
-icon by the clock > Exit. Your settings, saved data, sounds and pictures are kept.
+Updating? Just do the same with the new zip: the old app is closed and replaced by
+itself. From 2.4.3 the app can also update itself: it checks MilkSuite's GitHub page,
+shows you what's new and asks first. Your settings, saved data, sounds and pictures
+are always kept. To remove the app: Windows Settings > Apps > MilkSuite Log > Uninstall
+(your addons and data stay).
 
 What's in here
   MilkSuiteLog.exe   the app: installs the addons, collects logs, backs up your saved
                      data, and has the MemeBoard Converter for your sounds and pictures
-  AddOns             the nine addon folders. To install by hand, copy the nine folders
+  AddOns             the addon folders. To install by hand, copy the folders
                      INSIDE it into World of Warcraft\_forever_\Interface\AddOns
+  AddOns\MilkTable   a separate addon: board, dice and card games with friends (/table).
+                     The app doesn't install it: copy this folder into WoW's AddOns yourself
   README.txt         the full app guide
 
 MemeBoard comes with one test sound and stand-in pictures. Click MemeBoard Converter in

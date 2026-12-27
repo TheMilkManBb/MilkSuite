@@ -219,6 +219,27 @@ def journal(h):  # an open leather book with a red ribbon
     h.poly([(0.62, 0.22), (0.68, 0.22), (0.68, 0.92), (0.65, 0.88), (0.62, 0.92)], (160, 26, 20))
 
 
+def finder(h):  # a magnifying glass over a small potion
+    h.poly([(0.16, 0.5), (0.3, 0.5), (0.3, 0.42), (0.36, 0.42), (0.36, 0.5), (0.5, 0.5), (0.54, 0.84), (0.12, 0.84)], (150, 50, 160))
+    h.rect(0.28, 0.36, 0.38, 0.44, (180, 130, 80))
+    h.ell(0.3, 0.68, 0.1, 0.07, (210, 120, 220))
+    h.line([(0.62, 0.62), (0.86, 0.86)], (110, 66, 36), 0.09)          # handle
+    h.ell(0.56, 0.4, 0.26, 0.26, (200, 156, 50))                         # gold rim
+    h.ell(0.56, 0.4, 0.2, 0.2, (90, 170, 220))                           # glass
+    h.ell(0.49, 0.33, 0.06, 0.06, (220, 245, 255))                       # shine
+
+
+def emotes(h):  # a speech bubble with a small waving hand in it
+    h.poly([(0.14, 0.2), (0.86, 0.2), (0.86, 0.66), (0.44, 0.66), (0.26, 0.86), (0.3, 0.66), (0.14, 0.66)], (236, 236, 236))
+    h.rect(0.4, 0.38, 0.6, 0.6, (242, 199, 154))                          # palm
+    for k in range(4):                                                    # fingers
+        x = 0.4 + k * 0.055
+        h.rect(x, 0.26 + (0.02 if k in (0, 3) else 0), x + 0.04, 0.4, (242, 199, 154))
+    h.line([(0.6, 0.5), (0.68, 0.4)], (242, 199, 154), 0.05)              # thumb
+    h.line([(0.27, 0.3), (0.31, 0.38)], (120, 200, 255), 0.03)            # little wave marks
+    h.line([(0.73, 0.3), (0.69, 0.38)], (120, 200, 255), 0.03)
+
+
 POST.update(bagsort=bag_px, journal=journal_px)
 
 ICONS = [
@@ -233,6 +254,8 @@ ICONS = [
     ("frametune", frametune, FROST_BG, None),
     ("bagsort", bagsort, ((24, 16, 10), (70, 46, 26)), None),
     ("journal", journal, ((24, 12, 8), (74, 36, 22)), None),
+    ("finder", finder, FROST_BG, (120, 200, 255)),
+    ("emotes", emotes, ((30, 10, 30), (84, 30, 80)), (255, 120, 220)),
 ]
 
 if __name__ == "__main__":

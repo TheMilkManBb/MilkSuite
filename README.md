@@ -2,8 +2,9 @@
 
 My World of Warcraft addons in one window with tabs, for the **WoW Forever** client
 (Interface 16001). It comes with **MilkSuite Log**, a small Windows app that installs the
-addons, collects their log, backs up your saved data and turns your own sounds and pictures
-into MemeBoard files. **One zip has everything.**
+addons, collects their log, backs up your saved data, turns your own sounds and pictures
+into MemeBoard files and lets you play the arcade outside WoW, with your high scores shared
+both ways. **One zip has everything.**
 
 | Part | What it does | Slash |
 |---|---|---|
@@ -18,6 +19,16 @@ into MemeBoard files. **One zip has everything.**
 | FrameTune | FPS and latency monitor, tips, auto tuning, headroom test, max-quality mode | `/ft` |
 | OneBagSort | Sorts one bag at a time, with a small sort button on each bag | `/obs` |
 | Quest Journal | A pixel-art quest journal: sort quests by level, zone, XP or gold, see rewards, keep a history | `/journal` |
+| Finder | Search every item in the game by name, with real tooltips and Shift-click to link | `/find` |
+| Emote bar | A small button you can drag anywhere that opens your favourite emotes, as a bar or a wheel | `/emotes` |
+| Extras (the arcade) | Mini-games in WoW, opened with the Arcade button in the MilkSuite window: Murloc Massacre (a first-person dungeon run), Murloc Munch, Rock Rocket, Horde Pinball and Loot Breaker, with high scores | |
+
+**MilkTable** (a separate addon in the same zip, in `extras/MilkTable`): board, dice and card games to play
+with friends in WoW: Four in a Row, Tic-tac-toe, Five Dice and Wild Cards (`/table`). Everyone playing needs it.
+Copy its folder from the zip's `AddOns` into WoW's AddOns folder by hand; the app installs MilkSuite's parts only.
+
+**Games in the app:** MilkSuite Log's **Games** page runs the same arcade outside WoW, full window, with WoW's own
+icons and creature sounds fetched on your PC. High scores are shared both ways with WoW.
 
 ## Step-by-step guide
 
@@ -31,12 +42,15 @@ Get the newest `MilkSuite-<version>.zip` from [`releases/`](releases). It has th
 MemeBoard Converter and all the MilkSuite addons.
 
 1. **With the app (recommended):** exit WoW, extract the whole zip, and run `MilkSuiteLog.exe`.
-   It finds WoW and offers to install the addons. It backs up your old version and your saved
-   data first.
-2. **By hand:** copy the nine folders inside the zip's `AddOns` folder into
-   `World of Warcraft\_forever_\Interface\AddOns\`: `MilkSuite` plus eight `MilkSuite_*` parts.
+   It offers to install itself on your PC (your own Programs folder, no admin, desktop and Start
+   menu shortcuts), then finds WoW and offers to install the addons. It backs up your old version
+   and your saved data first.
+2. **By hand:** copy all the folders inside the zip's `AddOns` folder into
+   `World of Warcraft\_forever_\Interface\AddOns\`: `MilkSuite` plus the `MilkSuite_*` parts.
 
-**Updating:** drop the new zip on the app. It updates the addons, then itself.
+**Updating:** from 2.4.3 the app checks this page's [Releases](../../releases) by itself, shows
+what's new and asks before installing (checked against a published fingerprint, never an older
+version). Or run the new zip's `MilkSuiteLog.exe`, or drop the zip on the app.
 
 **Only want some of them?** Untick the rest on the app's **Parts** page. Parts you don't
 install don't show up in the game at all, and their saved data is kept if you add them back.
@@ -51,7 +65,8 @@ them in, save, then fully restart WoW. Updating never overwrites your own sounds
 ## Repository layout
 
 ```
-addons/   the nine addon folders, as they go in Interface\AddOns
+addons/   MilkSuite and its MilkSuite_* part folders, as they go in Interface\AddOns
+extras/   MilkTable, a separate addon shipped in the same zip, and its tests
 docs/     the step-by-step guide
 app/      MilkSuite Log (C#, .NET Framework 4.8 WinForms): src/, ui/ (the new look: HTML, CSS,
           pictures; packed into the exe), assets/ (icon), README.txt

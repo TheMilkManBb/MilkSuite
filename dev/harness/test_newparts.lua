@@ -33,7 +33,7 @@ local J = MilkSuite_Journal
 check(#J.History() == 3 and J.History()[2].title == "Sarkoth", "Quest Journal history copied from the old addon (" .. #J.History() .. ")")
 check(Suite:CountData("MilkSuite_JournalDB", MilkSuite_JournalDB) == 3, "the safeguard counts the journal history")
 check(MilkSuite_ArcadeDB.scores.snake and MilkSuite_ArcadeDB.scores.snake[1].s == 120, "arcade high scores copied over")
-check(MilkSuite_ArcadeDB.settings.scale == 1.3 or MilkSuite_ArcadeDB.settings.scale == 1, "arcade settings copied")
+check(MilkSuite_ArcadeDB.settings.sound == true and MilkSuite_ArcadeDB.settings.scale ~= nil, "arcade settings copied")
 check(POPUPS[1] and POPUPS[1].key == "MILKSUITE_LEGACY", "and it offers to turn the old copies off")
 
 -- quests
@@ -108,8 +108,8 @@ check(arc and arc:IsShown(), "5 clicks on the title open the arcade")
 arc:Hide()
 Slash("/milk moo")
 check(arc:IsShown(), "/milk moo opens it too")
-check(not arc.grip and not arc.resizeGrip, "the arcade has no resize grip")
-check(MilkSuite_ArcadeDB.settings.scale == 1, "and is shown at its normal size")
+check(arc.grip ~= nil, "the arcade has a resize grip (2.4.1)")
+check(math.abs(MilkSuite_ArcadeDB.settings.scale - 1.35) < 0.01 and MilkSuite_ArcadeDB.settings.music ~= nil, "it opens a bit bigger once, with every setting filled in")
 
 -- movement keys never reach the character during a game
 local A = MilkSuite_Arcade

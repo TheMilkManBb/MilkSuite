@@ -1,0 +1,223 @@
+-- MilkTable: several players' copies playing together over addon messages.
+-- lua5.1 test/test_table.lua MilkTable <harness dir>
+dofile(arg[2] .. "/mockwow.lua"); dofile("helper.lua")
+local DIR = arg[1]
+local P = {}          -- name -> { MT, env, group, muted }
+local NET = {}
+local SENT_MAX = 0
+local DROP = nil      -- function(m) return true to lose a message
+
+local function Full(n) return n:find("-", 1, true) and n or (n .. "-TestRealm") end
+local function Player(name, group)
+  local env = setmetatable({}, { __index = _G })
+  env.UnitName = function(u) if u == "player" then return name end return nil end
+  env.IsInGroup = function() return group ~= nil end
+  env.IsInRaid = function() return false end
+  local function inGroup(n)
+    if not group then return false end
+    n = Full(n)
+    for _, g in ipairs(group) do if Full(g) == n then return true end end
+    return false
+  end
+  env.UnitInParty = inGroup
+  env.UnitInRaid = function() return nil end
+  env.C_ChatInfo = { RegisterAddonMessagePrefix = function() return true end,
+    SendAddonMessage = function(prefix, msg, chan, target)
+      if #msg > SENT_MAX then SENT_MAX = #msg end
+      NET[#NET + 1] = { prefix = prefix, msg = msg, chan = chan, target = target, from = name .. "-TestRealm", group = group }
+    end }
+  local MT = H.Load(DIR, env)
+  MT.SetUpDB()
+  if MT.OnReady then MT.OnReady() end
+  local p = { MT = MT, env = env, group = group }
+  MT.ShowInvite = function(inv) p.invite = inv end
+  P[name] = p
+  return p
+end
+
+local function Deliver()
+  local guard = 0
+  while #NET > 0 and guard < 5000 do
+    guard = guard + 1
+    local m = table.remove(NET, 1)
+    local sender = P[m.from:match("^[^-]+")]
+    if not (sender and sender.muted) and not (DROP and DROP(m)) then
+      if m.chan == "WHISPER" then
+        local to = P[(m.target or ""):match("^[^-]+")]
+        if to then to.MT.Receive(m.prefix, m.msg, m.chan, m.from) end
+      else
+        for _, g in ipairs(m.group or {}) do
+          local to = P[g]
+          if to then to.MT.Receive(m.prefix, m.msg, m.chan, m.from) end
+        end
+      end
+    end
+  end
+end
+local function Pump(rounds)
+  for _ = 1, rounds or 6 do Deliver(); Tick(0.5); Deliver() end
+end
+
+-- 1. two friends by name -----------------------------------------------------
+local ann, bob = Player("Ann"), Player("Bob")
+ann.MT.Host("four")
+check(ann.MT.table and ann.MT.table.status == "lobby" and #ann.MT.table.seats == 1, "Ann opens a Four in a Row table")
+ann.MT.Invite("Bob")
+Pump()
+check(bob.invite and bob.invite.game == "four" and bob.invite.host:match("^Ann"), "Bob is invited")
+bob.MT.AcceptInvite()
+Pump()
+check(#ann.MT.table.seats == 2, "Bob takes a seat")
+check(bob.MT.table and bob.MT.table.status == "lobby" and #bob.MT.table.seats == 2, "Bob sees the seats")
+ann.MT.Start()
+Pump()
+local A, B = ann.MT.table, bob.MT.table
+check(A.status == "playing" and B.status == "playing", "the game starts for both")
+check(A.seed == B.seed and ann.MT.MySeat() == 1 and bob.MT.MySeat() == 2, "same game, Ann seat 1, Bob seat 2")
+check(ann.MT.MakeMove("4"), "Ann drops in column 4")
+Pump()
+check(B.state.board[4][1] == 1, "Bob sees it")
+check(not bob.MT.MakeMove("x") and not ann.MT.MakeMove("4"), "bad moves and moves out of turn are refused")
+check(bob.MT.MakeMove("3"), "Bob drops in column 3")
+Pump()
+check(A.state.board[3][1] == 2, "Ann sees Bob's move (it went through Ann as host)")
+for _, pair in ipairs({ { "4", "3" }, { "4", "3" } }) do
+  ann.MT.MakeMove(pair[1]); Pump(); bob.MT.MakeMove(pair[2]); Pump()
+end
+ann.MT.MakeMove("4"); Pump()
+check(A.status == "over" and B.status == "over", "four up: the game is over for both")
+check(A.state.result.winners[1] == 1 and B.state.result.winners[1] == 1, "both agree Ann won")
+check(ann.MT.db.stats.four.w == 1 and bob.MT.db.stats.four.l == 1, "a win for Ann, a loss for Bob, saved")
+ann.MT.Rematch()
+Pump()
+check(A.status == "playing" and B.status == "playing" and A.state.moves == 0 and B.seed == A.seed, "Rematch starts a fresh game for both")
+
+-- 2. a lost message is caught up ----------------------------------------------
+local dropped = false
+DROP = function(m)
+  if not dropped and m.msg:match("^ACT") and (m.target or ""):match("^Bob") then dropped = true return true end
+end
+local turn = A.state.turn
+local mover = turn == 1 and ann or bob
+mover.MT.MakeMove("1"); Pump()
+DROP = nil
+for _ = 1, 12 do Tick(1); Deliver() end   -- the host's heartbeat lets Bob notice
+local other = turn == 1 and bob or ann
+other.MT.MakeMove("2"); Pump()
+local mover2 = A.state.turn == 1 and ann or bob
+mover2.MT.MakeMove("1"); Pump()
+check(dropped, "(a move to Bob was lost)")
+local same = true
+for c = 1, 7 do for r = 1, 6 do if A.state.board[c][r] ~= B.state.board[c][r] then same = false end end end
+check(same and A.seq == B.seq, "Bob catches up and both boards match")
+
+-- the very last move lost: the host's heartbeat still brings it
+ann.MT.Leave(); bob.MT.Leave(); Pump()
+ann.MT.Host("ttt"); ann.MT.Invite("Bob"); Pump(); bob.MT.AcceptInvite(); Pump(); ann.MT.Start(); Pump()
+for _, m in ipairs({ "1", "4", "2", "5" }) do
+  local who = ann.MT.table.state.turn == 1 and ann or bob
+  who.MT.MakeMove(m); Pump()
+end
+DROP = function(m) return m.msg:match("^ACT") ~= nil end
+ann.MT.MakeMove("3"); Pump(1)
+DROP = nil
+check(ann.MT.table.status == "over" and bob.MT.table.status == "playing", "(the winning move to Bob was lost)")
+for _ = 1, 12 do Tick(1); Deliver() end
+check(bob.MT.table.status == "over" and bob.MT.db.stats.ttt.l == 1, "Bob still sees the end and his loss")
+
+-- 3. leaving ---------------------------------------------------------------------
+bob.MT.Leave()
+Pump()
+check((ann.MT.lastNotice or ""):find("Bob", 1, true), "Bob leaves a finished game: Ann is told")
+check(not ann.MT.CanRematch(), "and there's no rematch without him")
+ann.MT.Host("four"); ann.MT.Invite("Bob"); Pump(); bob.MT.AcceptInvite(); Pump(); ann.MT.Start(); Pump()
+bob.MT.Leave(); Pump()
+check(ann.MT.table.status == "over" and ann.MT.lastNotice:find("Bob left", 1, true), "Bob leaves mid-game: Ann is told, the game ends")
+check(bob.MT.table == nil, "Bob's table is closed")
+
+-- 4. someone goes quiet ------------------------------------------------------------
+ann.MT.Host("ttt"); ann.MT.Invite("Bob"); Pump(); bob.MT.AcceptInvite(); Pump(); ann.MT.Start(); Pump()
+bob.muted = true
+for _ = 1, 25 do Tick(1); Deliver() end
+check(ann.MT.table.status == "playing", "not given up after 25 s")
+for _ = 1, 45 do Tick(1); Deliver() end
+check(ann.MT.table.status == "over" and (ann.MT.lastNotice or ""):find("Bob", 1, true), "after a minute quiet, the game ends")
+bob.muted = false
+Pump()
+bob.MT.Leave(); ann.MT.Leave(); Pump()
+
+-- with the testing option, a computer takes the seat instead
+ann.MT.db.aiTesting = true
+ann.MT.Host("ttt"); ann.MT.Invite("Bob"); Pump(); bob.MT.AcceptInvite(); Pump(); ann.MT.Start(); Pump()
+bob.muted = true
+for _ = 1, 70 do Tick(1); Deliver() end
+check(ann.MT.table.status == "playing" and ann.MT.table.ai[2], "testing option on: a computer takes Bob's seat")
+ann.MT.MakeMove(ann.MT.table.state.turn == 1 and "5" or "1")
+for _ = 1, 30 do Tick(1); Deliver() if ann.MT.table.state.turn == 1 and not ann.MT.table.state.result then ann.MT.MakeMove(ann.MT.Games.ttt.AI(ann.MT.table.state, 1)) end end
+check(ann.MT.table.status == "over", "and the game plays to the end")
+bob.muted = false
+ann.MT.Leave(); bob.MT.Leave(); Pump()
+
+-- 5. computer players, testing only ---------------------------------------------
+ann.MT.db.aiTesting = false
+ann.MT.Host("dice")
+check(not ann.MT.AddComputer(), "no computer players unless the testing option is on")
+ann.MT.db.aiTesting = true
+check(ann.MT.AddComputer() and #ann.MT.table.seats == 2, "with it on, a computer takes a seat")
+ann.MT.Start()
+local G = ann.MT.Games.dice
+for _ = 1, 400 do
+  local t = ann.MT.table
+  if t.status ~= "playing" then break end
+  if G.Turn(t.state) == 1 then ann.MT.MakeMove(G.AI(t.state, 1)) end
+  Tick(1); Deliver()
+end
+check(ann.MT.table.status == "over", "a whole game of Five Dice against the computer")
+check(ann.MT.db.stats.dice and ((ann.MT.db.stats.dice.w or 0) + (ann.MT.db.stats.dice.l or 0) + (ann.MT.db.stats.dice.d or 0)) == 1, "the result is saved")
+ann.MT.Leave()
+
+-- 6. four in a party: Wild Cards ------------------------------------------------
+local party = { "Cat", "Dan", "Eve", "Fay", "Gus" }
+local cat, dan, eve, fay, gus = Player("Cat", party), Player("Dan", party), Player("Eve", party), Player("Fay", party), Player("Gus", party)
+cat.MT.Host("cards")
+cat.MT.InviteParty()
+Pump()
+check(dan.invite and eve.invite and fay.invite and gus.invite, "everyone in the party is invited")
+dan.MT.AcceptInvite(); eve.MT.AcceptInvite(); fay.MT.AcceptInvite(); Pump()
+gus.MT.AcceptInvite(); Pump()
+check(#cat.MT.table.seats == 4, "four seats taken")
+check(gus.MT.table == nil and (gus.MT.lastNotice or ""):find("full", 1, true), "a fifth is told the table is full")
+cat.MT.Start(); Pump()
+local four = { cat, dan, eve, fay }
+local W = cat.MT.Games.cards
+for _ = 1, 3000 do
+  local t = cat.MT.table
+  if t.status ~= "playing" then break end
+  local who = four[W.Turn(t.state)]
+  who.MT.MakeMove(W.AI(who.MT.table.state, who.MT.MySeat()))
+  Pump(1)
+end
+check(cat.MT.table.status == "over", "a four-player game of Wild Cards finishes")
+Pump()
+local agree = true
+for _, p in ipairs(four) do
+  if p.MT.table.status ~= "over" or p.MT.table.state.result.winners[1] ~= cat.MT.table.state.result.winners[1] then agree = false end
+  if p.MT.table.seq ~= cat.MT.table.seq then agree = false end
+end
+check(agree, "all four agree on every move and the winner")
+check(gus.MT.table == nil, "the party member who didn't join isn't bothered")
+
+-- busy players say so
+local hal = Player("Hal")
+dan.MT.Leave(); eve.MT.Leave(); fay.MT.Leave(); cat.MT.Leave(); Pump()
+cat.MT.Host("ttt"); cat.MT.InviteParty(); Pump(); eve.MT.AcceptInvite(); Pump()
+check(eve.MT.table and eve.MT.table.status == "lobby", "(Eve sits at Cat's new table)")
+eve.invite = nil
+hal.MT.Host("ttt")
+hal.MT.Invite("Eve")
+Pump()
+check(eve.invite == nil, "Eve isn't bothered by a second invite")
+check((hal.MT.lastNotice or ""):find("Eve", 1, true) and hal.MT.lastNotice:find("busy", 1, true), "the host is told Eve is busy")
+
+check(SENT_MAX <= 255, "every message fits the game's 255 limit (longest " .. SENT_MAX .. ")")
+H.Finish()

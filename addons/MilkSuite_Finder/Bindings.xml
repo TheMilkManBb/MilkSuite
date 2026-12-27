@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="MILKSUITE_FINDER_TOGGLE" header="MILKSUITE_FINDER" category="ADDONS">
+		MilkSuite_FinderToggle()
+	</Binding>
+</Bindings>

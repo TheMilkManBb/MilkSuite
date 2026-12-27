@@ -17,6 +17,9 @@ namespace MilkSuiteLog
         [DataMember] public List<string> SharedRecipes = new List<string>();   // recipe lines already shared on GitHub
         [DataMember] public List<string> SkippedParts = new List<string>();    // MilkSuite parts unticked on the Parts page
         [DataMember] public bool ClassicLook;                                  // the plain window instead of the themed one
+        [DataMember] public string GamesName, GamesRealm;
+        [DataMember] public System.DateTime LastAppCheck;                             // last look at GitHub for a newer app
+        [DataMember] public string SkippedAppVersion;                          // app version the user said "Skip" to                      // the name on arcade scores set in the app (null: the last character played)
 
         public static Settings Load(string file)
         {

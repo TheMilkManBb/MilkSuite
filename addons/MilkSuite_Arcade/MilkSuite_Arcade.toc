@@ -2,7 +2,7 @@
 ## Title: |cffffffffMilk|r|cff40c0ffSuite|r Extras
 ## Notes: A few small extras for MilkSuite.
 ## Author: MilkMan
-## Version: 2.3.0
+## Version: 2.4.3
 ## IconTexture: Interface\Icons\INV_Drink_Milk_01
 ## Group: MilkSuite
 ## Dependencies: MilkSuite
@@ -14,4 +14,6 @@ Snake.lua
 Rocks.lua
 PinballData.lua
 Pinball.lua
+Bricks.lua
+Murloc.lua
 Suite.lua

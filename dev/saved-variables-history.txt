@@ -16,3 +16,5 @@ MilkSuite_FrameTuneDB      account
 MilkSuite_BagSortDB        account
 MilkSuite_JournalDB        account
 MilkSuite_ArcadeDB         account
+MilkSuite_FinderDB         account
+MilkSuite_EmotesDB         account

@@ -4,4 +4,4 @@ local _, A = ...
 local Suite = MilkSuite
 local ns = Suite:Module("arcade", { title = "Extras", icon = "Interface\\Icons\\INV_Drink_Milk_01", hidden = true })
 ns.Toggle = function() return A.Toggle() end
-ns.AfterImport = function() end
+ns.AfterImport = function() A.SetUpDB() end

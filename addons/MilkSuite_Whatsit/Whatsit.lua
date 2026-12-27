@@ -46,6 +46,8 @@ local DEFAULTS = {
     knownFirst    = true,   -- list recipes your character knows first
     showListPanel = true,   -- scrollable panel with the full recipe list
     learnItems    = true,   -- learn recipes from recipe items you point at (Recipe:, Pattern: ...)
+    listW         = 300,    -- recipe panel size (drag its corner)
+    listH         = 300,
 }
 
 -- Saved data (MilkSuite_WhatsitDB, was WhatsitDB):
@@ -60,9 +62,12 @@ local DEFAULTS = {
 local db                       -- points at WhatsitDB once it has loaded
 local mmButton, listFrame
 local listRows = {}
-local LIST_ROWS = 12
+local LIST_ROWS = 12            -- rows that fit right now (changes as the panel is resized)
+local ROW_H, LIST_TOP, LIST_BOTTOM = 17, 58, 30
+local sizeGrip, textPlus, textMinus
 local listData = {}
 local listOffset = 0
+local LayoutList      -- below
 local listItemID = nil
 
 local BACKDROP = BackdropTemplateMixin and "BackdropTemplate" or nil
@@ -361,6 +366,14 @@ function ns.GetRecipe(outID)
     return { n = (db and db.outputs[outID]) or (WhatsitData and WhatsitData.outputs[outID]), r = list, counts = false }
 end
 
+-- The item's picture (C_Item first: this client may not have the old global).
+local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
+local function ItemIcon(id)
+    local icon = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id)
+    if not icon and GetItemIcon then icon = GetItemIcon(id) end
+    return icon or QUESTION
+end
+
 local function ItemName(id)
     local name = GetItemInfo(id)
     if not name and C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
@@ -388,7 +401,7 @@ function ns.AddRecipeLines(tooltip, outID, highlight)
     for _, rr in ipairs(rec.r) do
         local id, need = rr[1], rr[2]
         local have = Have(id)
-        local text = (need and (need .. "x ") or "") .. ItemName(id)
+        local text = ("|T%s:0|t "):format(ItemIcon(id)) .. (need and (need .. "x ") or "") .. ItemName(id)
         if have then text = text .. ("   |cffaaaaaa(you have %d)|r"):format(have) end
         local r, g, b = 1, 1, 1
         if id == highlight then r, g, b = 1, 0.9, 0.3
@@ -501,12 +514,16 @@ local function RenderList()
     if listOffset < 0 then listOffset = 0 end
 
     for i, row in ipairs(listRows) do
-        local entry = listData[listOffset + i]
+        local entry = i <= LIST_ROWS and listData[listOffset + i]
         if entry then
+            row.entryID = entry.id
+            row.icon:SetTexture(ItemIcon(entry.id))
+            row.icon:Show()
             row.text:SetText(entry.text)
             row.tag:SetText(entry.known and "|cff40ff40known|r" or "")
             row:Show()
         else
+            row.entryID = nil
             row:Hide()
         end
     end
@@ -572,42 +589,21 @@ local function ShowListFor(itemID, list)
     listFrame:Show()
 end
 
-local function BuildListPanel()
-    listFrame = CreateFrame("Frame", "MilkSuite_WhatsitList", UIParent, BACKDROP)
-    listFrame:SetSize(300, 300)
-    listFrame:SetPoint("RIGHT", UIParent, "RIGHT", -40, 0)
-    listFrame:SetMovable(true)
-    listFrame:SetClampedToScreen(true)
-    listFrame:EnableMouse(true)
-    listFrame:EnableMouseWheel(true)
-    listFrame:RegisterForDrag("LeftButton")
-    listFrame:SetScript("OnDragStart", listFrame.StartMoving)
-    listFrame:SetScript("OnDragStop", listFrame.StopMovingOrSizing)
-    listFrame:SetScript("OnMouseWheel", function(_, delta) ScrollList(delta) end)
-    ApplyBackdrop(listFrame)
-    listFrame:SetFrameStrata("DIALOG")
-    listFrame:Hide()
-    table.insert(UISpecialFrames, "MilkSuite_WhatsitList")
-    Suite:Resizable(listFrame, "whatsitList")
-
-    listFrame.title = listFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    listFrame.title:SetPoint("TOPLEFT", 14, -14)
-    listFrame.title:SetWidth(260)
-    listFrame.title:SetJustifyH("LEFT")
-
-    listFrame.sub = listFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    listFrame.sub:SetPoint("TOPLEFT", 14, -38)
-
-    for i = 1, LIST_ROWS do
+-- One row of the recipe panel: the made item's picture, its name, "known".
+local function MakeRow(i)
         local row = CreateFrame("Button", nil, listFrame)
-        row:SetSize(272, 16)
-        row:SetPoint("TOPLEFT", 14, -58 - (i - 1) * 17)
+        row:SetHeight(16)
+        row:SetPoint("TOPLEFT", 14, -LIST_TOP - (i - 1) * ROW_H)
         row:EnableMouseWheel(true)
         row:SetScript("OnMouseWheel", function(_, delta) ScrollList(delta) end)
 
+        row.icon = row:CreateTexture(nil, "ARTWORK")
+        row.icon:SetSize(15, 15)
+        row.icon:SetPoint("LEFT", 0, 0)
+        row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+
         row.text = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        row.text:SetPoint("LEFT", 0, 0)
-        row.text:SetWidth(210)
+        row.text:SetPoint("LEFT", row.icon, "RIGHT", 4, 0)
         row.text:SetJustifyH("LEFT")
 
         row.tag = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -632,18 +628,119 @@ local function BuildListPanel()
         end)
 
         listRows[i] = row
+        return row
+end
+
+-- Fit the rows to the panel's size: taller shows more recipes, wider gives names room.
+LayoutList = function()
+    if not listFrame then return end
+    local w, h = listFrame:GetWidth() or 300, listFrame:GetHeight() or 300
+    LIST_ROWS = math.max(3, math.floor((h - LIST_TOP - LIST_BOTTOM) / ROW_H))
+    for i = 1, LIST_ROWS do
+        if not listRows[i] then MakeRow(i) end
     end
+    for _, row in ipairs(listRows) do
+        row:SetWidth(w - 28)
+        row.text:SetWidth(w - 28 - 19 - 46)
+    end
+    listFrame.title:SetWidth(w - 90)
+    RenderList()
+end
+
+local function BuildListPanel()
+    listFrame = CreateFrame("Frame", "MilkSuite_WhatsitList", UIParent, BACKDROP)
+    listFrame:SetSize(db.settings.listW or 300, db.settings.listH or 300)
+    listFrame:SetPoint("RIGHT", UIParent, "RIGHT", -40, 0)
+    listFrame:SetMovable(true)
+    listFrame:SetClampedToScreen(true)
+    listFrame:EnableMouse(true)
+    listFrame:EnableMouseWheel(true)
+    listFrame:RegisterForDrag("LeftButton")
+    listFrame:SetScript("OnDragStart", listFrame.StartMoving)
+    listFrame:SetScript("OnDragStop", listFrame.StopMovingOrSizing)
+    listFrame:SetScript("OnMouseWheel", function(_, delta) ScrollList(delta) end)
+    ApplyBackdrop(listFrame)
+    listFrame:SetFrameStrata("DIALOG")
+    listFrame:Hide()
+    table.insert(UISpecialFrames, "MilkSuite_WhatsitList")
+
+    -- drag the corner to resize (more rows, wider names); A-/A+ change the text size
+    listFrame:SetResizable(true)
+    if listFrame.SetResizeBounds then pcall(listFrame.SetResizeBounds, listFrame, 240, 180, 700, 800)
+    else
+        if listFrame.SetMinResize then pcall(listFrame.SetMinResize, listFrame, 240, 180) end
+        if listFrame.SetMaxResize then pcall(listFrame.SetMaxResize, listFrame, 700, 800) end
+    end
+    listFrame:SetScript("OnSizeChanged", function() LayoutList() end)
+    sizeGrip = CreateFrame("Button", nil, listFrame)
+    sizeGrip:SetSize(16, 16)
+    sizeGrip:SetPoint("BOTTOMRIGHT", -3, 3)
+    sizeGrip:SetFrameLevel((listFrame:GetFrameLevel() or 1) + 20)
+    sizeGrip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    sizeGrip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    sizeGrip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    sizeGrip:SetScript("OnMouseDown", function() listFrame:StartSizing("BOTTOMRIGHT") end)
+    sizeGrip:SetScript("OnMouseUp", function()
+        listFrame:StopMovingOrSizing()
+        db.settings.listW = math.floor(listFrame:GetWidth() + 0.5)
+        db.settings.listH = math.floor(listFrame:GetHeight() + 0.5)
+        LayoutList()
+    end)
+    sizeGrip:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Resize")
+        GameTooltip:AddLine("Drag to make the panel bigger or smaller.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    sizeGrip:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    local sizes = Suite.db and Suite.db.sizes
+    local function TextScale() return (sizes and sizes.whatsitList) or 1 end
+    local function SetTextScale(v)
+        v = math.max(0.7, math.min(1.5, math.floor(v * 10 + 0.5) / 10))
+        if sizes then sizes.whatsitList = v end
+        listFrame:SetScale(v)
+    end
+    if sizes and sizes.whatsitList then listFrame:SetScale(sizes.whatsitList) end
+    local function TextButton(label, step, tip)
+        local b = CreateFrame("Button", nil, listFrame, "UIPanelButtonTemplate")
+        b:SetSize(28, 18)
+        b:SetText(label)
+        b:SetScript("OnClick", function() SetTextScale(TextScale() + step) end)
+        b:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(tip); GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        return b
+    end
+    textPlus = TextButton("A+", 0.1, "Bigger text")
+    textMinus = TextButton("A-", -0.1, "Smaller text")
+    textPlus:SetPoint("TOPRIGHT", -32, -9)
+    textMinus:SetPoint("RIGHT", textPlus, "LEFT", -2, 0)
+
+    listFrame.title = listFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    listFrame.title:SetPoint("TOPLEFT", 14, -14)
+    listFrame.title:SetJustifyH("LEFT")
+
+    listFrame.sub = listFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    listFrame.sub:SetPoint("TOPLEFT", 14, -38)
 
     listFrame.footer = listFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     listFrame.footer:SetPoint("BOTTOMLEFT", 14, 12)
 
     local close = CreateFrame("Button", nil, listFrame, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -4, -4)
+    LayoutList()
 end
+
+function ns.ListRows() return listRows end
+function ns.ListSizeGrip() return sizeGrip end
+function ns.ListTextButtons() return textPlus, textMinus end
 
 -- ---------------------------------------------------------------- tooltip
 
 local inListHover = false
+local linesOn = false   -- our lines are already on the tooltip that's showing
 -- The tooltip for a row of the recipe panel. The "used in" lines and the panel
 -- itself are left alone while it shows (it would replace the list otherwise).
 function ns.ShowRecipeTooltip(owner, outID)
@@ -678,6 +775,7 @@ local function AddTooltipLines(tooltip, link)
             tooltip:AddLine(" ")
             tooltip:AddLine("Whatsit: not used in any known recipe.", 0.6, 0.6, 0.6)
             tooltip:Show()
+            if tooltip == GameTooltip then linesOn = true end
         end
         return
     end
@@ -697,6 +795,7 @@ local function AddTooltipLines(tooltip, link)
         tooltip:AddLine(("  ...and %d more (see the recipe panel)"):format(#list - max), 0.6, 0.6, 0.6)
     end
     tooltip:Show()
+    if tooltip == GameTooltip then linesOn = true end
 end
 
 -- Newer clients removed the OnTooltipSetItem script, so use the tooltip data
@@ -704,6 +803,7 @@ end
 -- so a missing hook can never stop the rest of the addon from loading.
 if TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
     TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt, data)
+        if tt == GameTooltip then linesOn = inListHover end   -- a freshly built tooltip
         if data and data.id then
             AddTooltipLines(tt, "item:" .. data.id)
         end
@@ -711,19 +811,22 @@ if TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataTy
 else
     pcall(function()
         GameTooltip:HookScript("OnTooltipSetItem", function(tt)
+            linesOn = inListHover
             local _, link = tt:GetItem()
             AddTooltipLines(tt, link)
         end)
     end)
 end
 
--- When Shift is pressed or released while the mouse is still over an item,
--- re-run the owner's OnEnter so the tooltip rebuilds with or without the lines.
+-- When Shift is pressed while the mouse is already over an item, add our lines to
+-- the tooltip that's showing. Never run the hovered button's own OnEnter from here:
+-- on an action bar button that made Blizzard's bar code run as this addon, and WoW
+-- then blocked the bars in combat (they vanished). The lines go away with the tooltip.
 local function RefreshHoveredTooltip()
-    if not (GameTooltip:IsShown() and GameTooltip:GetItem()) then return end
-    local owner = GameTooltip:GetOwner()
-    local onEnter = owner and owner.GetScript and owner:GetScript("OnEnter")
-    if onEnter then pcall(onEnter, owner) end
+    if InCombatLockdown and InCombatLockdown() then return end
+    if linesOn or not IsShiftKeyDown() or not GameTooltip:IsShown() then return end
+    local _, link = GameTooltip:GetItem()
+    if link then AddTooltipLines(GameTooltip, link) end
 end
 
 -- ---------------------------------------------------------------- settings window
@@ -938,6 +1041,7 @@ function ns.ResetSettings()
     for k, v in pairs(DEFAULTS) do db.settings[k] = v end
     db.settings.enabled, db.settings.minimapAngle = keepOn, keepAngle
     ApplyMinimapVisibility()
+    if listFrame then listFrame:SetSize(db.settings.listW, db.settings.listH); LayoutList() end
 end
 
 local events = CreateFrame("Frame")

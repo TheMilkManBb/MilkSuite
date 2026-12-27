@@ -45,6 +45,10 @@ local DEFAULTS = {
   -- automatic daily notes
   autoNotes    = true,      -- note at each day's high point naming the top-selling item
   autoNotesNoSales = false, -- also mark the high on days with no item sales
+  -- item tooltips
+  ahTooltip     = true,     -- "Last sold on AH" line on items one of your characters sold there
+  ahTooltipDate = true,     -- ...with the day it sold
+  ahTooltipChar = true,     -- ...with which character sold it (when it wasn't this one)
 }
 GT.DEFAULTS = DEFAULTS
 
@@ -293,10 +297,12 @@ local function Classify(delta)
 end
 
 -- event = { time, balance, delta, category, item (link or name), quantity }
-function GT.AddEvent(balance, delta, cat, t, item, qty)
+-- soldAt: for an Auction House sale, when it sold (the mail can be taken days later)
+function GT.AddEvent(balance, delta, cat, t, item, qty, soldAt)
   local ev = GT.char.events
-  ev[#ev + 1] = { t or now(), balance, delta, cat, item, qty }
+  ev[#ev + 1] = { t or now(), balance, delta, cat, item, qty, soldAt }
   GT.char.money = balance
+  if cat == "auction" and item then GT.NoteAHSale(GT.charKey, ev[#ev]) end
 end
 
 ---------------------------------------------------------------------------
@@ -345,7 +351,11 @@ local function OnTakeMail(index)
     local invoiceType, itemName = GetInboxInvoiceInfo(index)
     if invoiceType == "seller" and itemName then name = itemName end
   end
-  local subject = GetInboxHeaderInfo and select(4, GetInboxHeaderInfo(index))
+  local subject, daysLeft
+  if GetInboxHeaderInfo then
+    local _, _, _, subj, _, _, days = GetInboxHeaderInfo(index)
+    subject, daysLeft = subj, tonumber(days)
+  end
   if subject then
     if not AH_SUBJECT and AUCTION_SOLD_MAIL_SUBJECT then
       AH_SUBJECT = "^" .. AUCTION_SOLD_MAIL_SUBJECT:gsub("([%%%(%)%.%-%+%*%?%[%]%^%$])", "%%%1"):gsub("%%%%s", "(.+)") .. "$"
@@ -359,7 +369,9 @@ local function OnTakeMail(index)
   if name then
     local n, q = name:match("^(.-)%s*%((%d+)%)$")
     if n then name, qty = n, qty or tonumber(q) end
-    mailQ[#mailQ + 1] = { item = name, qty = qty or 1, at = GetTime() }
+    -- "Auction successful" mail lasts 30 days, so the days left say when it sold
+    local soldAt = daysLeft and daysLeft <= 30 and math.floor(now() - (30 - daysLeft) * DAY) or nil
+    mailQ[#mailQ + 1] = { item = name, qty = qty or 1, at = GetTime(), soldAt = soldAt }
   end
 end
 
@@ -415,16 +427,16 @@ function GT.OnMoney()
   local d = m - prev
   if d == 0 then return end
   local cat = Classify(d)
-  local item, qty
+  local item, qty, soldAt
   if d > 0 and cat == "sell" then
     local s = PopRecent(vendorQ, 3)
     if not s and cursorItem and GetTime() - cursorItem.at <= 15 then s = cursorItem; cursorItem = nil end
     if s then item, qty = s.item, s.qty end
   elseif d > 0 and cat == "mail" then
     local s = PopRecent(mailQ, 5)
-    if s then item, qty, cat = s.item, s.qty, "auction" end
+    if s then item, qty, cat, soldAt = s.item, s.qty, "auction", s.soldAt end
   end
-  GT.AddEvent(m, d, cat, nil, item, qty)
+  GT.AddEvent(m, d, cat, nil, item, qty, soldAt)
   if item and GT.UpdateAutoNotes then GT.UpdateAutoNotes(GT.char, true) end
   if GT.OnDataChanged then GT.OnDataChanged() end
 end
@@ -593,6 +605,7 @@ function GT.ResetChar(key)
     ch.sessionStart = now()
   else
     GT.db.chars[key] = nil
+    if GT.ForgetAHSales then GT.ForgetAHSales() end
     if GT.viewKey == key then GT.viewKey = GT.charKey end
   end
   if GT.OnDataChanged then GT.OnDataChanged() end

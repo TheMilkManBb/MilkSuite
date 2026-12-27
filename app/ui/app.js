@@ -15,6 +15,7 @@ const SCENES = {
 const PAGES = {
   log:     { title: "Log", sub: "Everything MilkSuite noticed in game, collected from WoW's saved files.", scene: "icecrown" },
   parts:   { title: "Parts", sub: "Choose which MilkSuite addons you want in the game.", scene: "molten" },
+  games:   { title: "Games", sub: "The MilkSuite arcade, outside WoW.", scene: "coast" },
   meme:    { title: "MemeBoard", sub: "Turn any sound, video or picture into one MemeBoard can play.", scene: "coast" },
   backups: { title: "Backups", sub: "Copies of your saved data and of every addon version you had.", scene: "icecrown" },
   updates: { title: "Updates", sub: "Install or update MilkSuite and other addons.", scene: "molten" },
@@ -91,6 +92,8 @@ function showPage(name) {
   $("#bannerAct").innerHTML = "";
   if (name === "log") bannerButton("Refresh", () => send("refresh"));
   if (name === "parts") bannerButton("Refresh", () => send("parts"));
+  document.querySelector("main").classList.toggle("games-on", name === "games");
+  gamesPage(name === "games");
   send("page", { name });
 }
 function bannerButton(text, fn) {
@@ -144,7 +147,7 @@ $("#copyDetail").onclick = () => send("copyText", { text: $("#detailText").textC
 // ------------------------------------------------------------ parts
 const ICON = { MilkSuite: "core", MilkSuite_Threat: "threat", MilkSuite_Buffer: "buffer", MilkSuite_Manager: "manager",
   MilkSuite_Journey: "journey", MilkSuite_MemeBoard: "meme", MilkSuite_GoldTrail: "gold", MilkSuite_Whatsit: "whatsit",
-  MilkSuite_FrameTune: "frametune", MilkSuite_BagSort: "bagsort", MilkSuite_Journal: "journal" };
+  MilkSuite_FrameTune: "frametune", MilkSuite_BagSort: "bagsort", MilkSuite_Journal: "journal", MilkSuite_Finder: "finder", MilkSuite_Emotes: "emotes" };
 let parts = [];
 function renderParts(msg) {
   parts = msg.list || [];
@@ -211,14 +214,62 @@ function onMessage(msg) {
     case "installs":
       $("#installs").textContent = msg.text;
       $("#bundledBtn").hidden = !msg.bundled;
+      if (msg.app) {
+        $("#appInfo").textContent = "Version " + msg.app + (msg.installed ? ", installed on this PC" : ", running from " + "its download folder") +
+          (msg.privateCopy ? " (a private copy: it updates by zip)" : "");
+        $("#appInstallBtn").hidden = !!msg.installed;
+      }
       if (msg.bundled) $("#bundledBtn").textContent = "Install the addons that came with this app (" + msg.bundled + ")";
       break;
     case "data": $("#dataStat").textContent = msg.text; break;
     case "page": showPage(msg.name); break;
+    case "games": gamesStart(msg); break;
+    case "gamesWow": if (window.Games && Games.running()) Games.setWow(msg.files, msg.running); break;
     case "win": $("#tbMax").innerHTML = msg.max ? "&#10697;" : "&#9634;"; $("#tbMax").title = msg.max ? "Restore" : "Maximise"; break;
   }
 }
 if (host) host.addEventListener("message", e => onMessage(e.data));
+
+// ------------------------------------------------------------ Games
+// The arcade runs in the page (games/games.js). The app gives it the arcade's files, the
+// app's saved scores and WoW's saved files; scores go back to the app, and into WoW's files
+// while WoW is closed.
+let gamesState = "off";   // off, asked, running, failed
+function gamesPage(on) {
+  if (!window.Games) return;
+  if (!on) { document.body.classList.remove("games-full"); Games.pause(); return; }
+  if (gamesState === "off") { gamesState = "asked"; send("gamesOpen"); }
+  else if (gamesState === "running") Games.resume();
+}
+async function gamesStart(msg) {
+  const note = $("#gamesMsg");
+  if (msg.error) { note.textContent = msg.error; gamesState = "failed"; return; }
+  $("#gamesName").value = msg.name + (msg.realm ? "-" + msg.realm : "");
+  try {
+    await Games.start({
+      canvas: $("#gameCanvas"), base: msg.base, app: msg.app, files: msg.files, wowRunning: msg.wowRunning,
+      name: msg.name, realm: msg.realm,
+      onSave: text => send("gamesSave", { text }),
+      onWrite: list => send("gamesWrite", { keys: list.map(f => f.key), texts: list.map(f => f.text) }),
+      onStatus: text => $("#status").textContent = text,
+      onClosed: () => { $("#gamesOpen").hidden = false; },
+      // a game picked: it takes the whole window; back at the arcade's menu, the app comes back
+      onMode: m => document.body.classList.toggle("games-full", m === "game" && page === "games"),
+    });
+    note.textContent = "";
+    gamesState = "running";
+    if (page !== "games") Games.pause();
+  } catch (e) {
+    gamesState = "failed";
+    note.textContent = "The arcade couldn't start: " + (e && e.message || e);
+  }
+}
+$("#gamesOpen").addEventListener("click", () => { $("#gamesOpen").hidden = true; Games.open(); });
+$("#gamesName").addEventListener("change", () => {
+  const v = $("#gamesName").value.trim();
+  send("gamesName", { name: v });
+  if (window.Games && Games.running()) { const i = v.indexOf("-"); Games.setName(i < 0 ? v : v.slice(0, i), i < 0 ? "" : v.slice(i + 1)); }
+});
 
 // ------------------------------------------------------------ the window's own top bar
 // The app draws no Windows title bar in this look: drag here to move the window,
@@ -232,7 +283,7 @@ $("#tbClose").addEventListener("click", () => send("winClose"));
 // ------------------------------------------------------------ preview in a plain browser
 function demoHandle(m) {
   if (m.cmd === "ready") {
-    onMessage({ type: "init", version: "2.3.0", filter: 0, notify: true });
+    onMessage({ type: "init", version: "2.4.3", filter: 0, notify: true });
     onMessage({ type: "watch", text: "Watching WoW Forever (_forever_), 2 accounts" });
     onMessage({ type: "status", text: "Collected 3 new lines at 18:42." });
     onMessage({ type: "counts", text: "214 lines  |  2 errors" });
@@ -250,11 +301,21 @@ function demoHandle(m) {
       ["MilkSuite_Journey", "MilkMan's Journey", "Your path and deaths on the world map, with a replay.", 1], ["MilkSuite_MemeBoard", "MemeBoard", "Plays your own sounds and pictures when things happen.", 1],
       ["MilkSuite_GoldTrail", "GoldTrail", "Gold history, gold per hour, a graph and notes.", 1], ["MilkSuite_Whatsit", "Whatsit4", "Hold Shift over a reagent: which recipes use it.", 0],
       ["MilkSuite_FrameTune", "FrameTune", "FPS monitor, graphics tips and auto tuning.", 0], ["MilkSuite_BagSort", "OneBagSort", "Sorts one bag at a time, with a button on each bag.", 1],
-      ["MilkSuite_Journal", "Quest Journal", "A pixel-art quest book: sort quests, see rewards, history.", 1]];
+      ["MilkSuite_Journal", "Quest Journal", "A pixel-art quest book: sort quests, see rewards, history.", 1],
+      ["MilkSuite_Finder", "Finder", "Search every item in the game, with real tooltips.", 0],
+      ["MilkSuite_Emotes", "Emote bar", "A small button with your favourite emotes, as a bar or a wheel.", 1]];
     onMessage({ type: "parts", canInstall: true, list: L.map(([folder, name, about, on], i) => ({ folder, name, about, on: !!on, core: i === 0, installedIn: on ? ["_forever_"] : [] })) });
-    onMessage({ type: "installs", text: "WoW Forever (_forever_): MilkSuite 2.2.0", bundled: "2.3.0" });
+    onMessage({ type: "installs", text: "WoW Forever (_forever_): MilkSuite 2.2.0", bundled: "2.4.3", app: "2.4.3", installed: false });
     onMessage({ type: "data", text: "Last backup: today 18:30 (12 tables, 4,812 records)\n21 backups kept" });
   }
+  // the Games tab in a plain browser: serve the repository root and open /app/ui/index.html#games
+  if (m.cmd === "gamesOpen") {
+    window.demoLog = [];
+    onMessage({ type: "games", base: "../../addons/MilkSuite_Arcade/", app: "", wowRunning: false, name: "Milkman", realm: "Realm",
+      files: [{ key: "C:\\WoW\\WTF\\Account\\DEMO\\SavedVariables\\MilkSuite.lua",
+        text: 'MilkSuiteDB = {\n\t["version"] = 3,\n}\nMilkSuite_ArcadeDB = {\n\t["scores"] = {\n\t\t["murloc"] = {\n\t\t\t{\n\t\t\t\t["s"] = 7000,\n\t\t\t\t["who"] = "Milkman-Realm",\n\t\t\t\t["d"] = "2026-12-20",\n\t\t\t}, -- [1]\n\t\t},\n\t},\n}\n' }] });
+  }
+  if (m.cmd && m.cmd.startsWith("games") && window.demoLog) window.demoLog.push(m);
   if (m.cmd === "details") onMessage({ type: "details", text: "Time:      Dec 23 18:42:10\nCharacter: Milkman\nLevel:     error\nSource:    GoldTrail\n\nUI.lua:214: attempt to index a nil value (field 'ticker')" });
 }
 

@@ -598,6 +598,13 @@ local function BuildSettings(page)
   place(W.Check(left, "...also on days with no item sales",
     function() return S().autoNotesNoSales end,
     function(v) S().autoNotesNoSales = v; RebuildAuto(); Refresh() end), 22)
+  place(W.Check(left, "Last Auction House sale on item tooltips",
+    function() return S().ahTooltip end, function(v) S().ahTooltip = v end,
+    "Items one of your characters sold on the Auction House show \"Last sold on AH\" and the price each (after the Auction House's cut). Items never sold there show nothing."), 22)
+  place(W.Check(left, "...with the date", function() return S().ahTooltipDate end,
+    function(v) S().ahTooltipDate = v end, "Turn off for a shorter line."), 22)
+  place(W.Check(left, "...with which character sold it", function() return S().ahTooltipChar end,
+    function(v) S().ahTooltipChar = v end, "Names the character when it wasn't the one you're on. Turn off for a shorter line."), 22)
 
   -- graph look
   local cl = W.Label(right, "Line color:"); cl:SetPoint("TOPLEFT", 10, -26)

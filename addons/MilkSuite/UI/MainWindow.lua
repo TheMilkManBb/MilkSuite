@@ -8,8 +8,8 @@
 local _, Suite = ...
 local W = Suite.W
 
-local WIN_W, WIN_H = 900, 580
-local NAV_W        = 146
+local WIN_W, WIN_H = 908, 580
+local NAV_W        = 154   -- "Milkman's Journey" has to fit
 
 local window, content
 local navButtons, pages = {}, {}
@@ -37,6 +37,10 @@ local MODULE_INFO = {
                 cmd = "/obs", onLabel = "Bag buttons" },
     journal = { desc = "A pixel-art quest journal: sort quests by level, zone, XP or gold, see rewards, keep a history.",
                 cmd = "/journal" },
+    emotes  = { desc = "A small button you can drag anywhere that opens your favourite emotes, with pictures, as a bar or a wheel.",
+                cmd = "/emotes", onLabel = "Button shown" },
+    finder  = { desc = "Search every item in the game by name, with real tooltips and Shift-click to link.",
+                cmd = "/find" },
     frametune = { desc = "FPS and latency monitor, graphics tips, optional auto tuning toward a target FPS, and every hidden graphics setting.",
                 cmd = "/ft", onLabel = "Enabled" },
 }
@@ -52,6 +56,8 @@ local TAB_ALIASES = {
     whatsit = "whatsit", whatsit4 = "whatsit", wsit = "whatsit", recipes = "whatsit",
     frametune = "frametune", ft = "frametune", tune = "frametune", fps = "frametune", graphics = "frametune",
     bagsort = "bagsort", obs = "bagsort", bags = "bagsort", bag = "bagsort", onebagsort = "bagsort",
+    emotes = "emotes", emote = "emotes", emotebar = "emotes",
+    finder = "finder", find = "finder", search = "finder",
     journal = "journal", qj = "journal", quests = "journal", questjournal = "journal",
     addons = "addons", all = "addons", parts = "addons", list = "addons",
     debug = "debug", log = "debug",
@@ -106,10 +112,12 @@ local function ModuleHeader(page, t)
     local desc = W.Label(page, "|cffaaaaaa" .. (info.desc or "") .. "|r", "GameFontHighlightSmall", 440)
     desc:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
 
-    local cb = W.Check(page, info.onLabel or "Enabled", "Turn this module on or off.",
-        function() return t.module.IsEnabled and t.module.IsEnabled() end,
-        function(v) if t.module.SetEnabled then t.module.SetEnabled(v) end end)
-    cb:SetPoint("TOPRIGHT", page, "TOPRIGHT", -cb.label:GetStringWidth() - 6, -2)
+    if t.module.SetEnabled then
+        local cb = W.Check(page, info.onLabel or "Enabled", "Turn this module on or off.",
+            function() return t.module.IsEnabled and t.module.IsEnabled() end,
+            function(v) t.module.SetEnabled(v) end)
+        cb:SetPoint("TOPRIGHT", page, "TOPRIGHT", -cb.label:GetStringWidth() - 6, -2)
+    end
     if info.cmd then
         local cmd = W.Label(page, "|cff888888" .. info.cmd .. "|r", "GameFontHighlightSmall")
         cmd:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, -28)
@@ -143,7 +151,7 @@ local function BuildGeneral(page)
                 function() return ns.IsEnabled and ns.IsEnabled() end,
                 function(v) if ns.SetEnabled then ns.SetEnabled(v) end end, 200, y)
         end
-        local status = W.LiveText(page, "GameFontHighlightSmall", 230, function()
+        local status = W.LiveText(page, "GameFontHighlightSmall", 206, function()
             local st = Suite:ModuleAddonState(key)
             if ns then
                 if st.willLoad == false then return "|cffff8040Turns off after a reload|r" end
@@ -154,7 +162,7 @@ local function BuildGeneral(page)
             if st.willLoad then return "|cff40ff40Turns on after a reload|r" end
             return "|cff888888Off in the AddOn list|r"
         end)
-        status:SetPoint("TOPLEFT", ns and 300 or 200, y - 6)
+        status:SetPoint("TOPLEFT", ns and 314 or 200, y - 6)
         status:SetWordWrap(false)
         local toggle = W.Button(page, "", 110, 22, function()
             local st = Suite:ModuleAddonState(key)
@@ -170,12 +178,12 @@ local function BuildGeneral(page)
             local open = W.Button(page, "Settings", 70, 22, function() Suite:Open(key) end)
             open:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, y - 1)
         end
-        y = y - 28
+        y = y - 26
     end
     local note = W.Label(page, "|cffaaaaaaThe buttons on the right turn a part off or on in the game's AddOn list (it loads or not after a reload). " ..
         "Turning a part off never deletes its saved data.|r", "GameFontHighlightSmall", 710)
     note:SetPoint("TOPLEFT", 4, y + 2)
-    y = y - 14
+    y = y - 18
 
     y = y - 10
     W.Header(page, "MilkSuite", 0, y, 710)
@@ -234,7 +242,11 @@ local function BuildGeneral(page)
     legacy:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 30)
     local legacyBtn = W.Button(page, "Turn off old addons & reload", 200, 22, function() Suite:DisableLegacy() end)
     legacyBtn:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 0)
-    W.Register(page, function() legacyBtn:SetShown(#Suite:LoadedLegacy() > 0) end)
+    W.Register(page, function()
+        local old = #Suite:LoadedLegacy() > 0
+        legacyBtn:SetShown(old)
+        cmds:SetShown(not old)
+    end)
 
     local ver = W.Label(page, "|cff888888MilkSuite v" .. Suite.VERSION .. "|r", "GameFontHighlightSmall")
     ver:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 4)
@@ -288,7 +300,7 @@ local function BuildDebug(page)
             local short = ({ threat = "Threat", buffer = "Buffer", manager = "Manager", journey = "Journey", meme = "MemeBoard" })[key]
             errs = errs + (short and Suite.errors[short] or 0)
             out[#out + 1] = ("|cffffd100%s|r  %s%s"):format(ns.title or key,
-                OnOff(ns.IsEnabled and ns.IsEnabled()),
+                OnOff(not ns.IsEnabled or ns.IsEnabled()),
                 errs > 0 and ("   |cffff5050" .. errs .. " error" .. (errs == 1 and "" or "s") .. "|r") or "")
             local ok, lines = pcall(function() return ns.GetStatusLines and ns.GetStatusLines() or {} end)
             if ok then
@@ -305,8 +317,21 @@ local function BuildDebug(page)
         end
         return table.concat(out, "\n")
     end)
-    status:SetPoint("TOPLEFT", 4, -68)
     status:SetSpacing(2)
+    -- in its own scroll area: with every part on, the list is taller than the room above the log
+    local statusScroll = W.TryCreate("ScrollFrame", "MilkSuiteStatusScroll", page, "UIPanelScrollFrameTemplate")
+    statusScroll:SetPoint("TOPLEFT", page, "TOPLEFT", 4, -68)
+    statusScroll:SetPoint("BOTTOMRIGHT", page, "TOPRIGHT", -26, -284)
+    local statusBody = CreateFrame("Frame", nil, statusScroll)
+    statusBody:SetSize(640, 10)
+    statusScroll:SetScrollChild(statusBody)
+    status:SetParent(statusBody)
+    status:ClearAllPoints()
+    status:SetPoint("TOPLEFT", statusBody, "TOPLEFT", 0, 0)
+    W.Register(page, function()
+        statusBody:SetHeight(math.max(10, (status:GetStringHeight() or 0) + 4))
+        if statusScroll.UpdateScrollChildRect then statusScroll:UpdateScrollChildRect() end
+    end)
     page.liveRefresh = true
 
     -- Log (an edit box, so it can be selected and copied)
@@ -388,7 +413,7 @@ local function BuildAddons(page)
     for _, key in ipairs(Suite.MODULE_ORDER) do
         local info = Suite.MODULE_ADDONS[key] or {}
         local row = CreateFrame("Frame", nil, page)
-        row:SetSize(710, 42)
+        row:SetSize(710, 40)
         row:SetPoint("TOPLEFT", 0, y)
         local icon = row:CreateTexture(nil, "ARTWORK")
         icon:SetSize(36, 36)
@@ -413,7 +438,7 @@ local function BuildAddons(page)
             icon:SetDesaturated(not have)
             icon:SetAlpha(have and 1 or 0.6)
         end)
-        y = y - 44
+        y = y - 40
     end
 end
 
@@ -531,7 +556,8 @@ local function CreateWindow()
     TABS[#TABS + 1] = { key = "debug", label = "Debug", icon = "Interface\\Icons\\INV_Misc_Gear_01" }
 
     local f, templated = W.TryCreate("Frame", "MilkSuiteFrame", UIParent, "BasicFrameTemplateWithInset")
-    f:SetSize(WIN_W, WIN_H)
+    local n = #Suite:InstalledParts()
+    f:SetSize(WIN_W, math.max(WIN_H, 312 + 26 * n, 194 + 30 * n))   -- room for the General page and the tabs
     if not templated then
         local bg = f:CreateTexture(nil, "BACKGROUND")
         W.SetColor(bg, 0.05, 0.05, 0.07, 0.94)
@@ -600,6 +626,26 @@ local function CreateWindow()
         y = y - 30
         if i == 1 then y = y - 8 end         -- small gap after General
     end
+    -- an Arcade button under the tabs (opens the Extras arcade)
+    if Suite.modules.arcade then
+        local b = W.Button(f, "Arcade", NAV_W - 4, 26, function()
+            f:Hide()   -- the arcade opens in its own window, which this one would cover
+            Suite:SafeCall("Extras", Suite.modules.arcade.Toggle)
+        end)
+        b:SetPoint("TOPLEFT", 12, y - 12)
+        local fs = b:GetFontString()
+        if fs then
+            fs:ClearAllPoints()
+            fs:SetPoint("LEFT", 28, 0)
+            fs:SetJustifyH("LEFT")
+        end
+        b.icon = b:CreateTexture(nil, "OVERLAY")
+        b.icon:SetTexture("Interface\\Icons\\INV_Misc_Dice_01")
+        b.icon:SetSize(18, 18)
+        b.icon:SetPoint("LEFT", 6, 0)
+        navButtons.arcade = b
+    end
+
 
     content = CreateFrame("Frame", nil, f)
     content:SetPoint("TOPLEFT", NAV_W + 26, -36)
@@ -706,7 +752,7 @@ local function CreateMinimapButton()
         onTooltip = function(tt)
             tt:SetText("|cffffffffMilk|r|cff40c0ffSuite|r")
             Suite:EachModule(function(ns)
-                tt:AddDoubleLine(ns.title or ns.key, OnOff(ns.IsEnabled and ns.IsEnabled()), 1, 1, 1)
+                tt:AddDoubleLine(ns.title or ns.key, OnOff(not ns.IsEnabled or ns.IsEnabled()), 1, 1, 1)
             end)
             tt:AddLine(" ")
             tt:AddLine("|cffffff00Left-click|r settings", 0.8, 0.8, 0.8)

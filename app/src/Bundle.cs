@@ -79,6 +79,22 @@ namespace MilkSuiteLog
                 catch { }
         }
 
+        /// <summary>Puts a staged MilkSuite (and the addons beside it) in place of the AddOns folder kept with this app.
+        /// The new folder is copied in full first, so a failure leaves the old one.</summary>
+        public static void Refresh(string stagedAddon)
+        {
+            string holder = Path.GetDirectoryName(stagedAddon);
+            string dest = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "AddOns"), tmp = dest + ".new", old = dest + ".old";
+            if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
+            Updater.CopyDir(holder, tmp);
+            if (Updater.VersionIn(Path.Combine(tmp, Updater.AddonName)) == null) { Directory.Delete(tmp, true); return; }
+            if (Directory.Exists(old)) Directory.Delete(old, true);
+            if (Directory.Exists(dest)) Directory.Move(dest, old);
+            try { Directory.Move(tmp, dest); }
+            catch { if (!Directory.Exists(dest) && Directory.Exists(old)) Directory.Move(old, dest); throw; }
+            try { Directory.Delete(old, true); } catch { }
+        }
+
         public static void CleanUp(string currentExe)
         {
             // the old copy may need a moment to finish closing

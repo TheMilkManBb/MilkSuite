@@ -1,0 +1,14 @@
+{
+  "name": "milksuite-app-games-build",
+  "private": true,
+  "description": "Builds app/ui/games/vendor/lua-engine.js (the Lua 5.1 engine the Games tab runs the arcade in). Run: npm ci && npm run build",
+  "scripts": {
+    "build": "esbuild entry.js --bundle --format=iife --minify --legal-comments=eof --external:node:* --platform=browser --outfile=../ui/games/vendor/lua-engine.js && node copy-wasm.js"
+  },
+  "dependencies": {
+    "wasmoon-lua5.1": "1.18.13"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.0"
+  }
+}

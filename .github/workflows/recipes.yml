@@ -22,7 +22,9 @@ concurrency:
 
 jobs:
   merge:
-    if: contains(github.event.issue.labels.*.name, 'recipes')
+    # the form tags it "recipes", but GitHub drops a tag the repo doesn't have, so the title counts too
+    # (anyone can open an issue with that title: the check below treats the text as untrusted either way)
+    if: contains(github.event.issue.labels.*.name, 'recipes') || startsWith(github.event.issue.title, '[Recipes]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

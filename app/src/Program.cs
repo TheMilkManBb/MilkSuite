@@ -28,6 +28,7 @@ namespace MilkSuiteLog
             if (args.Length > 0 && args[0] == "--recipetest") return RecipeTest(args);
             if (args.Length > 0 && args[0] == "--convertertest") return ConverterTest(args);
             if (args.Length > 0 && args[0] == "--uitest") return UiTest(args);
+            if (args.Length > 0 && args[0] == "--apptest") return AppTest(args);
 
             bool tray = args.Any(a => a == "--tray");
             string dataRoot = null;
@@ -43,7 +44,11 @@ namespace MilkSuiteLog
             using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\MilkSuiteLog.Show" + tag))
             using (var quit = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\MilkSuiteLog.Quit" + tag))
             {
-                bool first = Own(mutex, args.Contains("--updated") ? 15000 : 0);
+                if (args.Contains("--uninstall")) return Installer.Uninstall(mutex, quit);
+                if (args.Contains("--install-now")) { Installer.InstallAndStart(mutex, quit, true); return 0; }   // an update the user said yes to
+                if (dataRoot == null && !tray && MainForm.OnlyWow == null && !args.Contains("--updated") && !args.Contains("--installed") &&
+                    Installer.Offer(mutex, quit) == Installer.Outcome.Started) return 0;
+                bool first = Own(mutex, args.Contains("--updated") || args.Contains("--installed") ? 15000 : 0);
                 if (!first)
                 {
                     string older = Bundle.OlderRunning();
@@ -186,6 +191,79 @@ namespace MilkSuiteLog
 
         // MilkSuiteLog.exe --reporttest <data dir> <account> <windows user> <MilkSuite.lua> [...]
         // Imports the files, then builds a "Report on GitHub" link and report file.
+        // --apptest <empty folder> [online]: the self-update checks and the installer's swap.
+        static int AppTest(string[] args)
+        {
+            string tmp = args[1];
+            int fails = 0;
+            Action<bool, string> check = (c, w) => { Console.WriteLine((c ? "ok:   " : "FAIL: ") + w); if (!c) fails++; };
+            string pre = SelfUpdate.DownloadPrefix + "v2.5.0/";
+            Func<string, string, string, string> json = (tag, zipUrl, extra) =>
+                "{\"tag_name\":\"" + tag + "\",\"body\":\"**New** stuff\",\"html_url\":\"https://github.com/x\",\"draft\":false,\"prerelease\":false" + extra +
+                ",\"assets\":[{\"name\":\"MilkSuite-2.5.0.zip\",\"browser_download_url\":\"" + zipUrl + "\",\"size\":1000}," +
+                "{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"" + pre + "SHA256SUMS.txt\",\"size\":90}]}";
+            var r = SelfUpdate.Parse(json("v2.5.0", pre + "MilkSuite-2.5.0.zip", ""));
+            check(r != null && r.Version == "2.5.0" && r.ZipUrl == pre + "MilkSuite-2.5.0.zip" && r.Notes == "**New** stuff", "a good release is read");
+            check(SelfUpdate.Parse(json("v2.5.0", "https://github.com/someone/else/releases/download/v2.5.0/MilkSuite-2.5.0.zip", "")) == null, "a zip from another repo is refused");
+            check(SelfUpdate.Parse(json("v2.5.0", "http://github.com/TheMilkManBb/MilkSuite/releases/download/v2.5.0/MilkSuite-2.5.0.zip", "")) == null, "a plain http link is refused");
+            check(SelfUpdate.Parse(json("v2.5.0", pre + "../../x/MilkSuite-2.5.0.zip", "")) == null, "a link that climbs out is refused");
+            check(SelfUpdate.Parse(json("v2.5", pre + "MilkSuite-2.5.0.zip", "")) == null, "a tag that isn't a version is refused");
+            check(SelfUpdate.Parse(json("v2.5.0", pre + "MilkSuite-2.5.0.zip", "").Replace("\"draft\":false", "\"draft\":true")) == null, "a draft is ignored");
+            check(SelfUpdate.Parse(json("v2.5.0", pre + "MilkSuite-2.5.0.zip", "").Replace("SHA256SUMS.txt", "sums.txt")) == null, "no fingerprint file: refused");
+            string sums = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  MilkSuite-2.5.0.zip\n" +
+                          "0000000000000000000000000000000000000000000000000000000000000000 *Other.zip\n";
+            check(SelfUpdate.SumFor(sums, "MilkSuite-2.5.0.zip") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "the fingerprint is found");
+            check(SelfUpdate.SumFor(sums, "MilkSuite-2.4.0.zip") == null, "no fingerprint for another file");
+            File.WriteAllText(Path.Combine(tmp, "abc.txt"), "abc");
+            check(SelfUpdate.Sha256(Path.Combine(tmp, "abc.txt")) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "SHA-256 is right");
+            check(!Bundle.Newer("2.4.2", MainForm.AppVersion) && Bundle.Newer("2.10.0", "2.9.9"), "older versions never count as newer");
+
+            // the installer: a fake download folder, installed twice; the second replaces the first
+            string src = Path.Combine(tmp, "download");
+            Directory.CreateDirectory(Path.Combine(src, "AddOns", "MilkSuite"));
+            File.Copy(Application.ExecutablePath, Path.Combine(src, "MilkSuiteLog.exe"));
+            File.WriteAllText(Path.Combine(src, "README.txt"), "readme");
+            File.WriteAllText(Path.Combine(src, "AddOns", "MilkSuite", "MilkSuite.toc"), "## Version: " + MainForm.AppVersion + "\n");
+            File.WriteAllText(Path.Combine(src, "stray.txt"), "not part of the app");
+            string err;
+            check(Installer.Install(src, out err), "installs (" + err + ")");
+            check(File.Exists(Installer.Exe) && File.Exists(Path.Combine(Installer.Dir, "AddOns", "MilkSuite", "MilkSuite.toc")) &&
+                  File.Exists(Path.Combine(Installer.Dir, "README.txt")) && !File.Exists(Path.Combine(Installer.Dir, "stray.txt")), "the app, its addons and readme went in; nothing else");
+            check(Installer.InstalledVersion == MainForm.AppVersion, "the installed version reads back");
+            File.WriteAllText(Path.Combine(Installer.Dir, "left-from-old.txt"), "x");
+            check(Installer.Install(src, out err) && !File.Exists(Path.Combine(Installer.Dir, "left-from-old.txt")), "a second install replaces the first (" + err + ")");
+            check(!Directory.Exists(Installer.Dir + ".old") && !Directory.Exists(Installer.Dir + ".new"), "no leftovers beside it");
+            File.WriteAllText(Path.Combine(Installer.Dir, "keep-me.txt"), "x");
+            string bad = Path.Combine(tmp, "bad");
+            Directory.CreateDirectory(bad);
+            check(!Installer.Install(bad, out err) && File.Exists(Path.Combine(Installer.Dir, "keep-me.txt")) && File.Exists(Installer.Exe),
+                "a broken download changes nothing: " + err);
+            check(!Installer.IsPrivate(Installer.Dir), "a public copy isn't private");
+            File.WriteAllText(Path.Combine(src, Installer.ChannelFile), "private copy for friends\n");
+            check(Installer.IsPrivate(src), "a copy marked private is private");
+
+            if (args.Length > 3 && File.Exists(args[3]))   // a real "latest release" answer from GitHub, with the repo name swapped in
+            {
+                try
+                {
+                    var real = SelfUpdate.Parse(File.ReadAllText(args[3]));
+                    check(real != null && real.Notes.Length > 0, "a real GitHub answer is read: " + (real == null ? "nothing" : real.Version + ", " + real.ZipName));
+                }
+                catch (Exception ex) { check(false, "a real GitHub answer: " + ex.Message); }
+            }
+            if (args.Length > 2 && args[2] == "online")
+            {
+                try
+                {
+                    var live = SelfUpdate.Check();
+                    check(live == null || Bundle.Newer(live.Version, MainForm.AppVersion), "GitHub answers: " + (live == null ? "nothing newer" : live.Version));
+                }
+                catch (Exception ex) { check(false, "GitHub check: " + ex.Message); }
+            }
+            Console.WriteLine(fails == 0 ? "ALL GOOD" : fails + " FAILED");
+            return fails == 0 ? 0 : 1;
+        }
+
         static int ReportTest(string[] args)
         {
             string dir = args[1], account = args[2], user = args[3];

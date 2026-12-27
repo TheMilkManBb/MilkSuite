@@ -1,0 +1,545 @@
+-- MilkTable: one table of players. The player who opens the table is the
+-- host and the referee: other players send their moves to the host, the host
+-- checks each one and passes it on, numbered, to everybody. Every copy starts
+-- from the same seed and applies the same moves, so everyone sees the same game.
+-- Messages are short (the game allows 255 characters) and separated by "~".
+local _, MT = ...
+
+MT.PREFIX = "MilkTable"
+local HEARTBEAT, QUIET_LIMIT, AI_PAUSE = 10, 60, 0.8
+local MAX_BUDGET = 8          -- messages that can go at once; one more each second
+
+-- names -------------------------------------------------------------------
+local function Realm() return (GetNormalizedRealmName and GetNormalizedRealmName()) or "" end
+function MT.Me() return (UnitName("player") or "?") .. "-" .. Realm() end
+local function Norm(n)
+    n = tostring(n or "")
+    if n == "" then return n end
+    n = n:sub(1, 1):upper() .. n:sub(2)
+    if not n:find("-", 1, true) then n = n .. "-" .. Realm() end
+    return n
+end
+function MT.Short(n) return (tostring(n or ""):match("^[^-]+")) end
+function MT.IsComputer(name) return tostring(name):match("^Computer") ~= nil end
+
+-- talking ------------------------------------------------------------------
+local queue, budget, budgetAt = {}, MAX_BUDGET, 0
+
+local function Flush()
+    local now = GetTime()
+    budget = math.min(MAX_BUDGET, budget + (now - budgetAt))
+    budgetAt = now
+    while #queue > 0 and budget >= 1 do
+        local m = table.remove(queue, 1)
+        budget = budget - 1
+        if C_ChatInfo and C_ChatInfo.SendAddonMessage then
+            pcall(C_ChatInfo.SendAddonMessage, MT.PREFIX, m[1], m[2], m[3])
+        end
+    end
+end
+
+local function Put(msg, chan, target)
+    queue[#queue + 1] = { msg, chan, target }
+    Flush()
+end
+
+local function UnitArg(n) return (Ambiguate and Ambiguate(n, "none")) or n end
+local function InMyGroup(n)
+    if not (IsInGroup and IsInGroup()) then return false end
+    local u = UnitArg(n)
+    return (UnitInParty and UnitInParty(u)) or (UnitInRaid and UnitInRaid(u)) and true or false
+end
+local function GroupChannel()
+    -- a group made by the dungeon finder only hears instance chat
+    if LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE)
+       and not IsInGroup(LE_PARTY_CATEGORY_HOME) then
+        return "INSTANCE_CHAT"
+    end
+    return (IsInRaid and IsInRaid()) and "RAID" or "PARTY"
+end
+
+-- To a list of players: once to the group if they're all in it, else whispers.
+local function SendTo(names, ...)
+    local msg = table.concat({ ... }, "~")
+    local list = {}
+    for _, n in ipairs(names) do if n ~= MT.Me() and not MT.IsComputer(n) then list[#list + 1] = n end end
+    if #list == 0 then return end
+    local all = true
+    for _, n in ipairs(list) do if not InMyGroup(n) then all = false end end
+    if all then Put(msg, GroupChannel())
+    else for _, n in ipairs(list) do Put(msg, "WHISPER", n) end end
+end
+local function Whisper(name, ...) Put(table.concat({ ... }, "~"), "WHISPER", name) end
+
+local function Split(msg, n)
+    local out, pos = {}, 1
+    while #out < n - 1 do
+        local a = msg:find("~", pos, true)
+        if not a then break end
+        out[#out + 1] = msg:sub(pos, a - 1)
+        pos = a + 1
+    end
+    out[#out + 1] = msg:sub(pos)
+    return out
+end
+
+-- notices -----------------------------------------------------------------
+function MT.Notice(text)
+    MT.lastNotice = text
+    if print then print("|cff40c0ffMilkTable|r: " .. text) end
+    if MT.OnNotice then MT.OnNotice(text) end
+end
+local function Changed() if MT.Refresh then MT.Refresh() end end
+
+-- the table ---------------------------------------------------------------
+local function T() return MT.table end
+function MT.Game() return T() and MT.Games[T().game] end
+function MT.SeatOf(name)
+    local t = T()
+    if not t then return nil end
+    for i, n in ipairs(t.seats) do if n == name then return i end end
+end
+function MT.MySeat() return MT.SeatOf(MT.Me()) end
+function MT.IsHost() return T() ~= nil and T().host == MT.Me() end
+function MT.Busy() return T() ~= nil and T().status ~= "over" end
+local function Others(t) return t.seats end
+local function SeatList(t) return table.concat(t.seats, ",") end
+local function ParseSeats(s)
+    local list = {}
+    for n in tostring(s):gmatch("[^,]+") do list[#list + 1] = n end
+    return list
+end
+local function Heard(t, name) t.heard[name] = GetTime() end
+
+local function NewTable(id, game, host, status)
+    return { id = id, game = game, host = host, status = status, seats = {}, ai = {}, heard = {},
+        log = {}, buffer = {}, seq = 0, gone = {} }
+end
+
+local function RecordResult(t)
+    local seat = MT.MySeat()
+    if not seat then return end
+    local r = t.state.result
+    local st = MT.db.stats[t.game] or { w = 0, l = 0, d = 0 }
+    MT.db.stats[t.game] = st
+    local won = false
+    for _, w in ipairs(r.winners) do if w == seat then won = true end end
+    if #r.winners == 0 then st.d = st.d + 1; MT.Notice("A draw.")
+    elseif won then st.w = st.w + 1; MT.Notice(#r.winners > 1 and "You share the win!" or "You win!")
+    else
+        st.l = st.l + 1
+        local names = {}
+        for _, w in ipairs(r.winners) do names[#names + 1] = MT.Short(t.seats[w]) end
+        MT.Notice(table.concat(names, " and ") .. " won.")
+    end
+end
+
+local function ApplyMove(t, move)
+    local G = MT.Games[t.game]
+    local seat = G.Turn(t.state)
+    G.Apply(t.state, seat, move)
+    t.seq = t.seq + 1
+    t.lastMove = { seat = seat, move = move }
+    t.aiAt = nil
+    if G.Result(t.state) then
+        t.status = "over"
+        RecordResult(t)
+    end
+end
+
+local function HostApply(t, move)
+    t.log[#t.log + 1] = move
+    ApplyMove(t, move)
+    SendTo(Others(t), "ACT", t.id, t.seq, move)
+    Changed()
+end
+
+local function Begin(t, seed, seats)
+    t.seats, t.seed = seats, seed
+    t.ai = {}
+    for i, n in ipairs(seats) do if MT.IsComputer(n) then t.ai[i] = true end end
+    t.state = MT.Games[t.game].New(seats, seed)
+    t.seq, t.log, t.buffer, t.gone, t.aiAt = 0, {}, {}, {}, nil
+    t.status = "playing"
+    for _, n in ipairs(seats) do Heard(t, n) end
+    Changed()
+end
+
+-- the host ends the game for everybody
+local function EndGame(t, reason)
+    t.status = "over"
+    t.ended = reason
+    SendTo(Others(t), "END", t.id, reason)
+    MT.Notice(reason)
+    Changed()
+end
+
+local function SeatGone(t, seat, why)
+    local name = t.seats[seat]
+    if not name or t.ai[seat] then return end
+    if t.status == "lobby" then
+        table.remove(t.seats, seat)
+        SendTo(Others(t), "SEATS", t.id, t.game, SeatList(t))
+        MT.Notice(MT.Short(name) .. " " .. why .. ".")
+        Changed()
+    elseif t.status == "playing" then
+        t.gone[name] = true
+        if MT.db.aiTesting then
+            t.ai[seat] = true
+            SendTo(Others(t), "SEAT", t.id, seat, "AI")
+            MT.Notice(MT.Short(name) .. " " .. why .. ". A computer plays their seat (testing).")
+            Changed()
+        else
+            EndGame(t, MT.Short(name) .. " " .. why .. ". The game is over.")
+        end
+    end
+end
+
+-- what you can do -----------------------------------------------------------
+function MT.Host(game)
+    if not MT.Games[game] then return false end
+    if T() then MT.Leave(true) end
+    local id = tostring(math.random(100000, 999999))
+    local t = NewTable(id, game, MT.Me(), "lobby")
+    t.seats[1] = MT.Me()
+    MT.table = t
+    Changed()
+    return true
+end
+
+function MT.Invite(name)
+    local t = T()
+    if not (t and MT.IsHost() and t.status == "lobby") then return false end
+    name = Norm(strtrim and strtrim(name) or name)
+    if name == "" or name == MT.Me() then return false end
+    Whisper(name, "INV", t.id, t.game)
+    MT.Notice("Invited " .. MT.Short(name) .. " to " .. MT.Games[t.game].name .. ".")
+    return true
+end
+
+function MT.InviteParty()
+    local t = T()
+    if not (t and MT.IsHost() and t.status == "lobby") then return false end
+    if not (IsInGroup and IsInGroup()) then MT.Notice("You're not in a group.") return false end
+    Put(table.concat({ "INV", t.id, t.game }, "~"), GroupChannel())
+    MT.Notice("Invited your group to " .. MT.Games[t.game].name .. ".")
+    return true
+end
+
+function MT.AcceptInvite()
+    local inv = MT.invite
+    if not inv then return false end
+    MT.invite = nil
+    if T() then MT.Leave(true) end
+    local t = NewTable(inv.id, inv.game, inv.host, "joining")
+    Heard(t, inv.host)
+    MT.table = t
+    Whisper(inv.host, "JOIN", inv.id)
+    Changed()
+    return true
+end
+
+function MT.DeclineInvite()
+    local inv = MT.invite
+    if not inv then return end
+    MT.invite = nil
+    Whisper(inv.host, "NO", inv.id)
+    Changed()
+end
+
+function MT.AddComputer()
+    local t = T()
+    if not (t and MT.IsHost() and t.status == "lobby" and MT.db.aiTesting) then return false end
+    if #t.seats >= MT.Games[t.game].maxP then return false end
+    local n = 1
+    for _, s in ipairs(t.seats) do if MT.IsComputer(s) then n = n + 1 end end
+    t.seats[#t.seats + 1] = "Computer " .. n
+    t.ai[#t.seats] = true
+    SendTo(Others(t), "SEATS", t.id, t.game, SeatList(t))
+    Changed()
+    return true
+end
+
+function MT.RemoveSeat(i)
+    local t = T()
+    if not (t and MT.IsHost() and t.status == "lobby") or i == 1 or not t.seats[i] then return false end
+    local name = t.seats[i]
+    table.remove(t.seats, i)
+    if not MT.IsComputer(name) then Whisper(name, "END", t.id, "The host took you off the table.") end
+    SendTo(Others(t), "SEATS", t.id, t.game, SeatList(t))
+    Changed()
+    return true
+end
+
+function MT.CanStart()
+    local t = T()
+    if not (t and MT.IsHost() and t.status == "lobby") then return false end
+    return #t.seats >= MT.Games[t.game].minP
+end
+
+function MT.Start()
+    local t = T()
+    if not MT.CanStart() then return false end
+    local seed = math.random(1, 2147483000)
+    Begin(t, seed, t.seats)
+    SendTo(Others(t), "START", t.id, t.game, seed, SeatList(t))
+    return true
+end
+
+function MT.CanRematch()
+    local t = T()
+    return t ~= nil and MT.IsHost() and t.status == "over" and t.state ~= nil and next(t.gone) == nil and not t.ended
+end
+
+function MT.Rematch()
+    local t = T()
+    if not MT.CanRematch() then return false end
+    for i in pairs(t.ai) do
+        if not MT.IsComputer(t.seats[i]) then return false end
+    end
+    local seed = math.random(1, 2147483000)
+    Begin(t, seed, t.seats)
+    SendTo(Others(t), "START", t.id, t.game, seed, SeatList(t))
+    return true
+end
+
+function MT.MakeMove(move)
+    local t = T()
+    if not (t and t.status == "playing") then return false end
+    local G, seat = MT.Games[t.game], MT.MySeat()
+    if not (seat and G.Legal(t.state, seat, move)) then return false end
+    if MT.IsHost() then HostApply(t, move)
+    else
+        t.waiting = true
+        Whisper(t.host, "WANT", t.id, t.seq, move)
+    end
+    return true
+end
+
+function MT.Leave(quiet)
+    local t = T()
+    if not t then return end
+    if MT.IsHost() then
+        if t.status ~= "over" then SendTo(Others(t), "END", t.id, MT.Short(MT.Me()) .. " closed the table.") end
+    else
+        Whisper(t.host, "BYE", t.id)
+    end
+    MT.table = nil
+    Changed()
+end
+
+-- what comes in ----------------------------------------------------------
+local H = {}
+local AskFor
+
+function H.INV(sender, f)
+    if MT.Busy() and T().id ~= f[2] then Whisper(sender, "BUSY", f[2]) return end
+    if not MT.Games[f[3]] then return end
+    MT.invite = { id = f[2], game = f[3], host = sender }
+    if MT.ShowInvite then MT.ShowInvite(MT.invite) end
+end
+
+function H.BUSY(sender, f)
+    local t = T()
+    if t and MT.IsHost() and t.id == f[2] then MT.Notice(MT.Short(sender) .. " is busy at another table.") end
+end
+
+function H.NO(sender, f)
+    local t = T()
+    if t and MT.IsHost() and t.id == f[2] then MT.Notice(MT.Short(sender) .. " said no thanks.") end
+end
+
+function H.JOIN(sender, f)
+    local t = T()
+    if not (t and MT.IsHost() and t.id == f[2]) then return end
+    if MT.SeatOf(sender) then return end
+    if t.status ~= "lobby" or #t.seats >= MT.Games[t.game].maxP then Whisper(sender, "FULL", t.id) return end
+    t.seats[#t.seats + 1] = sender
+    Heard(t, sender)
+    SendTo(Others(t), "SEATS", t.id, t.game, SeatList(t))
+    MT.Notice(MT.Short(sender) .. " sat down.")
+    Changed()
+end
+
+function H.FULL(sender, f)
+    local t = T()
+    if t and t.id == f[2] and t.host == sender then
+        MT.table = nil
+        MT.Notice("That table is full, or the game already started.")
+        Changed()
+    end
+end
+
+local function FromHost(sender, f)
+    local t = T()
+    return t and t.id == f[2] and t.host == sender and not MT.IsHost() and t
+end
+
+function H.SEATS(sender, f)
+    local t = FromHost(sender, f)
+    if not t then return end
+    local seats = ParseSeats(f[4])
+    local mine = false
+    for _, n in ipairs(seats) do if n == MT.Me() then mine = true end end
+    if not mine then return end
+    t.seats, t.game, t.status = seats, f[3], "lobby"
+    t.ai = {}
+    for i, n in ipairs(seats) do if MT.IsComputer(n) then t.ai[i] = true end end
+    Changed()
+end
+
+function H.START(sender, f)
+    local t = FromHost(sender, f)
+    if not t then return end
+    local seats = ParseSeats(f[5])
+    local mine = false
+    for _, n in ipairs(seats) do if n == MT.Me() then mine = true end end
+    if not mine or not MT.Games[f[3]] then return end
+    t.game = f[3]
+    Begin(t, tonumber(f[4]), seats)
+end
+
+function H.WANT(sender, f)
+    local t = T()
+    if not (t and MT.IsHost() and t.id == f[2] and t.status == "playing") then return end
+    Heard(t, sender)
+    local seat = MT.SeatOf(sender)
+    local move = f[4]
+    if seat and not t.ai[seat] and MT.Games[t.game].Legal(t.state, seat, move) then HostApply(t, move) end
+end
+
+AskFor = function(t, from)
+    local now = GetTime()
+    if t.askedAt and now - t.askedAt < 2 then return end
+    t.askedAt = now
+    Whisper(t.host, "WHAT", t.id, from)
+end
+
+function H.ACT(sender, f)
+    local t = FromHost(sender, f)
+    if not (t and t.state) then return end
+    local seq = tonumber(f[3])
+    if not seq or seq <= t.seq then return end
+    t.buffer[seq] = f[4]
+    while t.buffer[t.seq + 1] and t.status == "playing" do
+        local move = t.buffer[t.seq + 1]
+        t.buffer[t.seq + 1] = nil
+        ApplyMove(t, move)
+    end
+    t.waiting = false
+    if next(t.buffer) and t.status == "playing" then AskFor(t, t.seq + 1) end
+    Changed()
+end
+
+function H.WHAT(sender, f)
+    local t = T()
+    if not (t and MT.IsHost() and t.id == f[2] and MT.SeatOf(sender)) then return end
+    local from = tonumber(f[3]) or 1
+    for i = from, #t.log do Whisper(sender, "ACT", t.id, i, t.log[i]) end
+end
+
+function H.HB(sender, f)
+    local t = T()
+    if not (t and t.id == f[2]) then return end
+    Heard(t, sender)
+    -- the host's heartbeat says how many moves there are: catch up if behind
+    local seq = tonumber(f[3])
+    if seq and sender == t.host and t.state and t.status == "playing" and seq > t.seq then AskFor(t, t.seq + 1) end
+end
+
+function H.BYE(sender, f)
+    local t = T()
+    if not (t and t.id == f[2]) then return end
+    if MT.IsHost() then
+        local seat = MT.SeatOf(sender)
+        if seat then
+            if t.status == "over" then
+                t.gone[sender] = true
+                MT.Notice(MT.Short(sender) .. " left the table.")
+                Changed()
+            else
+                SeatGone(t, seat, "left")
+            end
+        end
+    end
+end
+
+function H.END(sender, f)
+    local t = FromHost(sender, f)
+    if not t then return end
+    if t.status == "joining" or t.status == "lobby" then MT.table = nil
+    else t.status = "over"; t.ended = f[3] end
+    MT.Notice(f[3] or "The table closed.")
+    Changed()
+end
+
+function H.SEAT(sender, f)
+    local t = FromHost(sender, f)
+    if not t then return end
+    local i = tonumber(f[3])
+    if i and t.seats[i] then t.ai[i] = true; t.gone[t.seats[i]] = true end
+    Changed()
+end
+
+function MT.Receive(prefix, msg, channel, sender)
+    if prefix ~= MT.PREFIX or type(msg) ~= "string" then return end
+    sender = Norm(sender)
+    if sender == MT.Me() then return end
+    local cmd = msg:match("^(%u+)~")
+    local handler = cmd and H[cmd]
+    if not handler then return end
+    local n = (cmd == "START" and 5) or ((cmd == "ACT" or cmd == "WANT" or cmd == "SEATS") and 4) or 3
+    handler(sender, Split(msg, n))
+end
+
+-- heartbeat, quiet players, computer turns ----------------------------------
+local hbAt = 0
+local function Watch()
+    Flush()
+    local t = T()
+    if not t then return end
+    local now = GetTime()
+    -- keeps going after the end, so a player who missed the last move still sees the result
+    if now - hbAt >= HEARTBEAT and (t.status ~= "over" or MT.IsHost()) then
+        hbAt = now
+        if MT.IsHost() then SendTo(Others(t), "HB", t.id, t.seq) else Whisper(t.host, "HB", t.id) end
+    end
+    if t.status == "over" then return end
+    if MT.IsHost() then
+        for i, n in ipairs(t.seats) do
+            if n ~= MT.Me() and not t.ai[i] and now - (t.heard[n] or now) > QUIET_LIMIT then
+                SeatGone(t, i, "went quiet")
+                break
+            end
+        end
+        if t.status == "playing" then
+            local G = MT.Games[t.game]
+            local seat = G.Turn(t.state)
+            if seat and t.ai[seat] then
+                if not t.aiAt then t.aiAt = now + AI_PAUSE
+                elseif now >= t.aiAt then
+                    t.aiAt = nil
+                    local move = G.AI(t.state, seat)
+                    if move and G.Legal(t.state, seat, move) then HostApply(t, move) end
+                end
+            end
+        end
+    elseif now - (t.heard[t.host] or now) > QUIET_LIMIT then
+        if t.status == "joining" or t.status == "lobby" then MT.table = nil else t.status = "over" end
+        MT.Notice("Lost touch with " .. MT.Short(t.host) .. ". The game is over.")
+        Changed()
+    end
+end
+
+local driver = CreateFrame("Frame")
+driver:SetScript("OnUpdate", Watch)
+driver:RegisterEvent("CHAT_MSG_ADDON")
+driver:SetScript("OnEvent", function(_, event, prefix, msg, channel, sender)
+    if event == "CHAT_MSG_ADDON" then MT.Receive(prefix, msg, channel, sender) end
+end)
+
+local oldReady = MT.OnReady
+function MT.OnReady()
+    if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then C_ChatInfo.RegisterAddonMessagePrefix(MT.PREFIX) end
+    if oldReady then oldReady() end
+end

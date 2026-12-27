@@ -68,6 +68,8 @@ every update, split, rename and part being turned off. So:
 | `test_goldticker.lua`, `test_journeyline.lua` | GoldTrail ticker choices, Journey path line thickness and styles |
 | `test_newparts.lua` | OneBagSort and Quest Journal as parts, copying from their test builds, the hidden Extras (title clicked 5 times or `/milk moo`, no tab, movement keys held during a game), text boxes letting go of the keyboard, resize grips |
 | `test_bagsort_part.lua`, `test_journal_part.lua`, `test_arcade_part.lua`, `test_pinball_part.lua` | each new part on its own (run with the part's folder) |
+| `test_finder_part.lua`, `test_finder_list.lua`, `test_finder_seen.lua`, `test_finder_search.lua`, `test_finder_window.lua`, `test_finder_gentle.lua` | Finder: registration and its tab; the background list, combat and loading-screen pauses, Rescan; items you've seen; search order and speed; the window (rows, scrolling, tooltips, Shift-click, tabs, resizing, text size, status line); never more than 20 server asks a second, filling or rescanning |
+| `test_emotes_part.lua`, `test_emotes_list.lua`, `test_emotes_bar.lua`, `test_emotes_wheel.lua`, `test_emotes_edit.lua` (with `emotes_fake.lua`) | Emote bar: registration; the game's emote list and missing emotes; the button, bar and moving it; the wheel's slices, the middle that never emotes, quick clicks and moving in wheel style; Edit, the tab and Reset |
 | `test_upgrade.lua` | plays a session on `baseline/MilkSuite-1.4.0`, then loads its saved files on this version twice; every count must hold |
 
 `mockwow.lua` is a small fake of the WoW API. It loads the core, fires `ADDON_LOADED`, then
@@ -82,6 +84,45 @@ an upgrade run from it in `run-tests.sh`.
 entry and no chat command on purpose: it's an Easter egg. It is in `## X-MilkSuite-Parts` (so
 the updater installs it) and in `Suite.MODULE_ADDONS` with `hidden = true`, but not in
 `Suite.MODULE_ORDER`. The core opens it with `Suite:OpenSecret()`.
+
+## Releases, app install and self-update
+
+- A release is `releases/MilkSuite-<version>.zip` plus its CHANGELOG.md section, pushed to main.
+  `discord-release.yml` posts the zip to Discord; `release.yml` makes the GitHub release `v<version>`
+  with the zip and `SHA256SUMS.txt`, and that release's notes are the changelog section.
+- The app (`SelfUpdate.cs`) reads `releases/latest` of this repo and only accepts
+  `MilkSuite-<version>.zip` from `https://github.com/TheMilkManBb/MilkSuite/releases/download/`, whose
+  SHA-256 matches `SHA256SUMS.txt`, whose app is exactly that version and newer than the running one.
+  It then runs the new exe with `--install-now`.
+- `Installer.cs`: one copy per user in `%LocalAppData%\Programs\MilkSuite Log`, desktop and Start menu
+  shortcuts, uninstall entry under HKCU (`--uninstall`). Data stays in Documents\MilkSuite Logs.
+- A copy for friends that must not take public updates: put `MilkSuite channel.txt` containing
+  `private` next to MilkSuiteLog.exe in that zip. It never checks GitHub by itself.
+- Test: `MilkSuiteLog.exe --apptest <empty folder>` (also run on Windows by build.yml; under mono here).
+
+## The Games tab (the arcade in the app)
+
+The app's **Games** tab runs the arcade's own Lua files, unchanged, so a fix to the addon is a
+fix in the app. `app/ui/games/`:
+
+- `wow.lua`: a small imitation of the WoW interface (frames, textures, text, anchors, keys,
+  mouse, sounds), written in Lua. Each frame it returns one string listing what to draw.
+- `sync.lua`: shares high scores with WoW. It reads an account's `SavedVariables\MilkSuite.lua`
+  by running it in an empty sandbox, merges the scores and the Night of the Undead unlock,
+  and replaces only the `MilkSuite_ArcadeDB = ...` lines. Before handing the file back it reads
+  the result again and refuses if any other variable differs.
+- `games.js`: the Lua 5.1 engine (`vendor/`, wasmoon-lua5.1, MIT) runs the files; WebGL draws.
+  WoW's spell icons and sound numbers get stand-ins (they can't be used outside WoW).
+- `vendor/` is built by `app/games-build` (`npm ci && npm run build`); the result is committed.
+
+The app (`MainForm.Games.cs`) serves the arcade folder that came with it (else an installed
+one) at `https://arcade.milksuite.ui/`, keeps its own copy of the scores in
+`App data\Arcade.lua`, and writes WoW's files only while WoW is closed, only if they haven't
+changed since the page read them, and after a data backup.
+
+Tests: `app/test/test_arcade_runs.lua` (every game on the imitation) and
+`app/test/test_score_sync.lua` run with the others. To see the tab in a browser, serve the
+repository root and open `/app/ui/index.html#games` (the preview pretends to be the app).
 
 ## The desktop app
 

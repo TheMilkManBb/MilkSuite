@@ -87,7 +87,7 @@ local d = db.recipes[9990001]
 check(d and d.d and d.r[1][1] == 6371 and d.r[1][2] == 2 and d.r[2][2] == 3, "Test Draught saved and marked discovered (2x Fire Oil, 3x Glowcap Dust)")
 check(db.reagents[9990002] and db.reagents[9990002][9990001], "its new reagent now lists it too")
 row._scripts.OnEnter(row)
-check(tipHas("^  1x Fire Oil") and tipHas("Recipe: Alchemy") and not tipHas("Amounts show once"), "the potion's tooltip now has amounts and the profession")
+check(tipHas("^  |T.-|t 1x Fire Oil") and tipHas("Recipe: Alchemy") and not tipHas("Amounts show once"), "the potion's tooltip now has amounts and the profession")
 check(tipHas("You know this recipe"), "...and says you know it")
 
 -- 4. a recipe item's tooltip teaches a recipe
@@ -124,7 +124,7 @@ check(panel.title:GetText() == "Discovered recipes" and #ns.DiscoveredList() == 
 local drow = rowFor(9990001)
 check(drow ~= nil, "Test Draught is a row in it")
 drow._scripts.OnEnter(drow)
-check(tipHas("^  2x Fire Oil") and tipHas("3x Glowcap Dust"), "pointing at a discovered recipe shows it whole")
+check(tipHas("^  |T.-|t 2x Fire Oil") and tipHas("3x Glowcap Dust"), "pointing at a discovered recipe shows it whole")
 
 -- 6. saved-data safeguard counts whole recipes
 local n = Suite:CountData("MilkSuite_WhatsitDB")

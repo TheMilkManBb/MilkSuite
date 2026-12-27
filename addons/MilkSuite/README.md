@@ -18,6 +18,10 @@ parts that are each their own addon, so each one can be turned on or off in the 
 - **Quest Journal**: your quests in a pixel-art book. Sort them by level, zone, XP or gold, see
   each quest's rewards, track one by clicking it (the on-screen tracker follows the book's
   order), and keep a history of every quest you hand in.
+- **Finder**: search every item in the game by name, with each item's picture and real
+  tooltip; Shift-click to link it. The full item list fills itself quietly while you play.
+- **Emote bar**: a small button you can drag anywhere that opens your favourite emotes, with
+  a picture for each, as a bar or a press-and-hold wheel.
 
 They share one settings window (`/milk`) with a tab for each:
 
@@ -34,6 +38,8 @@ They share one settings window (`/milk`) with a tab for each:
 | GoldTrail | Its own Summary / Graph / Notes / History / Settings sub-tabs, the same as the old GoldTrail window, plus a character picker |
 | OneBagSort | Bag buttons, sort order, stacks, junk and free slots, and the OneBagSort window |
 | Quest Journal | Item rewards, tracker sorting, click-to-track, lock, and the Open button |
+| Finder | Only items I've seen, how far the item list has got, Rescan, and the Open button |
+| Emote bar | Show the emote button, its look (bar or wheel), and Open Edit |
 | Debug | Debug logging, status of every module, a log you can copy, reload, reset all settings |
 
 ## Install
@@ -96,6 +102,8 @@ your gold history, journey, triggers and the rest are there when you turn it bac
 | `/mb` or `/memeboard` | MemeBoard tab. `/mb play <word>` fires your slash triggers (works in macros), `/mb sound <file>`, `/mb list`, `/mb kill` kill switch, `/mb stop` stop what's playing |
 | `/gold` (or `/goldtrail`, `/gtrail`) | GoldTrail tab. `/gold graph`, `notes`, `history`, `settings`, `/gold note <text>`, `/gold stats`, `/gold ticker`, `/gold on`/`off` |
 | `/ft` (or `/tune`, `/frametune`) | FrameTune tab. `/ft hud` overlay on/off, `/ft auto [on\|off]`, `/ft target 75` (sets the game's frame cap too), `/ft headroom` runs the headroom test, `/ft hz 480` your monitor's refresh rate, `/ft restore` undoes everything auto changed, `/ft advice`, `/ft get <cvar>`, `/ft set <cvar> <value>` |
+| `/find` or `/finder` | Open or close the Finder window. `/find copper` opens it searching for "copper". A key can open it too: Key Bindings, AddOns, Open Finder |
+| `/emotes` or `/emotebar` | Emote bar tab. `/emotes edit` chooses your emotes, their order, bar or wheel |
 | `/whatsit` or `/wsit` | Whatsit4 tab. `/whatsit scan` scans the open profession window, `/whatsit clear` forgets scanned data (asks first) |
 
 All the old chat commands still work. One change: `/milkman` used to belong to both

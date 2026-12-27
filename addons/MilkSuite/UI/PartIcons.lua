@@ -12,4 +12,6 @@ Suite.PART_ICONS = { file = "Interface\\AddOns\\MilkSuite\\Media\\Parts",
     frametune = { 0.500000, 0.562500, 0, 1 },
     bagsort = { 0.562500, 0.625000, 0, 1 },
     journal = { 0.625000, 0.687500, 0, 1 },
+    finder = { 0.687500, 0.750000, 0, 1 },
+    emotes = { 0.750000, 0.812500, 0, 1 },
 }

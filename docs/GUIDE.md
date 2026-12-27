@@ -116,9 +116,9 @@ everything is back. The app remembers your choice for every update.
 1. Exit WoW.
 2. Open `World of Warcraft\_forever_\Interface\AddOns\`. Create the `AddOns` folder if it
    doesn't exist.
-3. Open the `AddOns` folder in the download and copy **all nine folders** inside it into WoW's `AddOns`:
-   `MilkSuite`, `MilkSuite_Threat`, `MilkSuite_Buffer`, `MilkSuite_Manager`, `MilkSuite_Journey`,
-   `MilkSuite_MemeBoard`, `MilkSuite_GoldTrail`, `MilkSuite_Whatsit`, `MilkSuite_FrameTune`.
+3. Open the `AddOns` folder in the download and copy **every folder** inside it into WoW's
+   `AddOns` (they all start with `MilkSuite`: `MilkSuite`, `MilkSuite_Threat`, `MilkSuite_GoldTrail`,
+   `MilkSuite_Finder` and the rest).
 4. The result must be `AddOns\MilkSuite\MilkSuite.toc`, **not**
    `AddOns\AddOns\MilkSuite\MilkSuite.toc`. An extra folder level means WoW won't see it.
 5. If you're replacing an older MilkSuite by hand, delete the old `MilkSuite` and
@@ -181,6 +181,9 @@ option shows what it does. Some quick starts:
   To keep an eye on your gold while you play, tick **Mini ticker on screen** in GoldTrail's
   **Settings**. Right-click the ticker to switch between profit or loss for the period, gold per
   hour, and gold you have.
+  Items you've sold on the Auction House (on any of your characters) show **Last sold on AH**
+  in their tooltip, with the day it sold, the price each after the Auction House's cut, and
+  which character sold it. **Settings** turns the line off, or just its date or character.
 - **FrameTune** (`/ft`):
   1. **Headroom** tab: type your monitor's refresh rate (for example `144`) and press Enter.
      Leave **Keep the game's frame cap matched to my target** on.
@@ -194,10 +197,21 @@ option shows what it does. Some quick starts:
 - **Milkman's Journey** (`/mmj`): works out of the box. Under **Path line** on its tab, pick
   the line's thickness and style: solid, dotted, or gradient (old steps blue, new steps green).
 - **Whatsit4** (`/whatsit`): hold Shift over a reagent to see what it makes; a panel lists
-  every recipe. Point at a recipe in that panel to see the whole recipe and how many of each
+  every recipe, each with its item's picture. Drag the panel's bottom-right corner to make it
+  bigger (taller shows more recipes), and use **A-** / **A+** at its top for the text size. Point at a recipe in that panel to see the whole recipe and how many of each
   reagent you have. Open your profession windows now and then: Whatsit4 saves their recipes,
   and recipes it didn't know show under **Discovered recipes** on its tab. To share those with
   everyone, click **Share recipes** in the MilkSuite Log app.
+- **Finder** (`/find`): type part of an item's name; point at a result for its tooltip,
+  Shift-click to link it. To open it with a key: Game Menu, **Key Bindings**, **AddOns**,
+  **Open Finder**. The full item list fills itself while you play (the window's bottom line
+  says how far it is); until then, results show what it has so far. Tick **Only items I've
+  seen** to search just your own items. **Rescan** on its tab checks every item again.
+- **Emote bar** (`/emotes`): the small button starts near the bottom middle of your screen;
+  drag it where you like. Click it, then an emote. Click **Edit** on the bar to choose your
+  emotes, put them in order, and pick **Bar** or **Wheel**. In wheel style, hold the mouse
+  button down on the emote button, move toward an emote and let go (let go in the middle to
+  close); Shift-drag or right-drag moves the button.
 - **Threat Callouts, Buffer, MilkMan-ager:** they work out of the box. Their tabs hold their
   options.
 

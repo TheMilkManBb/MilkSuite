@@ -87,7 +87,9 @@ namespace MilkSuiteLog
         CoreWebView2Environment env;
         static readonly HttpClient http = new HttpClient(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false }) { Timeout = TimeSpan.FromMinutes(10) };
         readonly Control parent;
-        readonly WebView2 view = new WebView2 { Dock = DockStyle.Fill, Visible = false };
+        // not docked: docked to fill, it would only get what the classic toolbars leave, and they'd show
+        // above it. It covers the whole window inside the frame's edge instead.
+        readonly WebView2 view = new WebView2 { Dock = DockStyle.None, Anchor = AnchorStyles.Top | AnchorStyles.Left, Visible = false };
         readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
         public bool Ready { get; private set; }
         public string Error { get; private set; }
@@ -104,6 +106,9 @@ namespace MilkSuiteLog
                 CoreWebView2Environment.SetLoaderDllFolderPath(loader);
                 env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Embedded.Root, "WebView2"));
                 parent.Controls.Add(view);
+                Fit();
+                parent.Layout += (ls, le) => Fit();
+                parent.Resize += (ls, le) => Fit();
                 view.BringToFront();
                 await view.EnsureCoreWebView2Async(env);
                 var core = view.CoreWebView2;
@@ -116,6 +121,7 @@ namespace MilkSuiteLog
                 core.WebMessageReceived += OnMessage;
                 core.AddWebResourceRequestedFilter("https://" + ConverterHost + "/*", CoreWebView2WebResourceContext.All);
                 core.WebResourceRequested += PassToConverter;
+                core.WebResourceRequested += ServeFile;
                 // links open in the real browser
                 core.NewWindowRequested += (s, e) => { e.Handled = true; Open(e.Uri); };
                 core.NavigationStarting += (s, e) =>
@@ -138,6 +144,8 @@ namespace MilkSuiteLog
 
         async void PassToConverter(object s, CoreWebView2WebResourceRequestedEventArgs e)
         {
+            Uri asked;
+            if (!Uri.TryCreate(e.Request.Uri, UriKind.Absolute, out asked) || !asked.Host.Equals(ConverterHost, StringComparison.OrdinalIgnoreCase)) return;
             string target = ConverterUrl == null ? null : ConverterUrl();
             if (target == null) { e.Response = env.CreateWebResourceResponse(null, 503, "Not running", ""); return; }
             var deferral = e.GetDeferral();
@@ -179,6 +187,15 @@ namespace MilkSuiteLog
                 try { System.Diagnostics.Process.Start(url); } catch { }
         }
 
+        // the visible inside of the window, less its edge (not DisplayRectangle: with the classic
+        // toolbars underneath, that can be wider than the window and push the page off the right)
+        void Fit()
+        {
+            var pad = parent.Padding;
+            var size = parent.ClientSize;
+            view.Bounds = new System.Drawing.Rectangle(pad.Left, pad.Top, Math.Max(0, size.Width - pad.Horizontal), Math.Max(0, size.Height - pad.Vertical));
+        }
+
         public bool Showing { get { return Ready && view.Visible; } }
         public void Show() { if (!Ready) return; view.Visible = true; view.BringToFront(); }
         public void Hide() { view.Visible = false; }
@@ -201,6 +218,52 @@ namespace MilkSuiteLog
         }
 
         /// <summary>Sends { type, ...fields } to the page.</summary>
+        /// <summary>Serves a folder at https://host/ (the arcade's files on the Games tab). The app answers
+        /// these itself, rather than with a folder mapping, so it can say the page may read them: a
+        /// mapped folder on another address sends no such header and the page's reads fail.</summary>
+        public void ServeFolder(string host, string folder)
+        {
+            if (!Ready || view.CoreWebView2 == null) return;
+            bool first;
+            lock (served) { first = !served.ContainsKey(host); served[host] = Path.GetFullPath(folder); }
+            if (!first) return;
+            view.CoreWebView2.AddWebResourceRequestedFilter("https://" + host + "/*", CoreWebView2WebResourceContext.All);
+        }
+
+        readonly Dictionary<string, string> served = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        static readonly Dictionary<string, string> FileTypes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
+            { ".lua", "text/plain; charset=utf-8" }, { ".toc", "text/plain; charset=utf-8" }, { ".txt", "text/plain; charset=utf-8" },
+            { ".xml", "text/xml" }, { ".mp3", "audio/mpeg" }, { ".ogg", "audio/ogg" }, { ".wav", "audio/wav" },
+            { ".png", "image/png" }, { ".jpg", "image/jpeg" }, { ".tga", "application/octet-stream" }, { ".blp", "application/octet-stream" } };
+
+        void ServeFile(object s, CoreWebView2WebResourceRequestedEventArgs e)
+        {
+            Uri uri;
+            if (!Uri.TryCreate(e.Request.Uri, UriKind.Absolute, out uri)) return;
+            string root;
+            lock (served) { if (!served.TryGetValue(uri.Host, out root)) return; }
+            const string allow = "Access-Control-Allow-Origin: *\r\nCache-Control: no-cache\r\n";
+            try
+            {
+                string rel = Uri.UnescapeDataString(uri.AbsolutePath).TrimStart('/').Replace('/', Path.DirectorySeparatorChar);
+                string file = Path.GetFullPath(Path.Combine(root, rel));
+                string inside = root.EndsWith(Path.DirectorySeparatorChar.ToString()) ? root : root + Path.DirectorySeparatorChar;
+                if (!file.StartsWith(inside, StringComparison.OrdinalIgnoreCase) || !File.Exists(file))
+                {
+                    e.Response = env.CreateWebResourceResponse(null, 404, "Not found", allow);
+                    return;
+                }
+                string type;
+                if (!FileTypes.TryGetValue(Path.GetExtension(file), out type)) type = "application/octet-stream";
+                e.Response = env.CreateWebResourceResponse(new MemoryStream(File.ReadAllBytes(file)), 200, "OK", allow + "Content-Type: " + type);
+            }
+            catch (Exception ex)
+            {
+                e.Response = env.CreateWebResourceResponse(new MemoryStream(Encoding.UTF8.GetBytes(ex.Message)), 500, "Error", allow + "Content-Type: text/plain");
+            }
+        }
+
         public void Post(string type, object fields = null)
         {
             if (!Ready || view.CoreWebView2 == null) return;

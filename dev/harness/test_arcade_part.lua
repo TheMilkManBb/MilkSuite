@@ -125,8 +125,8 @@ Run(2)
 local _, _, _, _, _, w2 = A.Rocket._State()
 check(w2 == 2, "clearing the rocks brings the next wave")
 
--- the games are a fixed size: no resize grip
-check(not win.grip and not win.resizeGrip, "no resize grip on the games")
+-- since 2.4.1 the window can be resized from its corner
+check(win.grip ~= nil, "a resize grip on the games")
 
 -- scores screen and menu
 win.scores._scripts.OnClick(win.scores)

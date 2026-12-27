@@ -225,6 +225,8 @@ namespace MilkSuiteLog
             { "MilkSuite_WhatsitDB", "Whatsit recipes" },
             { "MilkSuite_FrameTuneDB", "FrameTune profiles and change history" },
             { "MilkSuite_JournalDB", "Quest Journal history" },
+            { "MilkSuite_FinderDB", "Finder's item names and seen items" },
+            { "MilkSuite_EmotesDB", "Emote bar's chosen emotes" },
             { "MilkSuite_ArcadeDB", "Extras high scores" },
         };
 
@@ -286,6 +288,13 @@ namespace MilkSuiteLog
                         n += Len(c.Get("history"));
                 res["MilkSuite_JournalDB"] = n;
             }
+            if (vars.TryGetValue("MilkSuite_FinderDB", out v) && v is LuaTable)
+            {
+                var t = (LuaTable)v;
+                res["MilkSuite_FinderDB"] = Keys(t.Get("names")) + Keys(t.Get("seen"));
+            }
+            if (vars.TryGetValue("MilkSuite_EmotesDB", out v) && v is LuaTable)
+                res["MilkSuite_EmotesDB"] = Len(((LuaTable)v).Get("chosen"));
             if (vars.TryGetValue("MilkSuite_ArcadeDB", out v) && v is LuaTable)
             {
                 long n = 0;

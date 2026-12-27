@@ -1,0 +1,42 @@
+# Publishes a GitHub release for each new MilkSuite-<version>.zip pushed to releases/ on main, with
+# SHA256SUMS.txt beside it. The MilkSuite Log app updates itself from these: it only takes a zip from
+# this repo's release downloads whose fingerprint matches SHA256SUMS.txt, and never an older version.
+# The release is made with the workflow's own token, so it doesn't post to Discord a second time
+# (discord-release.yml already posts the zip pushed to releases/).
+name: Publish release for app updates
+
+on:
+  push:
+    branches: [main]
+    paths: ["releases/MilkSuite-*.zip"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          newest="$(ls releases/MilkSuite-[0-9]*.zip | sed -E 's/.*MilkSuite-([0-9]+\.[0-9]+\.[0-9]+)\.zip/\1/' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)"
+          [ -n "$newest" ] || { echo "No MilkSuite-<version>.zip in releases/"; exit 0; }
+          tag="v$newest"
+          if gh release view "$tag" --repo "$REPO" > /dev/null 2>&1; then echo "$tag is already released."; exit 0; fi
+          zip="releases/MilkSuite-$newest.zip"
+          (cd releases && sha256sum "MilkSuite-$newest.zip") > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          # what's new: that version's section of CHANGELOG.md
+          awk -v v="## $newest" '$0 == v {on=1; next} on && /^## / {exit} on {print}' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "MilkSuite $newest" > notes.md
+          gh release create "$tag" "$zip" SHA256SUMS.txt --repo "$REPO" --title "MilkSuite $newest" --notes-file notes.md --target "$GITHUB_SHA"

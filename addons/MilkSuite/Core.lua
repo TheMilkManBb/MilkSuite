@@ -16,14 +16,14 @@ _G.MilkSuite = Suite
 
 Suite.NAME    = ADDON_NAME
 Suite.TITLE   = "MilkSuite"
-Suite.VERSION = "2.3.0"
+Suite.VERSION = "2.4.3"
 
 Suite.modules = {}   -- [key] = the module's private namespace table
 Suite.log     = {}   -- debug log lines, oldest first
 Suite.errors  = {}   -- [source] = number of errors caught
 
 -- Order of the module tabs in the window.
-Suite.MODULE_ORDER = { "threat", "buffer", "manager", "journey", "meme", "gold", "whatsit", "frametune", "bagsort", "journal" }
+Suite.MODULE_ORDER = { "threat", "buffer", "manager", "journey", "meme", "gold", "whatsit", "frametune", "bagsort", "journal", "finder", "emotes" }
 
 -- Pictures that ship with MilkSuite in Media\MemeBoard\Images: they pop up
 -- over a tab when you point at it, and MemeBoard gets them in its library.
@@ -43,6 +43,8 @@ Suite.MODULE_ADDONS = {
     frametune = { addon = "MilkSuite_FrameTune", title = "FrameTune",       icon = "Interface\\Icons\\INV_Gizmo_02", slash = { "/ft", "/tune", "/frametune" }, about = "FPS monitor, graphics tips and auto tuning." },
     bagsort = { addon = "MilkSuite_BagSort",   title = "OneBagSort",        icon = "Interface\\Icons\\INV_Misc_Bag_08", slash = { "/obs", "/bagsort" }, about = "Sorts one bag at a time, with a button on each bag." },
     journal = { addon = "MilkSuite_Journal",   title = "Quest Journal",     icon = "Interface\\Icons\\INV_Misc_Book_09", slash = { "/journal", "/qj", "/questjournal" }, about = "A pixel-art quest book: sort quests, see rewards, history." },
+    finder  = { addon = "MilkSuite_Finder",    title = "Finder",            icon = "Interface\\Icons\\INV_Misc_Spyglass_03", slash = { "/find", "/finder" }, about = "Search every item in the game, with real tooltips." },
+    emotes  = { addon = "MilkSuite_Emotes",    title = "Emote bar",         icon = "Interface\\Icons\\Spell_Holy_Silence", slash = { "/emotes", "/emotebar" }, about = "A small button with your favourite emotes, as a bar or a wheel." },
     -- not in MODULE_ORDER on purpose: no tab, no list entry, no command (the Easter egg)
     arcade  = { addon = "MilkSuite_Arcade",    title = "Extras",            icon = "Interface\\Icons\\INV_Drink_Milk_01", hidden = true },
 }
@@ -462,6 +464,10 @@ Suite.DATA = {
           end
           return n
       end, paths = { "chars", "backup", "xp" } },
+    { var = "MilkSuite_FinderDB",      module = "finder",  what = "Finder's item names and the items you've seen",
+      count = function(t) return Keys(t.names) + Keys(t.seen) end, paths = { "names", "kinds", "seen" } },
+    { var = "MilkSuite_EmotesDB",      module = "emotes",  what = "Emote bar's chosen emotes",
+      count = function(t) return Len(t.chosen) end, paths = { "chosen" } },
     { var = "MilkSuite_ArcadeDB",      module = "arcade",  what = "Extras high scores",
       count = function(t)
           local n = 0

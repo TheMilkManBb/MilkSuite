@@ -17,12 +17,13 @@
   <div class="frost"></div>
   <div class="brand">
     <img src="img/icon_core.png" alt="">
-    <div><b>MilkSuite</b><small id="ver">2.3.0</small></div>
+    <div><b>MilkSuite</b><small id="ver">2.4.3</small></div>
   </div>
   <nav id="nav">
     <button data-page="log" class="on">Log</button>
     <button data-page="parts">Parts</button>
     <button data-page="meme">MemeBoard</button>
+    <button data-page="games">Games</button>
     <button data-page="backups">Backups</button>
     <button data-page="updates">Updates</button>
   </nav>
@@ -160,6 +161,15 @@
         pictures are kept, and the old version is backed up first.</p>
       </div>
       <div class="panel card">
+        <h2>MilkSuite Log app</h2>
+        <div class="stat" id="appInfo"></div>
+        <div class="row">
+          <button class="btn primary" data-cmd="appUpdate">Check for updates</button>
+          <button class="btn" data-cmd="appInstall" id="appInstallBtn" hidden>Install on this PC</button>
+        </div>
+        <p class="muted">Updates come from MilkSuite's GitHub page: you see what's new and say yes first. Your settings and data are kept.</p>
+      </div>
+      <div class="panel card">
         <h2>Other addons</h2>
         <p>Install any other addon from its .zip or folder.</p>
         <div class="row">
@@ -179,11 +189,26 @@
     </div>
   </section>
 
+  <!-- GAMES -->
+  <section class="page" id="page-games">
+    <div class="games-wrap">
+      <canvas id="gameCanvas"></canvas>
+      <div class="games-msg" id="gamesMsg">Loading the arcade...</div>
+      <button class="btn games-open" id="gamesOpen" hidden>Open the arcade</button>
+    </div>
+    <div class="games-bar">
+      <label>Name on your scores <input id="gamesName" type="text" maxlength="60" spellcheck="false"></label>
+      <span class="muted" id="gamesNote">High scores are shared with the arcade in WoW.</span>
+    </div>
+  </section>
+
   <footer class="status">
     <span id="status"></span><span class="grow"></span><span id="counts"></span>
   </footer>
 </main>
 <div class="drop-hint" id="dropHint">Drop to install</div>
+<script src="games/vendor/lua-engine.js"></script>
+<script src="games/games.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

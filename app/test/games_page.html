@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- For checking the Games tab in a plain browser: serve the repository root and open
+     /app/test/games_page.html. It runs the addon's arcade straight from addons/. -->
+<html><head><meta charset="utf-8"><base href="/app/ui/">
+<style>html,body{margin:0;height:100%;background:#111} canvas{width:100%;height:100%;display:block;outline:none}</style>
+<script src="games/vendor/lua-engine.js"></script><script src="games/games.js"></script></head>
+<body><canvas id="c"></canvas>
+<script>
+window.saved = []; window.writes = []; window.statuses = [];
+const q = new URLSearchParams(location.search);
+Games.start({
+  canvas: document.getElementById("c"), base: "/addons/MilkSuite_Arcade/",
+  app: window.APP || "", files: window.FILES || [], name: "Milkman", realm: "TestRealm", wowRunning: q.get("wow") === "1",
+  onSave: t => saved.push(t), onWrite: f => writes.push(f), onStatus: s => statuses.push(s),
+}).then(() => document.title = "ready", e => document.title = "ERR " + e);
+</script></body></html>

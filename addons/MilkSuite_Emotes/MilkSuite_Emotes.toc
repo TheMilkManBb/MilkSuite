@@ -1,0 +1,19 @@
+## Interface: 16001
+## Title: |cffffffffMilk|r|cff40c0ffSuite|r Emote bar
+## Notes: A small button you can drag anywhere that opens your favourite emotes, as a bar or a wheel. Part of MilkSuite (/milk).
+## X-MilkSuite-About: A small button with your favourite emotes, as a bar or a wheel.
+## Author: MilkMan
+## Version: 2.4.3
+## IconTexture: Interface\Icons\Spell_Holy_Silence
+## Group: MilkSuite
+## Dependencies: MilkSuite
+## X-MilkSuite-Module: emotes
+## X-MilkSuite-Data: kept by the MilkSuite core addon (see its Core.lua, DATA). Never declare SavedVariables here.
+
+EmoteBar.lua
+EmoteIcons.lua
+Emotes.lua
+Button.lua
+Wheel.lua
+Edit.lua
+Suite.lua

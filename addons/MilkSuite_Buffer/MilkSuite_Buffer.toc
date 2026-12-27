@@ -3,7 +3,7 @@
 ## Notes: Watches group buffs and debuffs and asks the right player to fix them. Part of MilkSuite (/milk).
 ## X-MilkSuite-About: Asks the right player to fix missing buffs and debuffs.
 ## Author: MilkMan
-## Version: 2.3.0
+## Version: 2.4.3
 ## IconTexture: Interface\Icons\Ability_Warrior_BattleShout
 ## Group: MilkSuite
 ## Dependencies: MilkSuite

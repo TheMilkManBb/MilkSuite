@@ -153,7 +153,7 @@ namespace MilkSuiteLog
             var addons = Updater.FindAddOns(watched);
             string text = addons.Count == 0 ? "Couldn't find your WoW AddOns folder yet. Use \"WoW folder...\" at the bottom left." :
                 string.Join("\n", addons.Select(a => a.Label + ": " + (a.Installed != null ? "MilkSuite " + a.Installed : "no MilkSuite yet")));
-            web.Post("installs", new { text, bundled = Bundle.AddOnsVersion });
+            web.Post("installs", new { text, bundled = Bundle.AddOnsVersion, app = AppVersion, installed = Installer.RunningInstalled, privateCopy = Installer.ThisIsPrivate });
             string data = string.Join("\n", watched.Select(w =>
             {
                 var last = DataBackup.List(dataBackupDir, w).FirstOrDefault();
@@ -176,7 +176,7 @@ namespace MilkSuiteLog
         // ------------------------------------------------------------------
         static readonly string[] PartOrder = {
             "MilkSuite", "MilkSuite_Threat", "MilkSuite_Buffer", "MilkSuite_Manager", "MilkSuite_Journey", "MilkSuite_MemeBoard",
-            "MilkSuite_GoldTrail", "MilkSuite_Whatsit", "MilkSuite_FrameTune", "MilkSuite_BagSort", "MilkSuite_Journal" };
+            "MilkSuite_GoldTrail", "MilkSuite_Whatsit", "MilkSuite_FrameTune", "MilkSuite_BagSort", "MilkSuite_Journal", "MilkSuite_Finder", "MilkSuite_Emotes" };
 
         sealed class PartInfo
         {
@@ -320,6 +320,8 @@ namespace MilkSuiteLog
                 case "rollBack": RollBack(); WebParts(); break;
                 case "openAddonBackups": OpenFolder(backupDir); break;
                 case "installBundled": if (Bundle.AddOns != null) InstallFrom(Bundle.AddOns); break;
+                case "appUpdate": CheckAppUpdate(true); break;
+                case "appInstall": InstallThisApp(); break;
                 case "installZip": PickAndInstall(false); WebParts(); break;
                 case "installFolder": PickAndInstall(true); WebParts(); break;
                 case "otherZip": PickAndInstallOther(false); break;
@@ -327,6 +329,10 @@ namespace MilkSuiteLog
                 case "copyOldMeme": CopyOldMemeBoard(true); break;
                 case "report": ReportOnGitHub(); break;
                 case "shareRecipes": ShareRecipes(); break;
+                case "gamesOpen": GamesOpen(); break;
+                case "gamesSave": GamesSave(WebUi.Str(m, "text")); break;
+                case "gamesWrite": GamesWrite(WebUi.List(m, "keys"), WebUi.List(m, "texts")); break;
+                case "gamesName": GamesName(WebUi.Str(m, "name")); break;
                 case "drop": if (files.Length > 0) BeginInvoke((Action)(() => InstallFrom(files[0]))); break;
             }
         }

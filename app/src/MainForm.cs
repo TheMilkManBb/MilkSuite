@@ -13,7 +13,7 @@ namespace MilkSuiteLog
     public sealed partial class MainForm : Form
     {
         public const string AppName = "MilkSuite Log";
-        public static readonly string AppVersion = "2.3.0";
+        public static readonly string AppVersion = "2.4.3";
         public static string OnlyWow;
 
         readonly string logsDir, dataDir, archiveDir, backupDir, settingsFile;
@@ -152,6 +152,10 @@ namespace MilkSuiteLog
             updateMenu.Items.Add("Install another addon from a folder...", null, (s, e) => PickAndInstallOther(true));
             updateMenu.Items.Add(new ToolStripSeparator());
             updateMenu.Items.Add("Go back to a backup...", null, (s, e) => RollBack());
+            updateMenu.Items.Add(new ToolStripSeparator());
+            updateMenu.Items.Add("Check for a newer MilkSuite Log...", null, (s, e) => CheckAppUpdate(true));
+            if (!Installer.RunningInstalled)
+                updateMenu.Items.Add("Install this app on this PC (shortcuts)...", null, (s, e) => InstallThisApp());
             updateMenu.Items.Add("Open backups folder", null, (s, e) => OpenFolder(backupDir));
             updateMenu.Items.Add(new ToolStripSeparator());
             updateMenu.Items.Add("Copy my files from the old MemeBoard / GoldTrail addons", null, (s, e) => CopyOldMemeBoard(true));
@@ -409,6 +413,7 @@ namespace MilkSuiteLog
             WebWatch();
             Collect(true);
             OfferBundled();
+            StartAppCheck();
         }
 
         void Poke() { debounce.Stop(); debounce.Start(); }
@@ -1080,6 +1085,20 @@ namespace MilkSuiteLog
                 string version = Updater.StagedVersion(staged);
                 var targets = ChooseTargets(addons, version);
                 if (targets.Count == 0) { SkipBundled(source, version); return; }
+                // never go backwards without asking: an older copy would undo fixes made since
+                var newer = targets.Where(a => Bundle.Newer(a.Installed, version)).ToList();
+                if (newer.Count > 0)
+                {
+                    string list = string.Join("\n", newer.Select(a => "  " + a.Label + ": MilkSuite " + a.Installed));
+                    if (MessageBox.Show(this, "That's MilkSuite " + version + ", older than what you have:\n" + list + "\n\n" +
+                            "Installing it would go back to the older version and undo the fixes made since.\n\n" +
+                            "Go back to " + version + " anyway?", AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                    {
+                        SetStatus("Not installed: you already have a newer MilkSuite than " + version + ".");
+                        if (source == Bundle.AddOns) { settings.SkippedAddon = version; settings.Save(settingsFile); }
+                        return;
+                    }
+                }
 
                 string where = string.Join("\n", targets.Select(a => "  " + a.Label + (a.Installed != null ? "  (now " + a.Installed + ")" : "  (not installed yet)")));
                 if (MessageBox.Show(this, "Install MilkSuite " + version + " into:\n" + where + "\n\n" +
@@ -1112,6 +1131,7 @@ namespace MilkSuiteLog
                 MessageBox.Show(this, string.Join("\n", lines) + (allOk ? "\n\nStart WoW and you're on the new version." : ""),
                     AppName, MessageBoxButtons.OK, allOk ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
                 WebParts();
+                if (allOk && source != Bundle.AddOns) RefreshBundled(staged, version);
                 if (allOk) CopyOldMemeBoard(false, targets);
                 if (allOk) OfferAppUpdate(staged);
             }
@@ -1273,13 +1293,15 @@ namespace MilkSuiteLog
             catch { return false; }
         }
 
-        public static void Set(bool on)
+        public static void Set(bool on) { Set(on, Application.ExecutablePath); }
+
+        public static void Set(bool on, string exe)
         {
             try
             {
                 using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey))
                 {
-                    if (on) k.SetValue(MainForm.AppName, "\"" + Application.ExecutablePath + "\" --tray");
+                    if (on) k.SetValue(MainForm.AppName, "\"" + exe + "\" --tray");
                     else k.DeleteValue(MainForm.AppName, false);
                 }
             }

@@ -14,13 +14,15 @@ namespace MilkSuiteLog
     {
         public const string Repo = "TheMilkManBb/MilkSuite";
         public const string Template = "bug_report.yml";
-        // GitHub refuses very long links; stay well under its limit.
-        public const int MaxUrl = 6500;
+        // GitHub refuses very long links, and when the browser isn't signed in it packs the whole link into
+        // its sign-in address: measured that way, 3,456 characters arrived intact and 4,446 failed. So 3000.
+        public const int MaxUrl = 3000;
 
         public static readonly string[] Parts =
         {
             "Not sure", "General / the MilkSuite window", "Threat Callouts", "MilkMan's Buffer", "MilkMan-ager",
             "Milkman's Journey", "MemeBoard", "GoldTrail", "Whatsit4", "FrameTune",
+            "OneBagSort", "Quest Journal", "Finder", "Emote bar", "Games (the arcade)",
             "MilkSuite Log desktop app", "Installing or updating"
         };
 

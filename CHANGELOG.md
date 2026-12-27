@@ -4,6 +4,102 @@ From 2.0.0 the addons and the MilkSuite Log app share one version number and com
 Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
 
+## 2.4.3
+
+- **Finder: the item list fills all the way.** It used to stall at about 10%: it asked the game
+  for names one way and listened for the answer on the wrong channel. It now hears both kinds
+  of answer, picks up names that arrive without any answer, and asks again for the ones that
+  never come. Items the game says don't exist are left alone after two tries.
+- **Finder: a progress bar** on its page, with how many names it has, how many are left and
+  about how long it will take. It pauses (grey) while you fight and turns green when done.
+- The **Enabled** box is gone from Finder and Quest Journal, where it did nothing (both are
+  always on).
+- With many parts installed, the Debug page's part list has its own scroll area instead of
+  running over the log, and the General and All addons pages fit the window.
+- **The app installs itself.** Run MilkSuiteLog.exe from a new download and it offers to
+  install itself in your own Programs folder (no admin needed), with desktop and Start menu
+  shortcuts and an entry in Windows' installed apps list. A newer download replaces the
+  installed copy: the old app is closed first and kept until the new one is in place.
+  Settings, logs, backups and WoW's saved data are kept.
+- **The app updates itself** from MilkSuite's GitHub releases: about once a day it looks for a
+  newer version, shows what's new and asks first. It only takes MilkSuite's own release
+  download, checks it against the fingerprint published with it, and never goes back to an
+  older version. "Check for updates" is on the Updates page. Private copies keep updating by zip.
+- **Never backwards:** installing addons older than the ones already in WoW asks first, and a
+  newer zip also refreshes the addons kept with the app.
+- Report on GitHub: the link is kept short enough to survive GitHub's sign-in page, and the form
+  lists OneBagSort, Quest Journal, Finder, Emote bar and Games.
+- Shared recipes are picked up even when GitHub drops the form's "recipes" tag.
+- **MilkTable 0.1.0 comes in the zip** (AddOns/MilkTable, copy it into WoW by hand): Four in a Row,
+  Tic-tac-toe, Five Dice and Wild Cards to play with friends in WoW, `/table`.
+- The arcade (Murloc Massacre, Loot Breaker and the Arcade button) is now public on GitHub too.
+
+## 2.4.1
+
+- **Games in the app.** MilkSuite Log has a **Games** tab with the whole arcade: Murloc
+  Massacre, Murloc Munch, Rock Rocket, Horde Pinball and Loot Breaker, the same games as in WoW.
+  High scores are shared both ways: WoW's show up in the app, and the app's go into WoW's saved
+  files whenever WoW is closed, so you see them at your next login (the app backs up your data
+  first, and waits while WoW is running). Your name on scores is the last character you played;
+  change it under the game.
+- Games tab: picking a game gives it the whole window (the arcade's Menu or X brings the app
+  back). WoW's own ability and game icons show, fetched on your PC from Wowhead's public icon
+  server (a lettered tile shows if you're offline). In Murloc Massacre your first click locks the
+  mouse: moving left and right turns you exactly that far, up and down do nothing, Esc lets go.
+- App: the top bar with minimize, maximize and close sits at the very top of the window again
+  (the classic toolbar no longer shows above it).
+- Games tab: WoW's own sounds play in the app: the murlocs, quillboar, troggs, ghouls and the
+  rest, the boss music, and the arcade's menu sounds. They're fetched on your PC from wago.tools
+  (a public copy of WoW's files); with no internet the game's own sounds play instead.
+- Games tab: Murloc Massacre's floor stones draw properly, the walls are smoother (twice the
+  strips in the app), and Esc pauses with the game's settings (Esc again plays on).
+- **Whatsit4: action bars no longer vanish in fights.** Pressing Shift over an action button
+  used to re-run the button's own code from Whatsit4, which made WoW block the bars in
+  combat. Whatsit4 now only adds its lines to the tooltip that's already showing.
+- **An Arcade button** in the MilkSuite window, under the tabs.
+- **Extras: Loot Breaker**, a brick game with WoW loot colours. The ball speeds up with every
+  brick and slows back down when you lose it or reach a new zone.
+- **Extras: Murloc Massacre**, a silly first-person dungeon game. Five classes, each with
+  its own weapon and three abilities; 7 levels and 6 bosses; beat them all to unlock Night
+  of the Undead for good (endless rounds, a shop, gear sets, high scores). Mouse aiming,
+  a resizable window and a settings menu (volume, music, view, graphics).
+- **Extras: the arcade window can be resized** from its corner and opens a little bigger.
+- **Fixed:** the arcade could fail to open when its settings came from an older version
+  (copied from the old separate MilkArcade, or put back from a backup).
+
+
+- **GoldTrail: Last sold on AH.** Items one of your characters sold on the Auction House show
+  **Last sold on AH** in their tooltip: the day it sold, the price each (after the Auction
+  House's cut) and, if it was another character, which one. Items never sold there show
+  nothing. It uses the sales GoldTrail already recorded, so past sales show straight away.
+  The date is the day the item sold, even if you took the mail days later (sales recorded
+  before 2.4.0 use the day the mail was taken). In GoldTrail's **Settings**, turn the line
+  off, or just the date or the character for a shorter line.
+- **Whatsit4: recipe panel.** Each recipe in the panel shows its item's picture, and
+  pointing at one shows each ingredient's picture too. Drag the panel's bottom-right corner
+  to resize it: taller shows more recipes, wider gives names more room, and the size is
+  kept. **A-** / **A+** at the top change the text size.
+- **New part: Finder.** Search every item in the game by name: weapons, armour, recipes,
+  anything. Type `/find` (or set a key: Game Menu, Key Bindings, AddOns, **Open Finder**).
+  Results show as you type, with each item's picture; point at one for its real tooltip, and
+  Shift-click to put it in chat. Tabs narrow it to **Weapons**, **Armour**, **Recipes** or
+  **Other**. Drag the title to move the window and the corner to resize it; **A-** / **A+**
+  change the text size. The list of every item builds itself quietly while you play (a few
+  items a second, never in combat) and is shared by all your characters, so it only fills
+  once; the bottom line says how far it is. Tick **Only items I've seen** to search just the
+  items you've had, looted or pointed at. **Rescan** on its tab checks every item again if
+  the game changes. Untick it on the app's **Parts** page if you don't want it.
+- **New part: Emote bar.** A small button you can drag anywhere on your screen. Click it and
+  a box opens with your favourite emotes, each with a picture and its name; click one to do
+  it (at your target, if you have one). Prefer a wheel? Pick **Wheel** in Edit: hold the
+  mouse button down on the emote button, move toward an emote and let go, or let go in the
+  middle to close (a quick click leaves the wheel open for your next click). Shift-drag or
+  right-drag moves the button in wheel style. **Edit** (on the bar, or `/emotes edit`) lists
+  every emote in the game with a search box: tick the ones you want, put them in order and
+  choose how many go in a row. It starts with Wave, Dance, Bow, Laugh, Cheer, Thank, Salute
+  and Hug. Six emotes have their own black-and-white picture so far; the rest show a speech
+  bubble with their first letter. `/emotes` opens its tab.
+
 ## 2.3.0
 
 - **Choose your parts.** The app's new **Parts** page lists every MilkSuite addon with its

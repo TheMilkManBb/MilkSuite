@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: MilkTable
+## Notes: Board, dice and card games to play with friends: Four in a Row, Tic-tac-toe, Five Dice and Wild Cards. Everyone playing needs MilkTable. /table
+## Author: MilkMan
+## Version: 0.1.0
+## IconTexture: Interface\Icons\INV_Misc_Dice_02
+## SavedVariables: MilkTableDB
+
+MilkTable.lua
+Games\FourInARow.lua
+Games\TicTacToe.lua
+Games\FiveDice.lua
+Games\WildCards.lua
+Table.lua
+Boards.lua
+UI.lua

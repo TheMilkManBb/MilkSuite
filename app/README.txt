@@ -1,4 +1,4 @@
-MilkSuite Log 2.3.0
+MilkSuite Log 2.4.3
 ===================
 Collects the MilkSuite addon's log from WoW into one file you can share.
 Each time WoW saves (/reload, logging out, or exiting), the app picks up the
@@ -19,11 +19,38 @@ SETUP
      click OK. Later: Update addon > Install the addons that came with this app.
   4. In game: /reload. The log shows up in the app a couple of seconds later.
 
+INSTALLED ON THIS PC, AND UPDATES (2.4.3)
+  Run MilkSuiteLog.exe from a new download and it offers to install itself in
+  %LocalAppData%\Programs\MilkSuite Log (your own Programs folder, no admin needed), with
+  desktop and Start menu shortcuts. A newer download replaces the installed copy: the old
+  one is closed first and only taken away once the new one is in place. Your settings,
+  logs and backups (Documents\MilkSuite Logs) and WoW's saved data are never touched.
+  Say No and it just runs from where it is (Updates page: "Install on this PC" later).
+  Remove it like any app: Windows Settings > Apps > MilkSuite Log > Uninstall.
+
+  Updates: about once a day the app looks at MilkSuite's GitHub page for a newer version.
+  If there is one, it shows what's new and asks: Install now, Not now, or Skip this version.
+  It only downloads from MilkSuite's own GitHub releases, over a secure connection, checks
+  the file against the fingerprint published with it, and never goes to an older version.
+  Updates page (classic: Update addon menu): "Check for updates" any time.
+  A private copy (one with "MilkSuite channel.txt" saying private, made for friends)
+  never checks by itself and keeps updating by zip.
+
+  Never backwards: installing MilkSuite addons older than the ones in WoW now asks first
+  (default No), and when you install a newer zip, the addons kept with the app become
+  that version too, so "Install the addons that came with this app" can't undo a fix.
+
 THE NEW LOOK (2.3.0)
-  The pages are down the left: Log, Parts, MemeBoard (the converter), Backups and
-  Updates. It needs Microsoft Edge WebView2 (Windows 11 and up-to-date Windows 10 have
+  The pages are down the left: Log, Parts, MemeBoard (the converter), Games, Backups
+  and Updates. It needs Microsoft Edge WebView2 (Windows 11 and up-to-date Windows 10 have
   it); without it the app opens in the classic look. Switch with "Classic look" at the
   bottom left, or from the hearthstone icon's menu by the clock.
+
+GAMES (2.4.1)
+  The Games page has the MilkSuite arcade, the same games as in WoW. Keep the AddOns
+  folder next to MilkSuiteLog.exe (the games are read from it). High scores are shared:
+  WoW's show in the app, and the app's go into WoW's saved files while WoW is closed,
+  so you see them at your next login. The app backs up your saved data before that.
 
 CHOOSING PARTS
   Parts page (classic: Update addon > Choose which parts to install...): untick the
