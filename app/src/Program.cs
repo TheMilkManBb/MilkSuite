@@ -27,6 +27,7 @@ namespace MilkSuiteLog
             if (args.Length > 0 && args[0] == "--reporttest") return ReportTest(args);
             if (args.Length > 0 && args[0] == "--othertest") return OtherTest(args);
             if (args.Length > 0 && args[0] == "--recipetest") return RecipeTest(args);
+            if (args.Length > 0 && args[0] == "--findertest") return FinderTest(args);
             if (args.Length > 0 && args[0] == "--convertertest") return ConverterTest(args);
             if (args.Length > 0 && args[0] == "--uitest") return UiTest(args);
             if (args.Length > 0 && args[0] == "--apptest") return AppTest(args);
@@ -160,6 +161,17 @@ namespace MilkSuiteLog
                     return ok ? 0 : 1;
             }
             return 2;
+        }
+
+        // MilkSuiteLog.exe --findertest <out file> <MilkSuite.lua> [...]: writes the Finder list like "Save my Finder list"
+        static int FinderTest(string[] args)
+        {
+            List<string> errors;
+            var items = FinderShare.Collect(args.Skip(2), out errors);
+            foreach (var e in errors) Console.WriteLine("error: " + e);
+            File.WriteAllText(args[1], FinderShare.Build(items, MainForm.AppVersion));
+            Console.WriteLine("finder items " + items.Count);
+            return items.Count > 0 ? 0 : 1;
         }
 
         // MilkSuiteLog.exe --recipetest <out dir> <MilkSuite.lua> [<MilkSuite.lua> ...]

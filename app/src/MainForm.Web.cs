@@ -331,6 +331,7 @@ namespace MilkSuiteLog
                 case "removeOld": RemoveOldAddons(true); break;
                 case "report": ReportOnGitHub(); break;
                 case "shareRecipes": ShareRecipes(); break;
+                case "saveFinder": SaveFinderList(); break;
                 case "gamesOpen": GamesOpen(); break;
                 case "gamesSave": GamesSave(WebUi.Str(m, "text")); break;
                 case "gamesWrite": GamesWrite(WebUi.List(m, "keys"), WebUi.List(m, "texts")); break;

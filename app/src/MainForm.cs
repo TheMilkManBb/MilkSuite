@@ -268,6 +268,7 @@ namespace MilkSuiteLog
             menu.Items.Add("Open logs folder", null, (s, e) => OpenFolder(logsDir));
             menu.Items.Add("Report a problem on GitHub...", null, (s, e) => { ShowMain(); ReportOnGitHub(); });
             menu.Items.Add("Share Whatsit4 recipes on GitHub...", null, (s, e) => { ShowMain(); ShareRecipes(); });
+            menu.Items.Add("Save my Finder list...", null, (s, e) => { ShowMain(); SaveFinderList(); });
             menu.Items.Add(new ToolStripSeparator());
             startupItem.Checked = Startup.IsOn();
             startupItem.Click += (s, e) => { Startup.Set(!Startup.IsOn()); startupItem.Checked = Startup.IsOn(); };
@@ -784,6 +785,39 @@ namespace MilkSuiteLog
 
         // "Share recipes": discovered Whatsit4 recipes go into MilkSuite's "Share recipes"
         // issue form; a GitHub workflow adds them to the addon in a pull request.
+        /// <summary>Saves the item names Finder collected to a text file (nothing else from the saved data).</summary>
+        void SaveFinderList()
+        {
+            List<string> errors;
+            var items = FinderShare.Collect(watched.Select(w => w.File), out errors);
+            if (items.Count == 0)
+            {
+                MessageBox.Show(this, "Finder hasn't saved any item names yet." + (errors.Count > 0 ? "\n\n" + string.Join("\n", errors) : "") +
+                    "\n\nLet Finder fill its list in game (open it with /find), then /reload or log out so WoW saves it, and try again.",
+                    AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            string file;
+            try
+            {
+                string dir = Path.Combine(logsDir, "Reports");
+                Directory.CreateDirectory(dir);
+                file = Path.Combine(dir, "MilkSuite Finder list " + DateTime.Now.ToString("yyyy-MM-dd HHmm") + ".txt");
+                File.WriteAllText(file, FinderShare.Build(items, AppVersion).Replace("\n", "\r\n"), new UTF8Encoding(false));
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "Couldn't save the Finder list:\n" + ex.Message, AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            try { Process.Start("explorer.exe", "/select,\"" + file + "\""); } catch { }
+            SetStatus("Saved the Finder list: " + items.Count + " items.");
+            MessageBox.Show(this, "Saved Finder's list of " + items.Count.ToString("N0") + " items:\n" + Path.GetFileName(file) + "\n\n" +
+                "It has only item numbers, kinds and names: no character names or anything else from your saved data.\n\n" +
+                "Send this file to MilkSuite's maker to have it built into Finder, so everyone's list starts already filled in." +
+                (errors.Count > 0 ? "\n\n" + string.Join("\n", errors) : ""), AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
         void ShareRecipes()
         {
             List<string> errors;
