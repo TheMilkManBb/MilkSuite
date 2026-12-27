@@ -126,6 +126,11 @@ check(drow ~= nil, "Test Draught is a row in it")
 drow._scripts.OnEnter(drow)
 check(tipHas("^  |T.-|t 2x Fire Oil") and tipHas("3x Glowcap Dust"), "pointing at a discovered recipe shows it whole")
 
+-- 5b. names the game hasn't loaded come from Finder's list
+MilkSuite_FinderDB.names[8888] = "Mystery Widget"
+check(ns.NameToID("Mystery Widget") == 8888 and ns.NameToID("mystery widget") == 8888, "Whatsit4 finds an item by name from Finder's list")
+check(ns.NameToID("No Such Thing") == nil, "and nothing for a name nobody knows")
+
 -- 6. saved-data safeguard counts whole recipes
 local n = Suite:CountData("MilkSuite_WhatsitDB")
 check(n and n >= 3, "the saved-data count includes saved recipes (" .. tostring(n) .. ")")

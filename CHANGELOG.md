@@ -4,6 +4,17 @@ From 2.0.0 the addons and the MilkSuite Log app share one version number and com
 Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
 
+## 2.5.2
+
+- **Finder starts with its list already filled in:** about 25,000 item names, shared from a
+  player's own list. They're added once, to the names you don't have yet. Anything Finder has already
+  found for you is kept, and Finder still checks the rest in game as before.
+- **Whatsit4 uses Finder's names too.** An item the game hasn't loaded yet shows its real name instead
+  of "item 12345", and Whatsit4 can work out what more recipe items make.
+- **App: Save my Finder list.** A new button next to "Share Whatsit4 recipes" saves the item names
+  Finder has found to a small text file. It holds only item numbers, kinds and names, nothing else
+  from your saved data. Send it in to have it added to the starter list for everyone.
+
 ## 2.5.1
 
 - **GoldTrail: characters with the same name no longer share one history.** Before, two of your

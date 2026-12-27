@@ -3,7 +3,7 @@
 ## Notes: Search every item in the game by name, with real tooltips. Part of MilkSuite (/milk).
 ## X-MilkSuite-About: Search every item in the game, with real tooltips.
 ## Author: MilkMan
-## Version: 2.5.1
+## Version: 2.5.2
 ## IconTexture: Interface\Icons\INV_Misc_Spyglass_03
 ## Group: MilkSuite
 ## Dependencies: MilkSuite
@@ -11,6 +11,7 @@
 ## X-MilkSuite-Data: kept by the MilkSuite core addon (see its Core.lua, DATA). Never declare SavedVariables here.
 
 Finder.lua
+Starter.lua
 List.lua
 Seen.lua
 Search.lua

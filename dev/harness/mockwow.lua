@@ -248,6 +248,8 @@ local SuiteTable = {}
 -- or the split layout (ADDON_DIR/MilkSuite/ + ADDON_DIR/MilkSuite_*/).
 local function exists(p) local f = io.open(p) if f then f:close() return true end return false end
 SPLIT = not exists(ADDON_DIR .. "/MilkSuite.toc")
+-- files a test leaves out (Finder's real starter list would crowd a test's own small item world)
+SKIP_FILES = SKIP_FILES or { ["Starter.lua"] = true }
 function ReadToc(folder)
     local dir = SPLIT and (ADDON_DIR .. "/" .. folder) or ADDON_DIR
     local toc = { files = {}, fields = {}, folder = folder, dir = dir }
@@ -255,7 +257,7 @@ function ReadToc(folder)
         line = line:gsub("\r", "")
         local k, v = line:match("^##%s*([%w%-_]+)%s*:%s*(.-)%s*$")
         if k then toc.fields[k] = v
-        elseif line ~= "" and not line:match("^#") then toc.files[#toc.files + 1] = line end
+        elseif line ~= "" and not line:match("^#") and not (SKIP_FILES and SKIP_FILES[line]) then toc.files[#toc.files + 1] = line end
     end
     return toc
 end

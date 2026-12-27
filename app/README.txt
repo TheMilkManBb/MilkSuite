@@ -1,4 +1,4 @@
-MilkSuite Log 2.5.1
+MilkSuite Log 2.5.2
 ===================
 Collects the MilkSuite addon's log from WoW into one file you can share.
 Each time WoW saves (/reload, logging out, or exiting), the app picks up the
@@ -106,6 +106,12 @@ UPDATING
     (nothing is deleted, and their saved settings stay). Any time: Updates page >
     "Remove old separate addons..." (classic window: Update addon > Remove the old
     separate addons MilkSuite replaced...).
+
+SAVE MY FINDER LIST (2.5.2)
+  The "Save my Finder list" button (or right-click the tray icon) saves the item names
+  Finder has found to a text file in the Reports folder: item numbers, kinds and names
+  only, nothing else from your saved data. Sent in, it's added to Finder's starter list,
+  so everyone's Finder starts already filled in.
 
 INSTALLING OTHER ADDONS
   Update addon > Install another addon (.zip)... (or "from a folder..."), or just

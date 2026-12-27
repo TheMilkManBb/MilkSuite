@@ -27,11 +27,31 @@ function FD.SetUpDB()
     return db
 end
 
+-- The starter list (Starter.lua) goes into your list once per new starter list: only
+-- items you don't have a name for yet are added, so nothing of yours is changed.
+-- Returns how many were added.
+function FD.AddStarter(db)
+    local text, ver = FD.STARTER, FD.STARTER_VERSION
+    FD.STARTER = nil   -- not needed again: let the game free it
+    if type(text) ~= "string" or not ver or db.starter == ver then return 0 end
+    local names, kinds, added = db.names, db.kinds, 0
+    for id, kind, name in text:gmatch("(%d+)\t(%-?%d+)\t([^\n]+)") do
+        id = tonumber(id)
+        if id and not names[id] then
+            names[id] = name
+            if kinds[id] == nil then kinds[id] = tonumber(kind) or 15 end
+            added = added + 1
+        end
+    end
+    db.starter = ver
+    return added
+end
+
 local boot = CreateFrame("Frame")
 boot:RegisterEvent("ADDON_LOADED")
 boot:SetScript("OnEvent", function(self, event, arg1)
     if event == "ADDON_LOADED" and arg1 == ADDON_NAME then
-        FD.SetUpDB()
+        FD.AddStarter(FD.SetUpDB())
         if FD.OnReady then FD.OnReady() end
         self:UnregisterEvent("ADDON_LOADED")
     end

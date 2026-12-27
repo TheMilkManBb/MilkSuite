@@ -31,6 +31,26 @@ end
 -- some other addon puts it back, so never rely on it.
 local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo or function() end
 
+-- Finder's list of item names (filled in game, and from its starter list): a name for items
+-- the game hasn't loaded yet, instead of "item 12345". Empty when Finder isn't used.
+local function FinderName(id)
+    local f = MilkSuite_FinderDB
+    return type(f) == "table" and type(f.names) == "table" and f.names[id] or nil
+end
+local finderIndex   -- lower-case name -> item id, made the first time it's needed
+local function FinderID(name)
+    local f = MilkSuite_FinderDB
+    if type(f) ~= "table" or type(f.names) ~= "table" then return nil end
+    if not finderIndex then
+        finderIndex = {}
+        for id, n in pairs(f.names) do
+            local k = type(n) == "string" and n:lower()
+            if k and (not finderIndex[k] or id < finderIndex[k]) then finderIndex[k] = id end
+        end
+    end
+    return finderIndex[name:lower()]
+end
+
 -- WoW's fonts have no heart character (it shows as a pink box), so the
 -- hearts are a small picture shipped in MilkSuite\Media.
 local HEART = "|TInterface\\AddOns\\MilkSuite\\Media\\heart:14:14:0:0|t"
@@ -199,7 +219,7 @@ local function ScanRetail()
                     recipes = recipes + 1
                     MarkKnown(outID)
                 end
-                local outName = GetItemInfo(outID) or info.name
+                local outName = GetItemInfo(outID) or info.name or FinderName(outID)
                 local list = {}
                 for _, slot in ipairs(schematic.reagentSlotSchematics or {}) do
                     local reagent = slot.reagents and slot.reagents[1]
@@ -308,6 +328,7 @@ local function BuildRecipeList(itemID)
         local name, link = GetItemInfo(outID)
         local fallback = (db and db.outputs[outID])
             or (WhatsitData and WhatsitData.outputs[outID])
+            or FinderName(outID)
             or ("item " .. outID)
         list[#list + 1] = {
             id = outID,
@@ -377,7 +398,7 @@ end
 local function ItemName(id)
     local name = GetItemInfo(id)
     if not name and C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
-    return name or (db and db.outputs[id]) or (WhatsitData and WhatsitData.outputs[id]) or ("item " .. id)
+    return name or (db and db.outputs[id]) or (WhatsitData and WhatsitData.outputs[id]) or FinderName(id) or ("item " .. id)
 end
 
 local function Have(id)
@@ -433,11 +454,11 @@ local function NameToID(name)
         for id, n in pairs(WhatsitData and WhatsitData.outputs or {}) do add(id, n) end
         for id, n in pairs(db and db.outputs or {}) do add(id, n) end
         for rid in pairs(WhatsitData and WhatsitData.reagents or {}) do
-            local n = GetItemInfo(rid)
+            local n = GetItemInfo(rid) or FinderName(rid)
             if n then add(rid, n) else nameIndexMisses = nameIndexMisses + 1 end
         end
         for rid in pairs(db and db.reagents or {}) do
-            local n = GetItemInfo(rid)
+            local n = GetItemInfo(rid) or FinderName(rid)
             if n then add(rid, n) end
         end
     end
@@ -446,7 +467,7 @@ local function NameToID(name)
     if id then return id end
     -- the game knows items it has shown recently by name (a recipe item's tooltip shows what it makes)
     local _, link = GetItemInfo(name)
-    id = ItemIDFromLink(link)
+    id = ItemIDFromLink(link) or FinderID(name)
     if id then nameIndex[name:lower()] = id end
     return id
 end
@@ -579,7 +600,7 @@ local function ShowListFor(itemID, list)
     listItemID = itemID
     listData = list or BuildRecipeList(itemID)
     listOffset = 0
-    listFrame.title:SetText(GetItemInfo(itemID) or ("item " .. itemID))
+    listFrame.title:SetText(GetItemInfo(itemID) or FinderName(itemID) or ("item " .. itemID))
     if #listData == 0 then
         listFrame.sub:SetText("No recipes use this item.")
     else
