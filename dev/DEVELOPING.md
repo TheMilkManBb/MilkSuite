@@ -157,3 +157,16 @@ The app's **Share recipes** opens the `recipes.yml` issue form with lines like
 `addons/MilkSuite_Whatsit/Whatsit_Community.lua`, then opens a pull request to review. Try it
 locally with `python3 -I .github/scripts/merge-recipes.py <file with R lines>` (and put the file back
 with `git checkout` afterwards). The app side: `MilkSuiteLog.exe --recipetest <out dir> <MilkSuite.lua>...`.
+
+## MilkTable's pictures and screen previews
+
+- `python3 dev/art/milktable_art.py` draws MilkTable's pictures (all original) into
+  `extras/MilkTable/Art` as .tga files WoW can load. Add a second folder argument to also get .png copies.
+- `dev/preview/` paints a rough screenshot of MilkTable's window without WoW: `record.lua` notes where
+  everything sits while the fake WoW runs the addon, `milktable_scenes.lua` sets up each screen, and
+  `preview.py` paints them:
+
+      lua5.1 dev/preview/milktable_scenes.lua extras/MilkTable dev/harness OUT
+      python3 dev/preview/preview.py OUT/cards.jsonl cards.png ART_PNG_DIR 240,50,1040,670
+
+  Blizzard's own pictures (portraits, icons) show as plain stand-ins, and text widths are guesses.

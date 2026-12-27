@@ -24,7 +24,7 @@ both ways. **One zip has everything.**
 | Extras (the arcade) | Mini-games in WoW, opened with the Arcade button in the MilkSuite window: Murloc Massacre (a first-person dungeon run), Murloc Munch, Rock Rocket, Horde Pinball and Loot Breaker, with high scores | |
 
 **MilkTable** (a separate addon in the same zip, in `extras/MilkTable`): board, dice and card games to play
-with friends in WoW: Four in a Row, Tic-tac-toe, Five Dice and Wild Cards (`/table`). Everyone playing needs it.
+with friends or the computer (Easy, Normal or Hard) in WoW: Four in a Row, Tic-tac-toe, Five Dice, Wild Cards and Rock Paper Scissors (`/table`), with each player's nameplate at the table. Everyone playing needs it.
 The app installs it along with MilkSuite (untick it on the Parts page to leave it out).
 
 **Games in the app:** MilkSuite Log's **Games** page runs the same arcade outside WoW, full window, with WoW's own

@@ -3,7 +3,7 @@
 local ADDON_NAME, MT = ...
 MilkTable = MT
 
-MT.VERSION = "0.1.0"
+MT.VERSION = "0.2.0"
 MT.Games, MT.GameOrder = {}, {}
 
 -- Every game registers itself here. See docs/plan.md for what a game holds.
@@ -33,7 +33,7 @@ function MT.Shuffle(list, rand)
     return list
 end
 
-MT.DEFAULTS = { aiTesting = false, stats = {}, shown = true }
+MT.DEFAULTS = { aiTesting = false, stats = {}, shown = true, level = "normal" }
 
 function MT.SetUpDB()
     local db = type(MilkTableDB) == "table" and MilkTableDB or {}

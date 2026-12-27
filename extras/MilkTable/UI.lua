@@ -1,15 +1,18 @@
 -- MilkTable: the small button, the window (games, lobby, board), the invite
--- pop-up and /table. Flat and simple, no animations.
+-- pop-up and /table.
 local _, MT = ...
 local U = {}
 MT.UI = U
 
-local W, H = 560, 470
+local W, H = 780, 600
 local win, panels, widgets, tiles = nil, {}, {}, {}
 local view
 local prevStatus, prevTurnSeq
 
-U.SEAT_COLOURS = { { 0.9, 0.3, 0.3 }, { 0.95, 0.8, 0.2 }, { 0.35, 0.6, 1 }, { 0.4, 0.85, 0.4 } }
+U.SEAT_COLOURS = MT.Kit.SEAT
+local K = MT.Kit
+-- the picture on each game's tile
+local TILE_ART = { four = { "disc", 0.9, 0.22, 0.2 }, ttt = { "x", 0.25, 0.55, 1 }, dice = { "die" }, cards = { "cardback" }, rps = { "scissors" } }
 
 -- little helpers -------------------------------------------------------------
 function U.Btn(parent, text, w, h, onClick)
@@ -40,6 +43,37 @@ function U.SeatName(t, i)
     return MT.Short(n)
 end
 
+-- "Computer level: Easy Normal Hard"
+local pickers = {}
+function U.LevelPicker(parent)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(360, 26)
+    local l = U.Text(f, "GameFontNormal", "Computer level:")
+    l:SetPoint("LEFT", 0, 0)
+    f.buttons = {}
+    for i, lv in ipairs(MT.LEVELS) do
+        local b = U.Btn(f, MT.LEVEL_NAMES[lv], 74, 22, function() MT.SetLevel(lv) end)
+        b:SetPoint("LEFT", 112 + (i - 1) * 78, 0)
+        b.mark = K.Tex(b, "OVERLAY", "glow")
+        b.mark:SetPoint("TOPLEFT", -6, 6); b.mark:SetPoint("BOTTOMRIGHT", 6, -6)
+        local c = K.LEVEL_COLOUR[lv]
+        b.mark:SetVertexColor(c[1], c[2], c[3], 0.55)
+        b.level = lv
+        f.buttons[lv] = b
+    end
+    f.text = U.Text(f, "GameFontHighlight", "")
+    f.text:SetPoint("LEFT", 112, 0)
+    pickers[#pickers + 1] = f
+    return f
+end
+local function RefreshPicker(f, level, canChange)
+    for lv, b in pairs(f.buttons) do
+        b:SetShown(canChange)
+        b.mark:SetShown(canChange and lv == level)
+    end
+    f.text:SetText(canChange and "" or (MT.LEVEL_NAMES[level] or level))
+end
+
 -- the window ---------------------------------------------------------------
 local function Panel()
     local p = CreateFrame("Frame", nil, win)
@@ -52,38 +86,45 @@ end
 local function BuildHome()
     local p = Panel()
     panels.home = p
-    local hint = U.Text(p, "GameFontNormal", "Pick a game, then invite friends. Everyone playing needs MilkTable.", W - 30)
+    local hint = U.Text(p, "GameFontNormal", "Pick a game: play the computer, or open a table and invite friends (they need MilkTable too).", W - 30)
     hint:SetPoint("TOPLEFT", 4, -2)
     for i, key in ipairs(MT.GameOrder) do
         local G = MT.Games[key]
         local tile = CreateFrame("Button", nil, p)
-        tile:SetSize(W - 40, 74)
-        tile:SetPoint("TOPLEFT", 4, -26 - (i - 1) * 82)
-        local bg = U.Box(tile, "BACKGROUND", 1, 1, 1, 0.06)
+        tile:SetSize(W - 28, 72)
+        tile:SetPoint("TOPLEFT", 2, -24 - (i - 1) * 78)
+        local bg = K.Panel(tile, 10, 10, 0.16, 0.16, 0.2, 0.95)
         bg:SetAllPoints()
-        local hl = U.Box(tile, "HIGHLIGHT", 1, 1, 1, 0.08)
-        hl:SetAllPoints()
-        tile.icon = U.Box(tile, "ARTWORK", unpack(U.SEAT_COLOURS[i]))
-        tile.icon:SetSize(8, 58)
-        tile.icon:SetPoint("LEFT", 8, 0)
+        local hl = U.Box(tile, "HIGHLIGHT", 1, 0.9, 0.6, 0.07)
+        hl:SetPoint("TOPLEFT", 3, -3); hl:SetPoint("BOTTOMRIGHT", -3, 3)
+        local art = TILE_ART[key] or { "disc" }
+        tile.icon = K.Tex(tile, "ARTWORK", art[1], 54, art[1] == "cardback" and 64 or 54)
+        if art[2] then tile.icon:SetVertexColor(art[2], art[3], art[4]) end
+        tile.icon:SetPoint("LEFT", 12, 0)
         tile.title = U.Text(tile, "GameFontNormalLarge", G.name)
-        tile.title:SetPoint("TOPLEFT", 26, -10)
+        tile.title:SetPoint("TOPLEFT", 78, -10)
         local players = G.minP == G.maxP and (G.minP .. " players") or (G.minP .. "-" .. G.maxP .. " players")
         tile.players = U.Text(tile, "GameFontDisableSmall", players)
         tile.players:SetPoint("LEFT", tile.title, "RIGHT", 10, 0)
-        tile.about = U.Text(tile, "GameFontHighlightSmall", G.about, W - 90)
-        tile.about:SetPoint("TOPLEFT", 26, -32)
+        tile.about = U.Text(tile, "GameFontHighlightSmall", G.about, W - 270)
+        tile.about:SetPoint("TOPLEFT", 78, -32)
         tile.stats = U.Text(tile, "GameFontDisableSmall", "")
-        tile.stats:SetPoint("BOTTOMLEFT", 26, 8)
+        tile.stats:SetPoint("LEFT", tile.players, "RIGHT", 14, 0)
         tile.key = key
         tile:SetScript("OnClick", function() MT.Host(key) end)
+        tile.computer = U.Btn(tile, "Play the computer", 140, 24, function() MT.QuickPlay(key) end)
+        tile.computer:SetPoint("TOPRIGHT", -12, -12)
+        tile.friends = U.Btn(tile, "Play friends", 140, 24, function() MT.Host(key) end)
+        tile.friends:SetPoint("TOPRIGHT", tile.computer, "BOTTOMRIGHT", 0, -4)
         tiles[i] = tile
     end
+    widgets.homeLevel = U.LevelPicker(p)
+    widgets.homeLevel:SetPoint("BOTTOMLEFT", 2, 2)
     local testing = CreateFrame("CheckButton", nil, p, "UICheckButtonTemplate")
     testing:SetSize(22, 22)
-    testing:SetPoint("BOTTOMLEFT", 0, 0)
+    testing:SetPoint("BOTTOMLEFT", 380, 2)
     testing:SetScript("OnClick", function(self) MT.db.aiTesting = self:GetChecked() and true or false; U.Refresh() end)
-    local tl = U.Text(p, "GameFontHighlightSmall", "Computer players (for testing)")
+    local tl = U.Text(p, "GameFontHighlightSmall", "If a friend leaves mid-game, a computer takes their seat")
     tl:SetPoint("LEFT", testing, "RIGHT", 2, 0)
     widgets.testing = testing
 end
@@ -100,24 +141,24 @@ local function BuildLobby()
     seatsLabel:SetPoint("TOPLEFT", 4, -56)
     for i = 1, 4 do
         local r = CreateFrame("Frame", nil, p)
-        r:SetSize(260, 26)
-        r:SetPoint("TOPLEFT", 4, -76 - (i - 1) * 30)
-        r.swatch = U.Box(r, "ARTWORK", unpack(U.SEAT_COLOURS[i]))
-        r.swatch:SetSize(14, 14)
-        r.swatch:SetPoint("LEFT", 2, 0)
-        r.name = U.Text(r, "GameFontHighlight", "")
-        r.name:SetPoint("LEFT", 24, 0)
-        r.remove = U.Btn(r, "X", 24, 20, function() MT.RemoveSeat(i) end)
+        r:SetSize(330, 50)
+        r:SetPoint("TOPLEFT", 4, -78 - (i - 1) * 56)
+        r.plate = K.Plate(r, 290)
+        r.plate:SetPoint("LEFT", 0, 0)
+        r.name = U.Text(r, "GameFontHighlight", "")   -- the seat as words (tests read it)
+        r.name:SetAlpha(0)
+        r.name:SetPoint("LEFT", 60, 0)
+        r.remove = U.Btn(r, "X", 26, 22, function() MT.RemoveSeat(i) end)
         r.remove:SetPoint("RIGHT", 0, 0)
         seatRows[i] = r
     end
     -- invites (host)
     local inv = U.Text(p, "GameFontNormal", "Invite")
-    inv:SetPoint("TOPLEFT", 300, -56)
+    inv:SetPoint("TOPLEFT", 380, -56)
     widgets.inviteLabel = inv
     local box = CreateFrame("EditBox", nil, p, "InputBoxTemplate")
     box:SetSize(150, 20)
-    box:SetPoint("TOPLEFT", 306, -78)
+    box:SetPoint("TOPLEFT", 386, -78)
     box:SetAutoFocus(false)
     local function Send()
         local name = box:GetText() or ""
@@ -130,9 +171,11 @@ local function BuildLobby()
     widgets.invite = U.Btn(p, "Invite", 70, 22, Send)
     widgets.invite:SetPoint("LEFT", box, "RIGHT", 6, 0)
     widgets.inviteGroup = U.Btn(p, "Invite my group", 150, 22, function() MT.InviteParty() end)
-    widgets.inviteGroup:SetPoint("TOPLEFT", 300, -106)
-    widgets.addComputer = U.Btn(p, "+ Computer (testing)", 150, 22, function() MT.AddComputer() end)
-    widgets.addComputer:SetPoint("TOPLEFT", 300, -134)
+    widgets.inviteGroup:SetPoint("TOPLEFT", 380, -106)
+    widgets.addComputer = U.Btn(p, "+ Computer", 150, 22, function() MT.AddComputer() end)
+    widgets.addComputer:SetPoint("TOPLEFT", 380, -134)
+    widgets.lobbyLevel = U.LevelPicker(p)
+    widgets.lobbyLevel:SetPoint("TOPLEFT", 380, -170)
     widgets.start = U.Btn(p, "Start", 120, 26, function() MT.Start() end)
     widgets.start:SetPoint("BOTTOMRIGHT", 0, 0)
     widgets.lobbyLeave = U.Btn(p, "Leave", 90, 26, function() MT.Leave() end)
@@ -161,9 +204,17 @@ local function BuildGame()
     widgets.result = U.Text(p, "GameFontNormal", "", 300)
     widgets.result:SetPoint("BOTTOM", 0, 6)
     widgets.result:SetJustifyH("CENTER")
+    widgets.plates = {}
+    for i = 1, 4 do
+        local pl = K.Plate(p, 180)
+        pl:SetPoint("TOPLEFT", (i - 1) * 189, -24)
+        widgets.plates[i] = pl
+    end
     widgets.boardArea = CreateFrame("Frame", nil, p)
-    widgets.boardArea:SetPoint("TOPLEFT", 0, -26)
     widgets.boardArea:SetPoint("BOTTOMRIGHT", 0, 30)
+end
+local function PlaceBoard(ownPlates)
+    widgets.boardArea:SetPoint("TOPLEFT", 0, ownPlates and -24 or -76)
 end
 
 local function BuildWindow()
@@ -183,15 +234,19 @@ local function BuildWindow()
     end)
     if win.SetBackdrop then
         win:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 16, edgeSize = 16,
-            insets = { left = 4, right = 4, top = 4, bottom = 4 } })
-        win:SetBackdropColor(0.07, 0.07, 0.09, 0.96)
+            edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border", tile = true, tileSize = 16, edgeSize = 26,
+            insets = { left = 6, right = 6, top = 6, bottom = 6 } })
+        win:SetBackdropColor(0.06, 0.06, 0.08, 0.97)
     end
     local pos = MT.db.winPos
     if type(pos) == "table" and pos[1] then win:ClearAllPoints(); win:SetPoint(pos[1], UIParent, pos[1], pos[2] or 0, pos[3] or 0) end
     tinsert(UISpecialFrames, "MilkTableWindow")
+    local logo = win:CreateTexture(nil, "ARTWORK")
+    logo:SetTexture("Interface\\Icons\\INV_Misc_Dice_02")
+    logo:SetSize(20, 20)
+    logo:SetPoint("TOPLEFT", 14, -10)
     local title = U.Text(win, "GameFontNormalLarge", "MilkTable")
-    title:SetPoint("TOPLEFT", 14, -12)
+    title:SetPoint("LEFT", logo, "RIGHT", 6, 0)
     local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -2, -2)
     win:Hide()
@@ -213,6 +268,7 @@ end
 local function RefreshHome()
     for _, tile in ipairs(tiles) do tile.stats:SetText(StatsLine(tile.key)) end
     widgets.testing:SetChecked(MT.db.aiTesting and true or false)
+    RefreshPicker(widgets.homeLevel, MT.db.level or "normal", true)
 end
 
 local function RefreshLobby(t)
@@ -231,15 +287,21 @@ local function RefreshLobby(t)
         r:SetShown(n ~= nil and i <= G.maxP)
         if n then
             r.name:SetText(U.SeatName(t, i) .. (n == t.host and "  (host)" or ""))
+            K.SetPlate(r.plate, t, i)
+            if n == t.host then r.plate.sub:SetText(r.plate.subText .. "  |cffffd100(host)|r") end
             r.remove:SetShown(host and i > 1)
         end
     end
+    local anyComputer = false
+    for i in pairs(t.ai) do if t.seats[i] then anyComputer = true end end
+    widgets.lobbyLevel:SetShown(host or anyComputer)
+    RefreshPicker(widgets.lobbyLevel, t.level or "normal", host)
     local full = #t.seats >= G.maxP
     widgets.inviteLabel:SetShown(host)
     widgets.inviteBox:SetShown(host and not full)
     widgets.invite:SetShown(host and not full)
     widgets.inviteGroup:SetShown(host and not full)
-    widgets.addComputer:SetShown(host and MT.db.aiTesting and not full)
+    widgets.addComputer:SetShown(host and not full)
     widgets.start:SetShown(host)
     widgets.start:SetEnabled(MT.CanStart())
 end
@@ -260,9 +322,23 @@ local function RefreshGame(t)
     for k, b in pairs(boards) do b.frame:SetShown(k == t.game) end
     local board = U.Board(t.game)
     board.frame:Show()
+    local own = MT.Boards[t.game].ownPlates
+    PlaceBoard(own)
     local turn = t.status == "playing" and G.Turn(t.state)
+    local waiting = t.status == "playing" and G.Waiting and G.Waiting(t.state)
+    for i, pl in ipairs(widgets.plates) do
+        if own or not t.seats[i] then pl:Hide(); K.PlateTurn(pl, false)
+        else
+            K.SetPlate(pl, t, i)
+            K.PlateTurn(pl, turn == i and not waiting)
+        end
+    end
     if t.status == "over" then
         widgets.status:SetText(G.name .. ": game over")
+    elseif waiting then
+        local mineToo = false
+        for _, s in ipairs(waiting) do if s == MT.MySeat() then mineToo = true end end
+        widgets.status:SetText(G.name .. (mineToo and ": your pick" or ""))
     elseif turn == MT.MySeat() then
         widgets.status:SetText("Your turn")
     elseif turn then

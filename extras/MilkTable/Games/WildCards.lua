@@ -4,7 +4,7 @@
 -- Moves: "play R5", "play WW G" (a wild names its colour), "draw", "pass".
 local _, MT = ...
 
-local G = { key = "cards", name = "Wild Cards", minP = 2, maxP = 4,
+local G = { key = "cards", name = "Wild Cards", minP = 2, maxP = 4, PAUSE = 1.0,
     about = "Match the colour or the number. Skips, reverses, draw twos and wilds. First to empty their hand wins." }
 G.COLOURS = { "R", "G", "B", "Y" }
 G.COLOUR_NAMES = { R = "Red", G = "Green", B = "Blue", Y = "Yellow" }
@@ -145,10 +145,63 @@ local function BestColour(h)
     return pick
 end
 
--- Computer: play a matching coloured card (action cards first), keep wilds
--- for last, else draw; play the drawn card if it fits, else pass.
-function G.AI(s, seat)
+-- Hard: weighs each card it could play: hits the next player with skips and
+-- draws when they're close to going out, steers the colour to the one it holds
+-- most of, keeps wilds (and the draw four) for when they count.
+local function HardAI(s, seat)
     local h = s.hands[seat]
+    if s.drew then
+        if s.drawnCard and G.Matches(s, s.drawnCard) then
+            return "play " .. s.drawnCard .. (G.IsWild(s.drawnCard) and (" " .. BestColour(h)) or "")
+        end
+        return "pass"
+    end
+    local nextCards = #s.hands[Next(s, 1)]
+    local best, bestV
+    for i, c in ipairs(h) do
+        if G.Matches(s, c) then
+            local rest = {}
+            for j, o in ipairs(h) do if j ~= i then rest[#rest + 1] = o end end
+            local k = c:sub(2)
+            local colour = G.IsWild(c) and BestColour(rest) or c:sub(1, 1)
+            local v = 0
+            for _, o in ipairs(rest) do if o:sub(1, 1) == colour then v = v + 1.5 end end
+            if c == "WW" then v = v - (#rest > 2 and 6 or 0)
+            elseif c == "W4" then v = v + (nextCards <= 2 and 10 or -8)
+            elseif k == "S" or k == "V" or k == "D" then v = v + (nextCards <= 3 and 7 or 2) + (k == "D" and 1 or 0)
+            else v = v + 1 + tonumber(k) / 10 end   -- get rid of the big numbers first
+            if not best or v > bestV then best, bestV = c, v end
+        end
+    end
+    if not best then return "draw" end
+    if G.IsWild(best) then
+        local rest = {}
+        local dropped = false
+        for _, o in ipairs(h) do if o == best and not dropped then dropped = true else rest[#rest + 1] = o end end
+        return "play " .. best .. " " .. BestColour(rest)
+    end
+    return "play " .. best
+end
+
+-- Computer. Easy: any card that fits, now and then draws instead. Normal: a
+-- matching coloured card (action cards first), wilds kept for last, else draws;
+-- plays the drawn card if it fits, else passes. Hard: see HardAI.
+function G.AI(s, seat, level)
+    if level == "hard" then return HardAI(s, seat) end
+    local h = s.hands[seat]
+    if level == "easy" then
+        if s.drew then
+            if s.drawnCard and G.Matches(s, s.drawnCard) and math.random(100) <= 70 then
+                return "play " .. s.drawnCard .. (G.IsWild(s.drawnCard) and (" " .. G.COLOURS[math.random(4)]) or "")
+            end
+            return "pass"
+        end
+        local fits = {}
+        for _, c in ipairs(h) do if G.Matches(s, c) then fits[#fits + 1] = c end end
+        if #fits == 0 or math.random(100) <= 15 then return "draw" end
+        local c = fits[math.random(#fits)]
+        return "play " .. c .. (G.IsWild(c) and (" " .. G.COLOURS[math.random(4)]) or "")
+    end
     local function PlayAct(card)
         return "play " .. card .. (G.IsWild(card) and (" " .. BestColour(h)) or "")
     end

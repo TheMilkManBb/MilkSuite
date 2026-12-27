@@ -73,10 +73,85 @@ local function Wins(b, c, who)
     return won
 end
 
--- Win; else block; else avoid giving the other player a win right above;
--- prefer the middle.
-function G.AI(s, seat)
+-- Every line of four on the board, for judging a position.
+local WINDOWS = {}
+for c = 1, COLS do
+    for r = 1, ROWS do
+        for _, d in ipairs(DIRS) do
+            local ec, er = c + d[1] * 3, r + d[2] * 3
+            if ec >= 1 and ec <= COLS and er >= 1 and er <= ROWS then
+                WINDOWS[#WINDOWS + 1] = { { c, r }, { c + d[1], r + d[2] }, { c + d[1] * 2, r + d[2] * 2 }, { ec, er } }
+            end
+        end
+    end
+end
+local ORDER = { 4, 3, 5, 2, 6, 1, 7 }
+
+-- How good the board looks for "who": lines nearly made, the middle held.
+local function Judge(b, who)
+    local v = 0
+    for r = 1, #b[4] do v = v + (b[4][r] == who and 3 or -3) end
+    for _, w in ipairs(WINDOWS) do
+        local mine, theirs = 0, 0
+        for _, xy in ipairs(w) do
+            local p = b[xy[1]][xy[2]]
+            if p == who then mine = mine + 1 elseif p then theirs = theirs + 1 end
+        end
+        if theirs == 0 then v = v + (mine == 3 and 6 or mine == 2 and 2 or 0)
+        elseif mine == 0 then v = v - (theirs == 3 and 7 or theirs == 2 and 2 or 0) end
+    end
+    return v
+end
+
+-- Looks "depth" moves ahead (both sides playing their best).
+local function Search(b, who, depth, alpha, beta, moves)
+    if moves >= COLS * ROWS then return 0 end
+    if depth == 0 then return Judge(b, who) end
+    local best = -math.huge
+    for _, c in ipairs(ORDER) do
+        local col = b[c]
+        if #col < ROWS then
+            col[#col + 1] = who
+            local v
+            if LineAt(b, c, #col) then v = 10000 + depth
+            else v = -Search(b, 3 - who, depth - 1, -beta, -alpha, moves + 1) end
+            col[#col] = nil
+            if v > best then best = v end
+            if v > alpha then alpha = v end
+            if alpha >= beta then break end
+        end
+    end
+    return best
+end
+G.DEPTH = 5   -- 6 takes about 0.15 s a move: a visible hitch
+
+-- Easy: often misses wins and blocks. Normal: wins, else blocks, else avoids
+-- giving the other player a win right above, preferring the middle.
+-- Hard: looks five moves ahead.
+function G.AI(s, seat, level)
     local b, other = s.board, 3 - seat
+    if level == "hard" then
+        local pick, best = nil, -math.huge
+        for _, c in ipairs(ORDER) do
+            local col = b[c]
+            if #col < ROWS then
+                col[#col + 1] = seat
+                local v = LineAt(b, c, #col) and 100000 or -Search(b, other, G.DEPTH - 1, -math.huge, math.huge, s.moves + 1)
+                col[#col] = nil
+                if v > best then pick, best = c, v end
+            end
+        end
+        return pick and tostring(pick)
+    end
+    if level == "easy" then
+        for c = 1, COLS do if Wins(b, c, seat) and math.random(100) <= 70 then return tostring(c) end end
+        for c = 1, COLS do if Wins(b, c, other) and math.random(100) <= 40 then return tostring(c) end end
+        local open = {}
+        for _, c in ipairs(ORDER) do
+            if #b[c] < ROWS then open[#open + 1] = c; if c >= 3 and c <= 5 then open[#open + 1] = c end end
+        end
+        return tostring(open[math.random(#open)])
+    end
     for c = 1, COLS do if Wins(b, c, seat) then return tostring(c) end end
     for c = 1, COLS do if Wins(b, c, other) then return tostring(c) end end
     local safe, any = {}, {}

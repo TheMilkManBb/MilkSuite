@@ -4,6 +4,22 @@ From 2.0.0 the addons and the MilkSuite Log app share one version number and com
 Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
 
+## 2.4.5
+
+- **MilkTable 0.2.0** (installed along with MilkSuite):
+  - **Play the computer** on every game, straight away, at **Easy, Normal or Hard**. Hard never loses
+    Tic-tac-toe, looks five moves ahead in Four in a Row, works out the best dice to keep in Five Dice,
+    and learns your habits in Rock Paper Scissors.
+  - **New game: Rock Paper Scissors.** Both pick at once; the fists bob "Rock... Paper... Scissors..."
+    and show both picks. First to three.
+  - **Nameplates** for every player: portrait or class emblem, name in class colours, level, race and
+    class, and their guild when you point at it.
+  - **New art and animation:** Four in a Row has round pieces that drop in behind the board and
+    bounce, with your piece shown over the column you point at. Five Dice rolls out of a leather cup
+    onto a felt tray, with a bigger score card. Wild Cards is played on a card table, the others
+    seated round it with their cards face down, and played cards slide onto the pile. Tic-tac-toe is
+    a wooden board.
+
 ## 2.4.4
 
 - **MilkTable installs with MilkSuite.** The app now puts MilkTable in your AddOns folder along

@@ -113,7 +113,7 @@ local function Heard(t, name) t.heard[name] = GetTime() end
 
 local function NewTable(id, game, host, status)
     return { id = id, game = game, host = host, status = status, seats = {}, ai = {}, heard = {},
-        log = {}, buffer = {}, seq = 0, gone = {} }
+        log = {}, buffer = {}, seq = 0, gone = {}, prof = {}, level = MT.db and MT.db.level or "normal" }
 end
 
 local function RecordResult(t)
@@ -134,9 +134,31 @@ local function RecordResult(t)
     end
 end
 
+-- profiles: each player's class, race, level and guild, for the nameplates --
+local function Clean(v) return (tostring(v or ""):gsub("[~,|]", "")) end
+function MT.MyProfile()
+    local class
+    if UnitClass then class = select(2, UnitClass("player")) end
+    local race = UnitRace and UnitRace("player")
+    local guild = GetGuildInfo and GetGuildInfo("player")
+    return { class = class or "", race = race or "", level = (UnitLevel and UnitLevel("player")) or 0,
+        sex = (UnitSex and UnitSex("player")) or 0, guild = guild or "" }
+end
+-- What we know about the player in a seat (nil for an older MilkTable that doesn't say).
+function MT.Profile(name)
+    if name == MT.Me() then return MT.MyProfile() end
+    local t = T()
+    return t and t.prof and t.prof[name]
+end
+local function SendProfile(t)
+    local p = MT.MyProfile()
+    SendTo(Others(t), "PRO", t.id, Clean(p.class), Clean(p.race), tostring(p.level), tostring(p.sex), Clean(p.guild))
+end
+
 local function ApplyMove(t, move)
     local G = MT.Games[t.game]
-    local seat = G.Turn(t.state)
+    -- in a game where both pick at once the move names its seat
+    local seat = (G.Mover and G.Mover(t.state, move)) or G.Turn(t.state)
     G.Apply(t.state, seat, move)
     t.seq = t.seq + 1
     t.lastMove = { seat = seat, move = move }
@@ -184,10 +206,10 @@ local function SeatGone(t, seat, why)
         Changed()
     elseif t.status == "playing" then
         t.gone[name] = true
-        if MT.db.aiTesting then
+        if MT.db.aiTesting then   -- "a computer takes over if someone leaves"
             t.ai[seat] = true
             SendTo(Others(t), "SEAT", t.id, seat, "AI")
-            MT.Notice(MT.Short(name) .. " " .. why .. ". A computer plays their seat (testing).")
+            MT.Notice(MT.Short(name) .. " " .. why .. ". A computer plays their seat.")
             Changed()
         else
             EndGame(t, MT.Short(name) .. " " .. why .. ". The game is over.")
@@ -205,6 +227,29 @@ function MT.Host(game)
     MT.table = t
     Changed()
     return true
+end
+
+-- How well the computers play: "easy", "normal" or "hard". The host's choice;
+-- the others are told, for the nameplates.
+MT.LEVELS = { "easy", "normal", "hard" }
+MT.LEVEL_NAMES = { easy = "Easy", normal = "Normal", hard = "Hard" }
+function MT.SetLevel(level)
+    if not MT.LEVEL_NAMES[level] then return false end
+    MT.db.level = level
+    local t = T()
+    if t and MT.IsHost() then
+        t.level = level
+        SendTo(Others(t), "LVL", t.id, level)
+    end
+    Changed()
+    return true
+end
+
+-- A game against the computer, straight away.
+function MT.QuickPlay(game)
+    if not MT.Host(game) then return false end
+    for _ = 1, (game == "cards" and 2 or 1) do MT.AddComputer() end
+    return MT.Start()
 end
 
 function MT.Invite(name)
@@ -249,7 +294,7 @@ end
 
 function MT.AddComputer()
     local t = T()
-    if not (t and MT.IsHost() and t.status == "lobby" and MT.db.aiTesting) then return false end
+    if not (t and MT.IsHost() and t.status == "lobby") then return false end
     if #t.seats >= MT.Games[t.game].maxP then return false end
     local n = 1
     for _, s in ipairs(t.seats) do if MT.IsComputer(s) then n = n + 1 end end
@@ -357,6 +402,8 @@ function H.JOIN(sender, f)
     t.seats[#t.seats + 1] = sender
     Heard(t, sender)
     SendTo(Others(t), "SEATS", t.id, t.game, SeatList(t))
+    SendProfile(t)
+    SendTo(Others(t), "LVL", t.id, t.level or "normal")
     MT.Notice(MT.Short(sender) .. " sat down.")
     Changed()
 end
@@ -382,10 +429,26 @@ function H.SEATS(sender, f)
     local mine = false
     for _, n in ipairs(seats) do if n == MT.Me() then mine = true end end
     if not mine then return end
+    local new = #seats ~= #t.seats
+    for i, n in ipairs(seats) do if t.seats[i] ~= n then new = true end end
     t.seats, t.game, t.status = seats, f[3], "lobby"
     t.ai = {}
     for i, n in ipairs(seats) do if MT.IsComputer(n) then t.ai[i] = true end end
+    if new then SendProfile(t) end   -- whoever just sat down needs to know who we are
     Changed()
+end
+
+function H.PRO(sender, f)
+    local t = T()
+    if not (t and t.id == f[2] and (MT.SeatOf(sender) or sender == t.host)) then return end
+    t.prof[sender] = { class = f[3] or "", race = f[4] or "", level = tonumber(f[5]) or 0,
+        sex = tonumber(f[6]) or 0, guild = f[7] or "" }
+    Changed()
+end
+
+function H.LVL(sender, f)
+    local t = FromHost(sender, f)
+    if t and MT.LEVEL_NAMES[f[3]] then t.level = f[3]; Changed() end
 end
 
 function H.START(sender, f)
@@ -488,7 +551,7 @@ function MT.Receive(prefix, msg, channel, sender)
     local cmd = msg:match("^(%u+)~")
     local handler = cmd and H[cmd]
     if not handler then return end
-    local n = (cmd == "START" and 5) or ((cmd == "ACT" or cmd == "WANT" or cmd == "SEATS") and 4) or 3
+    local n = (cmd == "PRO" and 7) or (cmd == "START" and 5) or ((cmd == "ACT" or cmd == "WANT" or cmd == "SEATS") and 4) or 3
     handler(sender, Split(msg, n))
 end
 
@@ -514,12 +577,15 @@ local function Watch()
         end
         if t.status == "playing" then
             local G = MT.Games[t.game]
-            local seat = G.Turn(t.state)
-            if seat and t.ai[seat] then
-                if not t.aiAt then t.aiAt = now + AI_PAUSE
+            local seat
+            for _, s in ipairs(G.Waiting and G.Waiting(t.state) or { G.Turn(t.state) }) do
+                if t.ai[s] then seat = s break end
+            end
+            if seat then
+                if not t.aiAt then t.aiAt = now + (G.PAUSE or AI_PAUSE)
                 elseif now >= t.aiAt then
                     t.aiAt = nil
-                    local move = G.AI(t.state, seat)
+                    local move = G.AI(t.state, seat, t.level or "normal")
                     if move and G.Legal(t.state, seat, move) then HostApply(t, move) end
                 end
             end

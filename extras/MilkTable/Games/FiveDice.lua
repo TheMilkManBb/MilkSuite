@@ -3,7 +3,7 @@
 -- "score <box>".
 local _, MT = ...
 
-local G = { key = "dice", name = "Five Dice", minP = 1, maxP = 4,
+local G = { key = "dice", name = "Five Dice", minP = 1, maxP = 4, PAUSE = 1.4,
     about = "Roll up to three times, keep what you like, fill a box. Highest total wins." }
 
 G.BOXES = {
@@ -120,12 +120,89 @@ function G.Apply(s, seat, act)
     end
 end
 
--- Computer: keep the face it has most of (or a straight start), take a
--- big box when it shows, else the box worth the most.
-local GIVE_UP = { "ones", "five", "twos", "large", "kind4", "threes", "small", "house", "fours", "kind3", "fives", "sixes", "chance" }
-function G.AI(s, seat)
+-- What a box is usually worth in a good game: scoring above it is a gain,
+-- below it a loss (the hard computer weighs boxes this way).
+local PAR = { ones = 2.5, twos = 5.5, threes = 8.5, fours = 11.5, fives = 14.5, sixes = 17.5,
+    kind3 = 20, kind4 = 12, house = 18, small = 22, large = 17, five = 12, chance = 22 }
+
+local function Worth(box, dice, mine)
+    local p = G.ScoreFor(box, dice)
+    local v = p - PAR[box]
+    if UPPER[box] and p >= 3 * UPPER[box] then v = v + 4 end   -- on course for the 35 bonus
+    if box == "five" and p > 0 then v = v + 30 end
+    return v
+end
+
+local function BestBox(dice, mine)
+    local best, bestV
+    for _, b in ipairs(G.BOXES) do
+        if not mine[b.key] then
+            local v = Worth(b.key, dice, mine)
+            if not best or v > bestV then best, bestV = b.key, v end
+        end
+    end
+    return best, bestV
+end
+
+-- Hard: tries every set of dice to keep, rerolls the rest in its head a few
+-- dozen times, and keeps the set that does best on average.
+local function HardAI(s, seat)
     local mine = s.scores[seat]
     if s.rolls == 0 then return "roll" end
+    if s.rolls < 3 then
+        local bestMask, bestV = nil, -math.huge
+        local tries = 30
+        local trial = {}
+        for m = 0, 31 do
+            local keep, total = {}, 0
+            for i = 1, 5 do keep[i] = math.floor(m / 2 ^ (i - 1)) % 2 == 1 end
+            local n = m == 31 and 1 or tries
+            for _ = 1, n do
+                for i = 1, 5 do trial[i] = keep[i] and s.dice[i] or math.random(6) end
+                local _, v = BestBox(trial, mine)
+                total = total + v
+            end
+            local avg = total / n
+            if avg > bestV then bestMask, bestV = keep, avg end
+        end
+        local all = true
+        for i = 1, 5 do if not bestMask[i] then all = false end end
+        if not all then
+            local mask = {}
+            for i = 1, 5 do mask[i] = bestMask[i] and "1" or "0" end
+            return "roll " .. table.concat(mask)
+        end
+    end
+    return "score " .. BestBox(s.dice, mine)
+end
+
+-- Computer. Easy: keeps what it has most of, sometimes stops early, takes the
+-- box worth the most. Normal: keeps the face it has most of (or a straight
+-- start), takes a big box when it shows, else the box worth the most, saving
+-- Chance. Hard: works out what to keep (see HardAI).
+local GIVE_UP = { "ones", "five", "twos", "large", "kind4", "threes", "small", "house", "fours", "kind3", "fives", "sixes", "chance" }
+function G.AI(s, seat, level)
+    if level == "hard" then return HardAI(s, seat) end
+    local mine = s.scores[seat]
+    if s.rolls == 0 then return "roll" end
+    if level == "easy" then
+        if s.rolls < 3 and math.random(100) > 30 then
+            local c = Counts(s.dice)
+            local face, most = 6, 0
+            for f = 6, 1, -1 do if c[f] > most then face, most = f, c[f] end end
+            local mask = {}
+            for i, v in ipairs(s.dice) do mask[i] = v == face and "1" or "0" end
+            return "roll " .. table.concat(mask)
+        end
+        local bestBox, bestPts = nil, -1
+        for _, b in ipairs(G.BOXES) do
+            if not mine[b.key] then
+                local p = G.ScoreFor(b.key, s.dice)
+                if p > bestPts then bestBox, bestPts = b.key, p end
+            end
+        end
+        return "score " .. bestBox
+    end
     for _, big in ipairs({ "five", "large", "house" }) do
         if not mine[big] and G.ScoreFor(big, s.dice) > 0 then return "score " .. big end
     end

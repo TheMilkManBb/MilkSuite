@@ -158,12 +158,10 @@ check(ann.MT.table.status == "over", "and the game plays to the end")
 bob.muted = false
 ann.MT.Leave(); bob.MT.Leave(); Pump()
 
--- 5. computer players, testing only ---------------------------------------------
+-- 5. computer players ---------------------------------------------------------------
 ann.MT.db.aiTesting = false
 ann.MT.Host("dice")
-check(not ann.MT.AddComputer(), "no computer players unless the testing option is on")
-ann.MT.db.aiTesting = true
-check(ann.MT.AddComputer() and #ann.MT.table.seats == 2, "with it on, a computer takes a seat")
+check(ann.MT.AddComputer() and #ann.MT.table.seats == 2, "a computer can always take a seat")
 ann.MT.Start()
 local G = ann.MT.Games.dice
 for _ = 1, 400 do

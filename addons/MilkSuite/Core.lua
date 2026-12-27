@@ -16,7 +16,7 @@ _G.MilkSuite = Suite
 
 Suite.NAME    = ADDON_NAME
 Suite.TITLE   = "MilkSuite"
-Suite.VERSION = "2.4.4"
+Suite.VERSION = "2.4.5"
 
 Suite.modules = {}   -- [key] = the module's private namespace table
 Suite.log     = {}   -- debug log lines, oldest first
@@ -349,7 +349,7 @@ end
 -- The All addons page lists them so you know they're there.
 Suite.EXTRA_ADDONS = {
     { addon = "MilkTable", title = "MilkTable", slash = "MILKTABLE", icon = "Interface\\Icons\\INV_Misc_Dice_02",
-      about = "Board, dice and card games with friends: Four in a Row, Tic-tac-toe, Five Dice, Wild Cards. /table" },
+      about = "Board, dice and card games with friends or the computer: Four in a Row, Tic-tac-toe, Five Dice, Wild Cards, Rock Paper Scissors. /table" },
 }
 
 -- installed: in the AddOns folder; loaded: running now; willLoad: ticked in the AddOns list
