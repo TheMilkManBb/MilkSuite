@@ -73,6 +73,7 @@ app/      MilkSuite Log (C#, .NET Framework 4.8 WinForms): src/, ui/ (the new lo
 dev/      developer rules (DEVELOPING.md), the fake-WoW test harness, run-tests.sh, and art/
           (the Python scripts that draw the icons, banners and characters)
 releases/ downloadable zips for each version
+docs/images/ screenshots and mockups of the app and addons, and art/ previews of the app's pictures
 ```
 
 ## Releases in Discord

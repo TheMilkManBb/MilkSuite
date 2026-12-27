@@ -66,7 +66,11 @@ jobs:
           if gh pr view "$branch" --json number >/dev/null 2>&1; then
             gh pr edit "$branch" --body-file "$RUNNER_TEMP/pr.md"
           else
-            gh pr create --head "$branch" --base main --title "Whatsit4: shared recipes (#$NUM)" --body-file "$RUNNER_TEMP/pr.md"
+            if ! gh pr create --head "$branch" --base main --title "Whatsit4: shared recipes (#$NUM)" --body-file "$RUNNER_TEMP/pr.md"; then
+              # Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests" is off:
+              # the checked recipes wait on their branch for the owner to open the pull request.
+              echo "::warning::Couldn't open the pull request (Actions may not create them in this repo). The recipes are on branch $branch."
+            fi
           fi
           { echo "Thanks! These recipes were checked and are waiting to be added:"; echo; echo '```'; cat "$RUNNER_TEMP/summary.txt"; echo '```'; } > "$RUNNER_TEMP/c.md"
           gh issue comment "$NUM" --body-file "$RUNNER_TEMP/c.md"
