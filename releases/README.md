@@ -2,7 +2,8 @@
 
 | File | What |
 |---|---|
-| **`MilkSuite-2.5.6.zip`** | **Newest, everything in one:** the app (installs and updates itself, with a Games page) and all the MilkSuite addons. Quest Journal's "Completed on top" catches "Speak with..." quests, and the tracker button's menu is readable |
+| **`MilkSuite-2.5.7.zip`** | **Newest, everything in one:** the app (installs and updates itself, with a Games page) and all the MilkSuite addons. Installing waits for a busy file instead of failing with "being used by another process" |
+| `MilkSuite-2.5.6.zip` | Older: Quest Journal's "Completed on top" catches "Speak with..." quests, and the tracker button's menu is readable |
 | `MilkSuite-2.5.5.zip` | Older: Quest Journal can put completed quests on top of the quest tracker, and the MilkTable lobby no longer gets stuck |
 | `MilkSuite-2.5.4.zip` | Older: FrameTune learns busy places and pauses while WoW is in the background, Quest Journal keeps each character's history apart, MilkTable invites your group properly |
 | `MilkSuite-2.5.3.zip` | Older: Quest Journal never untracks unless you ask, clicking a quest only shows it, and a book button beside the quest tracker sorts it or opens the journal |
