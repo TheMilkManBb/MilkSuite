@@ -3,7 +3,7 @@
 local ADDON_NAME, MT = ...
 MilkTable = MT
 
-MT.VERSION = "0.2.1"
+MT.VERSION = "0.2.2"
 MT.Games, MT.GameOrder = {}, {}
 
 -- Every game registers itself here. See docs/plan.md for what a game holds.

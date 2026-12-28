@@ -10,7 +10,17 @@ local DROP = nil      -- function(m) return true to lose a message
 local function Full(n) return n:find("-", 1, true) and n or (n .. "-TestRealm") end
 local function Player(name, group)
   local env = setmetatable({}, { __index = _G })
-  env.UnitName = function(u) if u == "player" then return name end return nil end
+  -- the others in the group, as party1..partyN (you aren't one of them)
+  local others = {}
+  for _, g in ipairs(group or {}) do if g ~= name then others[#others + 1] = g end end
+  env.UnitName = function(u)
+    if u == "player" then return name end
+    local i = tonumber(tostring(u):match("^party(%d+)$"))
+    if i and others[i] then return others[i], REALM_OF and REALM_OF(others[i]) or nil end
+    return nil
+  end
+  env.GetNumGroupMembers = function() return group and #group or 0 end
+  env.UnitIsUnit = function(a, b) return a == b end
   env.IsInGroup = function() return group ~= nil end
   env.IsInRaid = function() return false end
   local function inGroup(n)
@@ -24,7 +34,7 @@ local function Player(name, group)
   env.C_ChatInfo = { RegisterAddonMessagePrefix = function() return true end,
     SendAddonMessage = function(prefix, msg, chan, target)
       if #msg > SENT_MAX then SENT_MAX = #msg end
-      NET[#NET + 1] = { prefix = prefix, msg = msg, chan = chan, target = target, from = name .. "-TestRealm", group = group }
+      NET[#NET + 1] = { prefix = prefix, msg = msg, chan = chan, target = target, from = FROM_FMT and FROM_FMT(name) or (name .. "-TestRealm"), group = group }
     end }
   local MT = H.Load(DIR, env)
   MT.SetUpDB()
@@ -213,6 +223,36 @@ for _, g in ipairs({ "cards", "dice", "four", "ttt" }) do
   ann.MT.Leave(); bob.MT.Leave(); Pump()
 end
 
+-- 5c. the game writes the realm another way ("Test Realm", or a realm on party units) -----
+FROM_FMT = function(n) return n .. "-Test Realm" end
+REALM_OF = function() return "Test Realm" end
+local grp = { "Hal", "Ida" }
+local hal, ida = Player("Hal", grp), Player("Ida", grp)
+hal.MT.Host("ttt"); hal.MT.InviteParty(); Pump()
+check(not hal.invite, "realm written differently: the host still isn't invited to their own table")
+check(ida.invite, "and the friend is")
+ida.MT.AcceptInvite(); Pump()
+check(#hal.MT.table.seats == 2 and ida.MT.MySeat() == 2, "the friend sits down and finds their own seat")
+check(hal.MT.Start(), "the game starts"); Pump()
+for _ = 1, 40 do
+  local t = hal.MT.table
+  if t.status ~= "playing" then break end
+  local G = hal.MT.Games.ttt
+  local who = G.Turn(t.state) == 1 and hal or ida
+  who.MT.MakeMove(G.AI(who.MT.table.state, G.Turn(t.state))); Pump(2)
+end
+check(hal.MT.table.status == "over" and ida.MT.table.status == "over", "and plays to the end")
+hal.MT.Leave(); ida.MT.Leave(); Pump()
+-- the old group-channel invite still works when the group can't be read
+hal.MT.Host("ttt")
+local oldUnitName = hal.env.UnitName
+hal.env.UnitName = function(u) if u == "player" then return "Hal" end end
+hal.MT.InviteParty(); Pump()
+check(ida.invite and not hal.invite, "group unreadable: everyone's asked on the group channel, not the host")
+hal.env.UnitName = oldUnitName
+ida.MT.DeclineInvite(); hal.MT.Leave(); Pump()
+FROM_FMT, REALM_OF = nil, nil
+
 -- 6. four in a party: Wild Cards ------------------------------------------------
 local party = { "Cat", "Dan", "Eve", "Fay", "Gus" }
 local cat, dan, eve, fay, gus = Player("Cat", party), Player("Dan", party), Player("Eve", party), Player("Fay", party), Player("Gus", party)
@@ -220,6 +260,8 @@ cat.MT.Host("cards")
 cat.MT.InviteParty()
 Pump()
 check(dan.invite and eve.invite and fay.invite and gus.invite, "everyone in the party is invited")
+check(not cat.invite, "the host isn't invited to their own table")
+check((cat.MT.lastNotice or ""):find("Dan", 1, true) and (cat.MT.lastNotice or ""):find("Gus", 1, true), "the host is told who was asked: " .. tostring(cat.MT.lastNotice))
 dan.MT.AcceptInvite(); eve.MT.AcceptInvite(); fay.MT.AcceptInvite(); Pump()
 gus.MT.AcceptInvite(); Pump()
 check(#cat.MT.table.seats == 4, "four seats taken")

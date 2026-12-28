@@ -10,7 +10,11 @@ local HEARTBEAT, QUIET_LIMIT, AI_PAUSE = 10, 60, 0.8
 local MAX_BUDGET = 8          -- messages that can go at once; one more each second
 
 -- names -------------------------------------------------------------------
-local function Realm() return (GetNormalizedRealmName and GetNormalizedRealmName()) or "" end
+local function Realm()
+    local r = GetNormalizedRealmName and GetNormalizedRealmName()
+    if (not r or r == "") and GetRealmName then r = (GetRealmName() or ""):gsub("[%s%-]", "") end
+    return r or ""
+end
 function MT.Me() return (UnitName("player") or "?") .. "-" .. Realm() end
 local function Norm(n)
     n = tostring(n or "")
@@ -20,6 +24,17 @@ local function Norm(n)
     return n
 end
 function MT.Short(n) return (tostring(n or ""):match("^[^-]+")) end
+-- 0.2.2: is this name me? Realm names can come written different ways ("Test Realm",
+-- "TestRealm", or left off), so only the parts that matter are compared.
+local function LooseRealm(r) return (tostring(r or ""):gsub("[%s%-']", ""):lower()) end
+function MT.IsMe(n)
+    n = tostring(n or "")
+    local name, realm = n:match("^([^-]+)%-?(.*)$")
+    if not name or name:lower() ~= tostring(UnitName("player") or ""):lower() then return false end
+    if realm == "" then return true end
+    local mine = LooseRealm(Realm())
+    return mine == "" or LooseRealm(realm) == mine
+end
 function MT.IsComputer(name) return tostring(name):match("^Computer") ~= nil end
 
 -- talking ------------------------------------------------------------------
@@ -62,7 +77,7 @@ end
 local function SendTo(names, ...)
     local msg = table.concat({ ... }, "~")
     local list = {}
-    for _, n in ipairs(names) do if n ~= MT.Me() and not MT.IsComputer(n) then list[#list + 1] = n end end
+    for _, n in ipairs(names) do if not MT.IsMe(n) and not MT.IsComputer(n) then list[#list + 1] = n end end
     if #list == 0 then return end
     local all = true
     for _, n in ipairs(list) do if not InMyGroup(n) then all = false end end
@@ -99,8 +114,12 @@ function MT.SeatOf(name)
     if not t then return nil end
     for i, n in ipairs(t.seats) do if n == name then return i end end
 end
-function MT.MySeat() return MT.SeatOf(MT.Me()) end
-function MT.IsHost() return T() ~= nil and T().host == MT.Me() end
+function MT.MySeat()
+    local t = T()
+    if not t then return nil end
+    for i, n in ipairs(t.seats) do if MT.IsMe(n) then return i end end
+end
+function MT.IsHost() return T() ~= nil and MT.IsMe(T().host) end
 function MT.Busy() return T() ~= nil and T().status ~= "over" end
 local function Others(t) return t.seats end
 local function SeatList(t) return table.concat(t.seats, ",") end
@@ -146,7 +165,7 @@ function MT.MyProfile()
 end
 -- What we know about the player in a seat (nil for an older MilkTable that doesn't say).
 function MT.Profile(name)
-    if name == MT.Me() then return MT.MyProfile() end
+    if MT.IsMe(name) then return MT.MyProfile() end
     local t = T()
     return t and t.prof and t.prof[name]
 end
@@ -256,7 +275,7 @@ function MT.Invite(name)
     local t = T()
     if not (t and MT.IsHost() and t.status == "lobby") then return false end
     name = Norm(strtrim and strtrim(name) or name)
-    if name == "" or name == MT.Me() then return false end
+    if name == "" or MT.IsMe(name) then return false end
     Whisper(name, "INV", t.id, t.game)
     MT.Notice("Invited " .. MT.Short(name) .. " to " .. MT.Games[t.game].name .. ".")
     return true
@@ -266,8 +285,27 @@ function MT.InviteParty()
     local t = T()
     if not (t and MT.IsHost() and t.status == "lobby") then return false end
     if not (IsInGroup and IsInGroup()) then MT.Notice("You're not in a group.") return false end
-    Put(table.concat({ "INV", t.id, t.game }, "~"), GroupChannel())
-    MT.Notice("Invited your group to " .. MT.Games[t.game].name .. ".")
+    -- each person in the group by name, so the window can say who was asked
+    local names, n = {}, (GetNumGroupMembers and GetNumGroupMembers()) or 0
+    local raid = IsInRaid and IsInRaid()
+    for i = 1, raid and n or (n - 1) do
+        local unit = (raid and "raid" or "party") .. i
+        local name, realm = UnitName(unit)
+        if name and name ~= "" and name ~= UNKNOWNOBJECT and not (UnitIsUnit and UnitIsUnit(unit, "player")) then
+            local full = Norm((realm and realm ~= "") and (name .. "-" .. realm) or name)
+            if not MT.IsMe(full) and not MT.SeatOf(full) then names[#names + 1] = full end
+        end
+    end
+    if #names == 0 then
+        -- couldn't read the group: ask everyone on the group channel instead
+        Put(table.concat({ "INV", t.id, t.game }, "~"), GroupChannel())
+        MT.Notice("Invited your group to " .. MT.Games[t.game].name .. ".")
+        return true
+    end
+    local short = {}
+    for _, full in ipairs(names) do Whisper(full, "INV", t.id, t.game); short[#short + 1] = MT.Short(full) end
+    MT.Notice("Invited " .. table.concat(short, ", ") .. " to " .. MT.Games[t.game].name
+        .. ". They need MilkTable too: no answer in a minute means they may not have it.")
     return true
 end
 
@@ -440,7 +478,7 @@ function H.SEATS(sender, f)
     if not t then return end
     local seats = ParseSeats(f[4])
     local mine = false
-    for _, n in ipairs(seats) do if n == MT.Me() then mine = true end end
+    for _, n in ipairs(seats) do if MT.IsMe(n) then mine = true end end
     if not mine then return end
     local new = #seats ~= #t.seats
     for i, n in ipairs(seats) do if t.seats[i] ~= n then new = true end end
@@ -469,7 +507,7 @@ function H.START(sender, f)
     if not t then return end
     local seats = ParseSeats(f[5])
     local mine = false
-    for _, n in ipairs(seats) do if n == MT.Me() then mine = true end end
+    for _, n in ipairs(seats) do if MT.IsMe(n) then mine = true end end
     if not mine or not MT.Games[f[3]] then return end
     t.game = f[3]
     Begin(t, tonumber(f[4]), seats)
@@ -559,8 +597,8 @@ end
 
 function MT.Receive(prefix, msg, channel, sender)
     if prefix ~= MT.PREFIX or type(msg) ~= "string" then return end
+    if MT.IsMe(sender) then return end   -- our own message, heard back on the group channel
     sender = Norm(sender)
-    if sender == MT.Me() then return end
     local cmd = msg:match("^(%u+)~")
     local handler = cmd and H[cmd]
     if not handler then return end
@@ -583,7 +621,7 @@ local function Watch()
     if t.status == "over" then return end
     if MT.IsHost() then
         for i, n in ipairs(t.seats) do
-            if n ~= MT.Me() and not t.ai[i] and now - (t.heard[n] or now) > QUIET_LIMIT then
+            if not MT.IsMe(n) and not t.ai[i] and now - (t.heard[n] or now) > QUIET_LIMIT then
                 SeatGone(t, i, "went quiet")
                 break
             end

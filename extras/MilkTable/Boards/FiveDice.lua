@@ -105,7 +105,7 @@ Update = function(b, t)
     local turn = t.status == "playing" and G.Turn(s)
     for seat = 1, 4 do
         local used = seat <= n
-        b.heads[seat]:SetText(used and MT.Short(t.seats[seat] == MT.Me() and "You" or t.seats[seat]) or "")
+        b.heads[seat]:SetText(used and MT.Short(MT.IsMe(t.seats[seat]) and "You" or t.seats[seat]) or "")
         if used then b.heads[seat]:SetTextColor(unpack(K.SEAT[seat])) end
         b.colGlow[seat]:SetShown(used and turn == seat)
         for _, box in ipairs(G.BOXES) do

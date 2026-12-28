@@ -105,7 +105,7 @@ local CLASS_COORDS = CLASS_ICON_TCOORDS or {
 local function Realm() return (GetNormalizedRealmName and GetNormalizedRealmName()) or "" end
 -- The unit (you, or someone in your group) for a player's name, for their portrait.
 function K.UnitFor(name)
-    if name == MT.Me() then return "player" end
+    if MT.IsMe(name) then return "player" end
     if not (UnitName and IsInGroup and IsInGroup()) then return nil end
     local list = {}
     if IsInRaid and IsInRaid() then for i = 1, 40 do list[#list + 1] = "raid" .. i end
@@ -194,7 +194,7 @@ function K.SetPlate(p, t, i)
         end
         p.ring:SetVertexColor(1, 0.82, 0.35)
         local short = MT.Short(name)
-        p.name:SetText(name == MT.Me() and (short .. "  |cff9d9d9d(you)|r") or short)
+        p.name:SetText(MT.IsMe(name) and (short .. "  |cff9d9d9d(you)|r") or short)
         local cc = prof and RAID_CLASS_COLORS and RAID_CLASS_COLORS[prof.class]
         if cc then p.name:SetTextColor(cc.r, cc.g, cc.b) else p.name:SetTextColor(1, 1, 1) end
         if prof and (prof.level or 0) > 0 then

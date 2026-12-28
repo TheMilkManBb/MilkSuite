@@ -23,7 +23,12 @@ Versions before 1.4.0 were not kept.
 - **Quest Journal: one history per character.** Characters with the same name each get their own
   book now, told apart by the game's own character ID. An old shared book stays with whichever of
   them logs in first.
-- **MilkTable 0.2.1: adding computers.** Removing a player no longer muddles which seats are
+- **MilkTable 0.2.2: Invite my group.** The game can write your realm name more than one way, so
+  MilkTable didn't recognise its own invite coming back to you and showed you an invite to your
+  own table, and a friend who joined might not have found their own seat. Names are now compared
+  however the realm is written. Invite my group now asks each person in your group by name and
+  tells you who it asked (they need MilkTable too).
+- **MilkTable: adding computers.** Removing a player no longer muddles which seats are
   computers, two computers can't get the same name, and when a computer can't sit down the window
   says why (the table is full, you're not the host, or the game has started).
 

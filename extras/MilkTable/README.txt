@@ -1,4 +1,4 @@
-MilkTable 0.2.1
+MilkTable 0.2.2
 ===============
 Board, dice and card games to play with friends, or the computer, in WoW:
   Four in a Row   2 players   drop pieces; four in a line, any way, wins

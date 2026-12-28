@@ -38,7 +38,7 @@ function U.Name(n) return MT.Short(n) end
 function U.SeatName(t, i)
     local n = t.seats[i]
     if not n then return "?" end
-    if n == MT.Me() then return "You" end
+    if MT.IsMe(n) then return "You" end
     if t.ai[i] and not MT.IsComputer(n) then return MT.Short(n) .. " (computer)" end
     return MT.Short(n)
 end
