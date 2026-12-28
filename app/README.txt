@@ -61,7 +61,7 @@ PLAYING TOGETHER (2.5.0)
   - When everyone's listed, the host clicks "Start Murloc Massacre" and you each pick a class.
   - Fallen friends are helped up by standing next to them for 3 seconds.
   - Keep the app open on screen while you play (minimised, Windows slows it down).
-  If friends elsewhere can't connect: the app asks your router to let them in on its own,
+  If friends elsewhere can't connect: after you click "Let friends elsewhere join", the app asks your router to let them in,
   and some routers don't allow that. Then forward port 47815 (TCP) on your router to the
   host's PC, or let a friend with a friendlier router host.
 
