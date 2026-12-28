@@ -337,6 +337,7 @@ namespace MilkSuiteLog
                 case "gamesWrite": GamesWrite(WebUi.List(m, "keys"), WebUi.List(m, "texts")); break;
                 case "gamesName": GamesName(WebUi.Str(m, "name")); break;
                 case "coopHost": CoopHost(WebUi.Str(m, "name")); break;
+                case "coopOutside": CoopOutside(); break;
                 case "coopJoin": CoopJoin(WebUi.Str(m, "address"), WebUi.Str(m, "name")); break;
                 case "coopSend": CoopSend(WebUi.Str(m, "to"), WebUi.Str(m, "text")); break;
                 case "coopLeave": CoopLeave(); WebPost("coop", new Dictionary<string, object> { { "state", "off" } }); break;

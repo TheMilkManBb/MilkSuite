@@ -23,6 +23,9 @@ Versions before 1.4.0 were not kept.
 - **Quest Journal: one history per character.** Characters with the same name each get their own
   book now, told apart by the game's own character ID. An old shared book stays with whichever of
   them logs in first.
+- **App: Play together only reaches outside when you ask.** Hosting a co-op game no longer opens
+  your router or looks up your internet address by itself: click "Let friends elsewhere join" when
+  you want friends outside your house to connect. Friends in the same house can join straight away.
 - **App: removing it no longer runs a hidden command.** Uninstalling used a hidden command window to
   delete the app's folder after it closed, a pattern antivirus programs distrust. It now moves
   itself to the temp folder and deletes the folder directly.

@@ -42,7 +42,14 @@ namespace MilkSuiteLog
             }
             var lan = CoopNet.LocalAddresses();
             WebPost("coop", new Dictionary<string, object> { { "state", "hosting" }, { "id", "h" }, { "lan", lan }, { "port", CoopNet.Port }, { "roster", n.RosterText() } });
-            // ask the router to let friends in from outside, and find the address they should type
+        }
+
+        // Only when the host clicks "Let friends elsewhere join": ask the router to let friends in from
+        // outside, and find the address they should type. Never done by itself.
+        void CoopOutside()
+        {
+            var n = coop;
+            if (n == null || !n.Hosting) return;
             Task.Run(() =>
             {
                 string problem;

@@ -295,8 +295,13 @@ function coopState(msg) {
   if (msg.state === "joining") coopNote("Connecting...");
   if (msg.state === "hosting") {
     const lan = (msg.lan || []).map(a => `<div class="coop-addr">Same house: <code>${esc(a)}</code></div>`).join("");
-    $("#coopWhere").innerHTML = `<div class="coop-addr">Friends elsewhere: <code id="coopNet">finding your address...</code><button class="btn small" id="coopCopy">Copy</button></div>${lan}`;
-    $("#coopCopy").addEventListener("click", () => send("copyText", { text: $("#coopNet").textContent }));
+    $("#coopWhere").innerHTML = `${lan}<div class="coop-addr" id="coopFar">Friends elsewhere: <button class="btn small" id="coopOutside">Let friends elsewhere join</button>`
+      + `<div class="muted">This asks your router to let them in while you host, and looks up your internet address for them to type. It's closed again when you leave.</div></div>`;
+    $("#coopOutside").addEventListener("click", () => {
+      $("#coopFar").innerHTML = `Friends elsewhere: <code id="coopNet">finding your address...</code><button class="btn small" id="coopCopy">Copy</button>`;
+      $("#coopCopy").addEventListener("click", () => send("copyText", { text: $("#coopNet").textContent }));
+      send("coopOutside", {});
+    });
     coopNote("Waiting for friends. Windows may ask to let MilkSuite Log through the firewall: say Allow.");
   }
   if (msg.state === "joined") {
