@@ -279,17 +279,24 @@ namespace MilkSuiteLog
             try { Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, false); } catch { }
             try { Registry.CurrentUser.DeleteSubKeyTree(PrefKey, false); } catch { }
             try { running.ReleaseMutex(); } catch { }
-            // this program is inside the folder, so the folder goes a moment after it closes
-            if (RunningInstalled)
-                try
-                {
-                    Process.Start(new ProcessStartInfo("cmd.exe", "/c ping 127.0.0.1 -n 4 > nul & rmdir /s /q \"" + Dir + "\"")
-                    { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = Path.GetTempPath() });
-                }
-                catch { }
+            // this program is inside the folder: Windows lets a running program be moved (not deleted),
+            // so it steps out into the temp folder, which Windows tidies itself, and the folder goes now
+            if (RunningInstalled) RemoveOwnFolder();
             MessageBox.Show("MilkSuite Log is removed. Your data is still in Documents\\MilkSuite Logs.", MainForm.AppName,
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
             return 0;
+        }
+
+        static void RemoveOwnFolder()
+        {
+            try
+            {
+                string exe = Application.ExecutablePath;
+                if (exe.StartsWith(Dir, StringComparison.OrdinalIgnoreCase))
+                    File.Move(exe, Path.Combine(Path.GetTempPath(), "MilkSuiteLog-removed-" + Guid.NewGuid().ToString("N") + ".old"));
+            }
+            catch { }
+            try { Directory.Delete(Dir, true); } catch { }
         }
 
         /// <summary>For the "Install on this PC" button of a copy you said no to.</summary>

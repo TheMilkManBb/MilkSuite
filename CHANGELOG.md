@@ -23,6 +23,9 @@ Versions before 1.4.0 were not kept.
 - **Quest Journal: one history per character.** Characters with the same name each get their own
   book now, told apart by the game's own character ID. An old shared book stays with whichever of
   them logs in first.
+- **App: removing it no longer runs a hidden command.** Uninstalling used a hidden command window to
+  delete the app's folder after it closed, a pattern antivirus programs distrust. It now moves
+  itself to the temp folder and deletes the folder directly.
 - **MilkTable 0.2.2: Invite my group.** The game can write your realm name more than one way, so
   MilkTable didn't recognise its own invite coming back to you and showed you an invite to your
   own table, and a friend who joined might not have found their own seat. Names are now compared
