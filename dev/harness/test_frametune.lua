@@ -44,7 +44,7 @@ local function InWindow(f) local p = f while p do if p == MilkSuiteFrame then re
 local skip = { Settings = true, ["Reload UI"] = true, Delete = true, Del = true, X = true,
     Start = true, ["Keep these"] = true }   -- Max quality: tested in test_headroom.lua
 for _, e in ipairs(MilkSuite_Log.entries) do if e.lv == "error" then out("LOG: " .. e.src .. ": " .. e.msg) end end
-for i = 1, 7 do
+for i = 1, 8 do
     FT.UI.SelectTab(i); Tick(0.2)
     local n = 0
     local frames = {}

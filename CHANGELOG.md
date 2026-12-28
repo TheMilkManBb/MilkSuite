@@ -4,6 +4,23 @@ From 2.0.0 the addons and the MilkSuite Log app share one version number and com
 Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
 
+## 2.5.4
+
+- **FrameTune learns your busy places.** With auto tuning on, FrameTune logs each place you visit:
+  how long you stayed, your frame rate, and how low auto had to take each setting. After 3 visits to
+  a place where auto had to step in at least half the time, it works out a **one-shot**: those
+  settings at the level they usually needed. Next time, if your FPS dips a few seconds after you
+  arrive, the whole one-shot goes on at once instead of one step every few seconds. When you leave,
+  those settings go back. Your floors and unticked settings on the Auto tab still apply.
+  See them on the new **Places** tab (turn any one-shot off, forget a place, or save what auto has
+  lowered right now), or type **/ft places**.
+- **Quest Journal: one history per character.** Characters with the same name each get their own
+  book now, told apart by the game's own character ID. An old shared book stays with whichever of
+  them logs in first.
+- **MilkTable 0.2.1: adding computers.** Removing a player no longer muddles which seats are
+  computers, two computers can't get the same name, and when a computer can't sit down the window
+  says why (the table is full, you're not the host, or the game has started).
+
 ## 2.5.3
 
 - **Quest Journal no longer untracks your quests on its own.** Before, tracking a quest or changing

@@ -363,7 +363,7 @@ $("#tbClose").addEventListener("click", () => send("winClose"));
 // ------------------------------------------------------------ preview in a plain browser
 function demoHandle(m) {
   if (m.cmd === "ready") {
-    onMessage({ type: "init", version: "2.5.3", filter: 0, notify: true });
+    onMessage({ type: "init", version: "2.5.4", filter: 0, notify: true });
     onMessage({ type: "watch", text: "Watching WoW Forever (_forever_), 2 accounts" });
     onMessage({ type: "status", text: "Collected 3 new lines at 18:42." });
     onMessage({ type: "counts", text: "214 lines  |  2 errors" });
@@ -385,7 +385,7 @@ function demoHandle(m) {
       ["MilkSuite_Finder", "Finder", "Search every item in the game, with real tooltips.", 0],
       ["MilkSuite_Emotes", "Emote bar", "A small button with your favourite emotes, as a bar or a wheel.", 1]];
     onMessage({ type: "parts", canInstall: true, list: L.map(([folder, name, about, on], i) => ({ folder, name, about, on: !!on, core: i === 0, installedIn: on ? ["_forever_"] : [] })) });
-    onMessage({ type: "installs", text: "WoW Forever (_forever_): MilkSuite 2.2.0", bundled: "2.5.3", app: "2.5.3", installed: false });
+    onMessage({ type: "installs", text: "WoW Forever (_forever_): MilkSuite 2.2.0", bundled: "2.5.4", app: "2.5.4", installed: false });
     onMessage({ type: "data", text: "Last backup: today 18:30 (12 tables, 4,812 records)\n21 backups kept" });
   }
   // the Games tab in a plain browser: serve the repository root and open /app/ui/index.html#games

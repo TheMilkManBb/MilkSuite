@@ -8,7 +8,7 @@ local FT = Suite:Module("frametune", {
   title = "FrameTune",
   icon  = "Interface\\Icons\\INV_Gizmo_02",
 })
-FT.VERSION = "1.1.0"
+FT.VERSION = "1.2.0"
 
 local DEFAULTS = {
   -- overlay
@@ -33,6 +33,7 @@ local DEFAULTS = {
   autoHeadroom = 30,          -- percent over target that counts as "headroom"
   ladderOff = {},             -- [cvar] = true to keep auto away from it
   floors = {},                -- [cvar] = lowest value auto may use
+  placeShots = true,          -- 2.5.4: log busy places and use their one-shots
 }
 FT.DEFAULTS = DEFAULTS
 
@@ -262,14 +263,19 @@ ev:SetScript("OnEvent", function(self, event, arg1)
     if FT.Quality then Suite:SafeCall("FrameTune", FT.Quality.OnLogin) end
     FT.SyncFromCap()
     if FT.Auto then Suite:SafeCall("FrameTune", FT.Auto.OnLogin) end
+    if FT.Places then Suite:SafeCall("FrameTune", FT.Places.OnZone) end
     if FT.IsEnabled() and FT.Monitor then FT.Monitor.Start() end
     if FT.UI then Suite:SafeCall("FrameTune", FT.UI.OnLogin) end
   elseif event == "PLAYER_LOGOUT" then
     if FT.Headroom and FT.Headroom.Running() then FT.Headroom.Abort("logout") end
+    if FT.Places then FT.Places.Finish() end
     if FT.Auto then FT.Auto.OnLogout() end
   elseif event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED"
       or event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
     if FT.Monitor then FT.Monitor.OnContext(event) end
+    if (event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA") and FT.Places and FT.loggedIn then
+      Suite:SafeCall("FrameTune", FT.Places.OnZone)
+    end
   elseif event == "CVAR_UPDATE" then
     if FT.CapChanged then FT.CapChanged(arg1) end
     if FT.OnCVarChanged then FT.OnCVarChanged(arg1) end
@@ -378,6 +384,10 @@ SlashCmdList.MILKSUITE_FRAMETUNE = function(msg)
   elseif cmd == "headroom" then
     local ok, why = FT.Headroom.Start()
     if not ok then FT.Print("can't run the headroom test: " .. tostring(why)) end
+  elseif cmd == "places" then
+    FT.Places.PrintAll()
+  elseif cmd == "saveplace" then
+    FT.Places.SaveNow()
   elseif cmd == "restore" then
     FT.Auto.Restore(true)
   elseif cmd == "advice" or cmd == "tips" then
@@ -397,6 +407,7 @@ SlashCmdList.MILKSUITE_FRAMETUNE = function(msg)
   else
     FT.Print("/ft  open the FrameTune tab (/milk)   |  /ft hud  overlay on/off   |  /ft auto [on|off]")
     FT.Print("/ft target <fps>   |  /ft restore  undo auto changes   |  /ft advice")
+    FT.Print("/ft places  busy places and their one-shots   |  /ft saveplace  save what auto lowered here")
     FT.Print("/ft headroom  run the headroom test   |  /ft hz <rate>  your monitor's refresh rate")
     FT.Print("/ft get <cvar>   |  /ft set <cvar> <value>   |  /ft minimap")
   end

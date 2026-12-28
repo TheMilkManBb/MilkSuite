@@ -16,7 +16,7 @@ _G.MilkSuite = Suite
 
 Suite.NAME    = ADDON_NAME
 Suite.TITLE   = "MilkSuite"
-Suite.VERSION = "2.5.3"
+Suite.VERSION = "2.5.4"
 
 Suite.modules = {}   -- [key] = the module's private namespace table
 Suite.log     = {}   -- debug log lines, oldest first
@@ -465,8 +465,8 @@ Suite.DATA = {
           end
           return n
       end, paths = { "chars" } },
-    { var = "MilkSuite_FrameTuneDB",   module = "frametune", what = "FrameTune profiles and change history",
-      count = function(t) return Keys(t.profiles) + Len(t.history) end, paths = { "profiles", "history" } },
+    { var = "MilkSuite_FrameTuneDB",   module = "frametune", what = "FrameTune profiles, change history and busy-place logs",
+      count = function(t) return Keys(t.profiles) + Len(t.history) + Keys(t.places) end, paths = { "profiles", "history", "places" } },
     { var = "MilkSuite_WhatsitDB",     module = "whatsit", what = "scanned, known and discovered recipes",
       count = function(t)
           local n = Keys(t.reagents) + Keys(t.recipes)

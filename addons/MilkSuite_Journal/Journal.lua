@@ -34,6 +34,21 @@ local function CharKey()
     return name .. "-" .. realm
 end
 
+-- 2.5.4: characters with the same name (on one realm or across copies of it) each get
+-- their own book, told apart by the game's own character ID. An old book with no ID
+-- goes to the first of them to log in; the others start their own.
+local function PickKey(chars)
+    local base = CharKey()
+    local guid = UnitGUID and UnitGUID("player")
+    if not guid then return base, nil end
+    for k, c in pairs(chars) do if c.guid == guid then return k, guid end end
+    local c = chars[base]
+    if not c or not c.guid then return base, guid end
+    local key, n = base .. " #" .. tostring(guid):sub(-6), 2
+    while chars[key] and chars[key].guid ~= guid do key = base .. " #" .. tostring(guid):sub(-6) .. "-" .. n; n = n + 1 end
+    return key, guid
+end
+
 -- One line of the quest log, whichever version of the game this is.
 local function LogTitle(i)
     if GetQuestLogTitle then return GetQuestLogTitle(i) end
@@ -404,9 +419,11 @@ function J.LoadDB()
         DB.settings.trackTop = nil
     end
     for k, v in pairs(DEFAULTS) do if DB.settings[k] == nil then DB.settings[k] = v end end
-    local key = CharKey()
+    local key, guid = PickKey(DB.chars)
     DB.chars[key] = DB.chars[key] or { history = {}, count = 0 }
     CHAR = DB.chars[key]
+    if guid then CHAR.guid = CHAR.guid or guid end
+    J.key, J.noGuid = key, guid == nil
     CHAR.history = CHAR.history or {}
     -- if the history somehow came back shorter than it was, put the backup back
     local bk = DB.backup[key]
@@ -419,7 +436,8 @@ function J.LoadDB()
 end
 
 local function SaveBackup()
-    if CHAR and #CHAR.history >= #(DB.backup[CharKey()] or {}) then DB.backup[CharKey()] = Copy(CHAR.history) end
+    local key = J.key or CharKey()
+    if CHAR and #CHAR.history >= #(DB.backup[key] or {}) then DB.backup[key] = Copy(CHAR.history) end
 end
 
 function J.CompletedEver()
@@ -453,6 +471,8 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3)
         J.LoadDB()
     elseif event == "PLAYER_LOGIN" then
         scanAt = GetTime() + 1
+        -- the character ID can be missing this early in loading: pick the book again now
+        if J.noGuid then J.LoadDB() end
         if J.PlaceTrackerButton then J.PlaceTrackerButton() end
     elseif event == "PLAYER_LOGOUT" then
         SaveBackup()

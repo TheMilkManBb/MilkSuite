@@ -3,7 +3,7 @@
 ## Notes: Performance monitor (FPS, latency, hitches), graphics tips, optional auto tuning toward a target FPS, and every hidden graphics setting. Part of MilkSuite (/milk).
 ## X-MilkSuite-About: FPS monitor, graphics tips and auto tuning.
 ## Author: MilkMan
-## Version: 2.5.3
+## Version: 2.5.4
 ## IconTexture: Interface\Icons\INV_Gizmo_02
 ## Group: MilkSuite
 ## Dependencies: MilkSuite
@@ -16,6 +16,7 @@ Widgets.lua
 Monitor.lua
 Advisor.lua
 Auto.lua
+Places.lua
 Headroom.lua
 Quality.lua
 UI.lua

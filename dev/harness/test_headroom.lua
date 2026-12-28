@@ -159,7 +159,7 @@ check(not FT.Quality.Active() and CVARS.maxFPS == "120", "can't hold 60 even at 
 POWER = 330
 -- the Headroom tab builds and shows the results
 Suite:Open("frametune"); FT.UI.SelectTab("headroom"); Tick(0.1)
-check(FT.UI.pages[7] and FT.UI.pages[7]:IsVisible(), "Headroom sub-tab opens")
+check(FT.UI.pages[8] and FT.UI.pages[8]:IsVisible(), "Headroom sub-tab opens")
 check(AnyText("Open world: |cffffffff%d+"), "Headroom tab shows the open-world result")
 check(AnyText("Using |cffffffff480 Hz|r"), "and the refresh rate in use")
 local mf = FT.Headroom.SuggestFrames()

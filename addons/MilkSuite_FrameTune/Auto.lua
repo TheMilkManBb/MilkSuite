@@ -62,6 +62,7 @@ function A.Lower(st)
           if got and math.abs(got - cur) > 1e-6 then
             if d.baseline[eff] == nil then d.baseline[eff] = FT.FmtValue(cur) end
             table.insert(d.stack, { cvar = eff, from = FT.FmtValue(cur), to = FT.Get(eff) })
+            if FT.Places then FT.Places.NoteLowered(eff, got) end
             Say(string.format("FPS %d under target %d: %s %s -> %s",
               st and st.avg + 0.5 or 0, FT.S().targetFPS, Label(eff),
               FT.Advisor.LevelName(l.cvar, cur), FT.Advisor.LevelName(l.cvar, got)))
@@ -127,6 +128,7 @@ end
 function A.SetEnabled(on)
   FT.S().auto = on and true or false
   belowSince, aboveSince = nil, nil
+  if FT.Places then FT.Places.OnAuto(on) end
   if on then
     A.state = "watching"
     FT.Print(string.format("auto tuning ON, target %d FPS", FT.S().targetFPS))
@@ -144,6 +146,12 @@ function A.Tick(s)
   if FT.Quality and FT.Quality.Active() then A.state = "quality"; return end
   if not FT.S().auto or not FT.IsEnabled() then A.state = "off"; return end
   local now = s.t
+  -- a busy place's one-shot: when FPS dips just after you arrive, it all goes on at once
+  if FT.Places and FT.Places.Tick(s) then
+    lastChange, belowSince, aboveSince = now, nil, nil
+    A.state = "settling"
+    return
+  end
   -- a setting just given back while capped: if FPS drops, take it straight back
   if A.probe and now - A.probe.at < 30 then
     local q = FT.Monitor.Stats(5)

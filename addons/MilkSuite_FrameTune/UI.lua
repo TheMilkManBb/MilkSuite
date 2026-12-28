@@ -423,6 +423,73 @@ local function BuildAuto(p)
 end
 
 ---------------------------------------------------------------------------
+-- Tab: Busy places (2.5.4)
+---------------------------------------------------------------------------
+local function BuildPlaces(p)
+  local Pl = FT.Places
+  local top = W.Panel(p, "Busy places: learned while auto tuning is on")
+  top:SetPoint("TOPLEFT"); top:SetPoint("TOPRIGHT"); top:SetHeight(112)
+  local use = W.Check(top, "Log the places I visit and use their one-shot settings",
+    function() return S().placeShots ~= false end,
+    function(v) S().placeShots = v and true or false; Pl.OnAuto(v and S().auto) end,
+    "Needs auto tuning on. Every place you visit is logged. After 3 visits, a place where auto had to lower settings gets a one-shot. Next time your FPS dips there, it all goes on at once, and goes back when you leave.")
+  use:SetPoint("TOPLEFT", 10, -24)
+  local about = W.Label(top, "After 3 visits to a place, if auto had to lower settings there at least half the time, FrameTune saves a one-shot: those settings at the level they usually needed. "
+    .. "Next time, if your FPS dips a few seconds after you arrive, the whole one-shot goes on at once. When you leave, your settings come back. Floors and unticked settings on the Auto tab still apply.", "GameFontDisableSmall")
+  about:SetPoint("TOPLEFT", 10, -46); about:SetPoint("RIGHT", top, "RIGHT", -10, 0)
+  local here = W.Label(top, "", "GameFontHighlightSmall")
+  here:SetPoint("BOTTOMLEFT", 10, 8)
+  local saveNow = W.Button(top, "Save what auto has lowered now for this place", 290, 20, function() Pl.SaveNow() end)
+  saveNow:SetPoint("BOTTOMRIGHT", -10, 6)
+  saveNow.tip = "Makes the settings auto has lowered right now this place's one-shot. Learning won't change a one-shot you saved this way."
+
+  local box = W.Panel(p, "Places")
+  box:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, -8); box:SetPoint("BOTTOMRIGHT")
+  local empty = W.Label(box, "Nothing logged yet. Turn on auto tuning (Auto tab) and play: each place you visit gets logged here.", "GameFontDisableSmall")
+  empty:SetPoint("TOPLEFT", 10, -26)
+  local list = W.List(box, 46, function(parent)
+    local r = CreateFrame("Frame", nil, parent)
+    r.bg = W.Fill(r, { 0.09, 0.09, 0.11, 1 })
+    r.name = W.Label(r, "", "GameFontNormal"); r.name:SetPoint("TOPLEFT", 8, -6)
+    r.info = W.Label(r, "", "GameFontDisableSmall"); r.info:SetPoint("LEFT", r.name, "RIGHT", 10, 0)
+    r.shot = W.Label(r, "", "GameFontHighlightSmall"); r.shot:SetPoint("TOPLEFT", 8, -26); r.shot:SetPoint("RIGHT", r, "RIGHT", -170, 0)
+    r.forget = W.Button(r, "Forget", 70, 20, function() if r.zone then Pl.Forget(r.zone) end end)
+    r.forget:SetPoint("RIGHT", -6, 0)
+    r.forget.tip = "Clears this place's log and its one-shot."
+    r.use = W.Button(r, "", 80, 20, function() if r.zone then Pl.SetUse(r.zone, r.off) end end)
+    r.use:SetPoint("RIGHT", r.forget, "LEFT", -6, 0)
+    return r
+  end, function(r, e, i)
+    local pl = e.place
+    r.zone, r.off = e.zone, pl.off
+    r.bg:SetColorTexture(i % 2 == 0 and 0.12 or 0.09, i % 2 == 0 and 0.12 or 0.09, i % 2 == 0 and 0.15 or 0.11, 1)
+    r.name:SetText(e.zone)
+    r.info:SetText(("%d visit%s, %d min%s"):format(e.visits, e.visits == 1 and "" or "s", math.floor(e.secs / 60 + 0.5),
+      (pl.used or 0) > 0 and (", one-shot used " .. pl.used .. "x") or ""))
+    if pl.shot then
+      r.shot:SetText((pl.off and "|cff888888one-shot (off): " or "|cff55ff55one-shot:|r ") .. Pl.Describe(pl.shot) .. (pl.byHand and "  |cff888888(saved by you)|r" or ""))
+      r.use:Show(); r.use:SetLabel(pl.off and "Use it" or "Don't use")
+    else
+      r.shot:SetText("|cff888888" .. (pl.why or "learning") .. "|r")
+      r.use:Hide()
+    end
+  end)
+  list:SetPoint("TOPLEFT", 8, -22); list:SetPoint("BOTTOMRIGHT", -8, 8)
+
+  function p:Refresh()
+    use:Refresh()
+    local items = Pl.List()
+    empty:SetShown(#items == 0)
+    list:SetItems(items)
+    local v = Pl.visit
+    if not S().auto then here:SetText("|cffff7777Auto tuning is off, so nothing is logged.|r")
+    elseif S().placeShots == false then here:SetText("|cff888888Logging is off.|r")
+    elseif v then here:SetText("Logging: " .. v.zone)
+    else here:SetText("") end
+  end
+end
+
+---------------------------------------------------------------------------
 -- Setting row (shared by the Graphics tab)
 ---------------------------------------------------------------------------
 local pendingToken = 0
@@ -921,6 +988,7 @@ local TABS = {
   { key = "monitor",  title = "Monitor",   build = BuildMonitor },
   { key = "advice",   title = "Advice",    build = BuildAdvice },
   { key = "auto",     title = "Auto",      build = BuildAuto },
+  { key = "places",   title = "Places",    build = BuildPlaces },
   { key = "graphics", title = "Graphics",  build = BuildGraphics },
   { key = "all",      title = "All CVars", build = BuildAll },
   { key = "profiles", title = "Profiles",  build = BuildProfiles },
@@ -934,9 +1002,9 @@ function FT.BuildPage(root)
   UI.tabs, UI.pages = {}, {}
   local tx = 0
   for i, t in ipairs(TABS) do
-    local b = W.Button(root, t.title, 90, 22, function() UI.SelectTab(i) end)
+    local b = W.Button(root, t.title, 78, 22, function() UI.SelectTab(i) end)
     b:SetPoint("TOPLEFT", tx, 0)
-    tx = tx + 94
+    tx = tx + 81
     UI.tabs[i] = b
     local page = CreateFrame("Frame", nil, root)
     page:SetPoint("TOPLEFT", 0, -30)
@@ -1021,7 +1089,7 @@ FT.OnCVarChanged = function()
   C_Timer.After(0.2, function()
     cvarRefreshQueued = false
     local key = TABS[UI.current] and TABS[UI.current].key
-    if key == "graphics" or key == "auto" or key == "profiles" then UI.Refresh() end
+    if key == "graphics" or key == "auto" or key == "profiles" or key == "places" then UI.Refresh() end
   end)
 end
 
