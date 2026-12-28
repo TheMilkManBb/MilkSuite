@@ -12,6 +12,8 @@ for _, f in ipairs({ "Zones.lua", "Journal.lua", "Art.lua", "UI.lua" }) do asser
 local J = MilkSuite_Journal
 Fire("ADDON_LOADED", "MilkSuite_Journal"); Fire("PLAYER_LOGIN")
 local S = J.DB.settings
+-- "A Letter" (105) gets something to do, so it isn't ready
+for _, e in ipairs(LOG) do if e.id == 105 then e.obj = { { "Letter delivered: 0/1", false } } end end
 J.Scan()
 -- the tracker shows the newest watch on top
 local function Top() return WATCH[#WATCH] end
@@ -47,6 +49,19 @@ WATCH = { 102, 105, 101 }
 LOG[4 + 0].complete = true
 J.Scan()
 check(TopDown() == "101,105,102", "switched off: the tracker is left alone: " .. TopDown())
+-- a "Speak with..." quest: nothing to collect or kill, and the game doesn't flag it complete
+local talk
+for _, q in ipairs(J.quests) do if q.id == 109 then talk = q end end
+check(talk and talk.complete, "a quest with nothing to do but talk to someone counts as ready to hand in")
+for _, q in ipairs(J.quests) do if q.id == 106 then check(q.complete, "Kolkar Leaders has no objectives here either: ready") end end
+for _, q in ipairs(J.quests) do if q.id == 105 then check(not q.complete, "a quest with an objective not done isn't ready") end end
+GetQuestLogTitle_old = GetQuestLogTitle
+GetQuestLogTitle = function(i) local r = { GetQuestLogTitle_old(i) }; if r[8] == 109 then r[6] = -1 end return unpack(r, 1, 8) end
+J.Scan()
+for _, q in ipairs(J.quests) do if q.id == 109 then check(not q.complete, "a failed quest is never ready") end end
+GetQuestLogTitle = GetQuestLogTitle_old
+J.Scan()
+
 -- the tracker button's menu has the switch
 J.PlaceTrackerButton()
 local btn = MilkSuite_JournalTrackerButton

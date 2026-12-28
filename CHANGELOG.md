@@ -4,6 +4,15 @@ From 2.0.0 the addons and the MilkSuite Log app share one version number and com
 Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
 
+## 2.5.6
+
+- **Quest Journal: "Completed on top" now catches every finished quest.** The game doesn't mark quests
+  like "Speak with Mura Runetotem" (nothing to collect or kill) as complete, so they stayed at the
+  bottom. A quest now counts as ready when every objective is done or there is nothing to do but hand
+  it in; the book shows those as "Ready to hand in!" too. A failed quest never counts.
+- **Quest Journal: the menu on the book button beside the tracker is readable.** Its dark border was
+  drawn over the parchment, leaving dark text on dark brown.
+
 ## 2.5.5
 
 - **Quest Journal: completed quests on top.** A new option puts quests that are ready to hand in at

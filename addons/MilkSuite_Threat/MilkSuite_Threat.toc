@@ -3,7 +3,7 @@
 ## Notes: Calls out group members who pull aggro off you, or are about to. Part of MilkSuite (/milk).
 ## X-MilkSuite-About: Calls out players who pull aggro off you, or are about to.
 ## Author: MilkMan
-## Version: 2.5.5
+## Version: 2.5.6
 ## IconTexture: Interface\Icons\Ability_Defend
 ## Group: MilkSuite
 ## Dependencies: MilkSuite

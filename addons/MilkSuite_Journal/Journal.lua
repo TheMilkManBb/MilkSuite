@@ -104,6 +104,29 @@ end
 ------------------------------------------------------------------------
 -- Reading the quest log
 ------------------------------------------------------------------------
+-- Ready to hand in? The game's own flag misses quests like "Speak with Mura Runetotem"
+-- (nothing to collect or kill), so also: every objective done, or none to do. A failed
+-- quest (-1) is never ready.
+function J.IsReady(i, id, flag)
+    if flag == -1 then return false end
+    if flag == 1 or flag == true then return true end
+    if id and C_QuestLog and C_QuestLog.IsComplete then
+        local ok, yes = pcall(C_QuestLog.IsComplete, id)
+        if ok and yes then return true end
+    end
+    if id and IsQuestComplete then
+        local ok, yes = pcall(IsQuestComplete, id)
+        if ok and yes then return true end
+    end
+    local n = GetNumQuestLeaderBoards and GetNumQuestLeaderBoards(i)
+    if not n then return false end
+    for j = 1, n do
+        local _, _, done = GetQuestLogLeaderBoard(j, i)
+        if not done then return false end
+    end
+    return true
+end
+
 function J.Scan()
     if scanning then return end
     scanning = true
@@ -117,7 +140,7 @@ function J.Scan()
             elseif title then
                 Select(i)
                 local q = { id = id, title = title, level = level or 0, zone = zone or "", group = group,
-                    complete = (complete == 1 or complete == true) }
+                    complete = J.IsReady(i, id, complete) }
                 q.money = (GetQuestLogRewardMoney and GetQuestLogRewardMoney(id)) or 0
                 local xp = GetQuestLogRewardXP and GetQuestLogRewardXP(id)
                 if (not xp or xp == 0) and id and DB.xp[id] then xp = DB.xp[id] end
