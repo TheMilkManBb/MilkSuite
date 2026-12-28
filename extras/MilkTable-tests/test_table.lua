@@ -174,6 +174,45 @@ check(ann.MT.table.status == "over", "a whole game of Five Dice against the comp
 check(ann.MT.db.stats.dice and ((ann.MT.db.stats.dice.w or 0) + (ann.MT.db.stats.dice.l or 0) + (ann.MT.db.stats.dice.d or 0)) == 1, "the result is saved")
 ann.MT.Leave()
 
+-- 5a. removing a seat keeps the computer marks on the right seats; a full table says so
+ann.MT.Host("cards"); ann.MT.Invite("Bob"); Pump(); bob.MT.AcceptInvite(); Pump()
+ann.MT.AddComputer(); ann.MT.AddComputer(); Pump()
+ann.MT.RemoveSeat(2); Pump()
+local t5 = ann.MT.table
+check(t5.seats[2] == "Computer 1" and t5.ai[2] and t5.ai[3] and not t5.ai[4], "after Bob is removed, the computers' seats are still marked as computers")
+ann.MT.AddComputer(); ann.MT.AddComputer()
+check(#t5.seats == 4 and (ann.MT.lastNotice or ""):find("full", 1, true), "a full table says it's full (" .. tostring(ann.MT.lastNotice) .. ")")
+local names = {}
+for _, n in ipairs(t5.seats) do check(not names[n], "no two seats share a name (" .. n .. ")"); names[n] = true end
+ann.MT.Leave(); bob.MT.Leave(); Pump()
+
+-- 5b. a friend and a computer at the same table ----------------------------------
+for _, g in ipairs({ "cards", "dice", "four", "ttt" }) do
+  ann.MT.Host(g); ann.MT.Invite("Bob"); Pump(); bob.MT.AcceptInvite(); Pump()
+  local G5 = ann.MT.Games[g]
+  local added = #ann.MT.table.seats < G5.maxP and ann.MT.AddComputer()
+  Pump()
+  if added then
+    check(#ann.MT.table.seats == 3 and #bob.MT.table.seats == 3 and bob.MT.table.ai[3], g .. ": Bob sees the computer's seat")
+    check(ann.MT.Start(), g .. ": the game starts with a friend and a computer"); Pump()
+    local who = { ann, bob }
+    for _ = 1, 3000 do
+      local t = ann.MT.table
+      if t.status ~= "playing" then break end
+      local waiting = G5.Waiting and G5.Waiting(t.state) or { G5.Turn(t.state) }
+      for _, s in ipairs(waiting) do
+        local p = who[s]
+        if p and p.MT.table.state and p.MT.table.status == "playing" then p.MT.MakeMove(G5.AI(p.MT.table.state, s)) end
+      end
+      Tick(1); Deliver()
+    end
+    check(ann.MT.table.status == "over" and bob.MT.table.status == "over", g .. ": friend + computer game plays to the end (" .. ann.MT.table.status .. "/" .. tostring(bob.MT.table.status) .. ")")
+  else
+    print("  " .. g .. " has room for 2 only")
+  end
+  ann.MT.Leave(); bob.MT.Leave(); Pump()
+end
+
 -- 6. four in a party: Wild Cards ------------------------------------------------
 local party = { "Cat", "Dan", "Eve", "Fay", "Gus" }
 local cat, dan, eve, fay, gus = Player("Cat", party), Player("Dan", party), Player("Eve", party), Player("Fay", party), Player("Gus", party)

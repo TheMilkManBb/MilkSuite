@@ -292,12 +292,22 @@ function MT.DeclineInvite()
     Changed()
 end
 
+-- Says why a computer couldn't sit down, instead of quietly doing nothing.
 function MT.AddComputer()
     local t = T()
-    if not (t and MT.IsHost() and t.status == "lobby") then return false end
-    if #t.seats >= MT.Games[t.game].maxP then return false end
+    if not t then MT.Notice("Open a table first, then add a computer.") return false end
+    if not MT.IsHost() then MT.Notice("Only the table's host can add computers.") return false end
+    if t.status ~= "lobby" then MT.Notice("Computers can only sit down before the game starts.") return false end
+    local G = MT.Games[t.game]
+    if #t.seats >= G.maxP then
+        MT.Notice(G.name .. " has room for " .. G.maxP .. " players, and the table is full.")
+        return false
+    end
+    -- a name no one at the table has yet ("Computer 2" can be taken after a removal)
+    local taken = {}
+    for _, s in ipairs(t.seats) do taken[s] = true end
     local n = 1
-    for _, s in ipairs(t.seats) do if MT.IsComputer(s) then n = n + 1 end end
+    while taken["Computer " .. n] do n = n + 1 end
     t.seats[#t.seats + 1] = "Computer " .. n
     t.ai[#t.seats] = true
     SendTo(Others(t), "SEATS", t.id, t.game, SeatList(t))
@@ -310,6 +320,9 @@ function MT.RemoveSeat(i)
     if not (t and MT.IsHost() and t.status == "lobby") or i == 1 or not t.seats[i] then return false end
     local name = t.seats[i]
     table.remove(t.seats, i)
+    -- the seats after it move up one: so do their computer marks
+    t.ai = {}
+    for k, n in ipairs(t.seats) do if MT.IsComputer(n) then t.ai[k] = true end end
     if not MT.IsComputer(name) then Whisper(name, "END", t.id, "The host took you off the table.") end
     SendTo(Others(t), "SEATS", t.id, t.game, SeatList(t))
     Changed()

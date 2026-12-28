@@ -2,7 +2,7 @@
 ## Title: MilkTable
 ## Notes: Board, dice and card games to play with friends or the computer: Four in a Row, Tic-tac-toe, Five Dice, Wild Cards and Rock Paper Scissors. /table
 ## Author: MilkMan
-## Version: 0.2.0
+## Version: 0.2.1
 ## IconTexture: Interface\Icons\INV_Misc_Dice_02
 ## SavedVariables: MilkTableDB
 
