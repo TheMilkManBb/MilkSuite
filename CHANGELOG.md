@@ -4,6 +4,12 @@ From 2.0.0 the addons and the MilkSuite Log app share one version number and com
 Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
 
+## Next
+
+- **App: installing waits for a busy file.** If an older copy was still closing, or Windows Security was
+  still checking the app, installing failed straight away with "being used by another process". It now
+  waits up to 20 seconds, asks you to close a running copy it can't look inside, and says what to try.
+
 ## 2.5.6
 
 - **Quest Journal: "Completed on top" now catches every finished quest.** The game doesn't mark quests

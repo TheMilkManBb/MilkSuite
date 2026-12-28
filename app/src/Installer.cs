@@ -111,7 +111,11 @@ namespace MilkSuiteLog
             if (!ok)
             {
                 MessageBox.Show("Couldn't install MilkSuite Log: " + error + "\n\nThe copy you had installed is unchanged" +
-                    (quiet ? "." : ", and this one will run from where it is."), MainForm.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    (quiet ? "." : ", and this one will run from where it is.") +
+                    "\n\nIf a file is \"being used by another process\": close MilkSuite Log (right-click the hearthstone by the clock, Exit), " +
+                    "check Task Manager for any MilkSuiteLog left running, wait a few seconds and try again. " +
+                    "If Windows Security just warned about MilkSuite Log, it may still be holding the file: see its Protection history.",
+                    MainForm.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return Outcome.NotNeeded;
             }
             SetPref("NoInstall", null);
@@ -161,7 +165,8 @@ namespace MilkSuiteLog
             int me = Process.GetCurrentProcess().Id;
             foreach (var p in Process.GetProcessesByName("MilkSuiteLog").Where(p => p.Id != me))
                 try { if (SameDir(Path.GetDirectoryName(p.MainModule.FileName), dir)) return true; }
-                catch { }
+                catch { return true; }   // can't tell where it runs from: assume it's the installed one and ask
+
             return false;
         }
 
@@ -220,8 +225,9 @@ namespace MilkSuiteLog
         {
             for (int i = 0; ; i++)
                 try { a(); return; }
-                catch (IOException) { if (i >= 10) throw; Thread.Sleep(500); }      // a closing app or a virus scanner may hold it a moment
-                catch (UnauthorizedAccessException) { if (i >= 10) throw; Thread.Sleep(500); }
+                // a closing app or a virus scanner may hold it for a while: up to 20 seconds
+                catch (IOException) { if (i >= 40) throw; Thread.Sleep(500); }
+                catch (UnauthorizedAccessException) { if (i >= 40) throw; Thread.Sleep(500); }
         }
 
         static void Shortcut(string lnk)
