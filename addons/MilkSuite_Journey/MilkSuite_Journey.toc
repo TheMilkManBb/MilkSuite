@@ -3,7 +3,7 @@
 ## Notes: Draws your path and deaths on the world map, with a replay timeline. Part of MilkSuite (/milk).
 ## X-MilkSuite-About: Your path and deaths on the world map, with a replay.
 ## Author: MilkMan
-## Version: 2.5.6
+## Version: 2.5.7
 ## IconTexture: Interface\Icons\INV_Misc_Map_01
 ## Group: MilkSuite
 ## Dependencies: MilkSuite
