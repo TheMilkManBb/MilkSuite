@@ -679,6 +679,7 @@ local function Build()
     Check(ROW0 + ROWH * 4, "Clicking a quest tracks it", "clickTracks")
     Check(ROW0 + ROWH * 5, "Button beside the quest tracker", "trackerButton", function() if J.PlaceTrackerButton then J.PlaceTrackerButton() end end)
     Check(ROW0 + ROWH * 6, "Lock the book in place", "locked")
+    Check(ROW0 + ROWH * 8, "Completed quests on top of the tracker", "completedOnTop", function() J.SortTracker(true) end)
     local sizeRow = CreateFrame("Frame", nil, win); sizeRow:SetSize(1, 1); At(sizeRow, 0, 0)
     local sizeLabel = Text(sizeRow, 11, INK); At(sizeLabel, 24, ROW0 + ROWH * 7 + 2)
     sizeLabel:SetText("Book size:")
@@ -760,7 +761,20 @@ local function OpenSortMenu()
         open.label:ClearAllPoints(); open.label:SetPoint("LEFT", 10, 0)
         open:SetPoint("TOPLEFT", 4, -22 - #keys * 19 - 4)
         open:SetScript("OnClick", function() tmenu:Hide(); J.Toggle() end)
-        tmenu:SetSize(158, 22 + #keys * 19 + 28)
+        -- the "completed on top" switch
+        local top = TextButton(tmenu, "", 11, INK, 150, 18)
+        top.label:ClearAllPoints(); top.label:SetPoint("LEFT", 10, 0)
+        top:SetPoint("TOPLEFT", 4, -22 - #keys * 19 - 4)
+        top:SetScript("OnClick", function()
+            local S = J.DB.settings
+            S.completedOnTop = not S.completedOnTop
+            J.SortTracker(true)
+            tmenu.top.label:SetText((S.completedOnTop and "[x] " or "[  ] ") .. "Completed on top")
+            if win and win:IsShown() then Refresh() end
+        end)
+        tmenu.top = top
+        open:ClearAllPoints(); open:SetPoint("TOPLEFT", 4, -22 - #keys * 19 - 4 - 20)
+        tmenu:SetSize(158, 22 + #keys * 19 + 48)
         tmenu:SetScript("OnShow", function(self) self.t = 0 end)
         tmenu:SetScript("OnUpdate", function(self, dt)
             self.t = (self.t or 0) + dt
@@ -769,6 +783,7 @@ local function OpenSortMenu()
         tinsert(UISpecialFrames, "MilkSuite_JournalSortMenu")
     end
     local S = J.DB.settings
+    tmenu.top.label:SetText((S.completedOnTop and "[x] " or "[  ] ") .. "Completed on top")
     for _, b in ipairs(tmenu.items) do
         local on = S.sort == b.key
         local arrow = on and (S.desc and "  (high to low)" or "  (low to high)") or ""

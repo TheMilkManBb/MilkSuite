@@ -3,7 +3,7 @@
 ## Notes: Plays your own sounds and pops up your own pictures when things happen in game. Part of MilkSuite (/milk).
 ## X-MilkSuite-About: Plays your own sounds and pictures when things happen.
 ## Author: MilkMan
-## Version: 2.5.4
+## Version: 2.5.5
 ## IconTexture: Interface\Icons\INV_Misc_Drum_01
 ## Group: MilkSuite
 ## Dependencies: MilkSuite

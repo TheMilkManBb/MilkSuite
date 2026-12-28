@@ -4,8 +4,13 @@ From 2.0.0 the addons and the MilkSuite Log app share one version number and com
 Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
 
-## Next
+## 2.5.5
 
+- **Quest Journal: completed quests on top.** A new option puts quests that are ready to hand in at
+  the top of your on-screen quest tracker, and moves each one up as soon as you finish it. Turn it on
+  in the journal's Options page, in MilkSuite's settings, or from the book button beside the tracker
+  ("Completed on top"). It works with "Sort the quest tracker to match" on (finished quests first, then
+  the journal's order) or off (your own order, with finished quests lifted to the top). Off by default.
 - **MilkTable 0.2.3: a stuck lobby.** If drawing one seat's nameplate failed, the whole window stopped
   updating: the computer you added didn't appear, the difficulty buttons did nothing, and + Computer said
   the table was full. Each nameplate is now drawn on its own, so the rest of the window keeps working,

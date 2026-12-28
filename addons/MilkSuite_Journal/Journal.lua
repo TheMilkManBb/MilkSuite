@@ -5,7 +5,8 @@ _G.MilkSuite_Journal = J
 
 -- autoUntrack: let go of tracked quests to keep only keepTracked of them (off: never untrack anything)
 -- clickTracks: clicking a quest in the book tracks it (off: it only shows it; the Track button tracks)
-local DEFAULTS = { showLoot = false, sortTracker = true, autoUntrack = false, keepTracked = 10, trackerNewestFirst = true,
+-- completedOnTop: quests ready to hand in go to the top of the on-screen tracker (2.5.5)
+local DEFAULTS = { showLoot = false, sortTracker = true, completedOnTop = false, autoUntrack = false, keepTracked = 10, trackerNewestFirst = true,
     clickTracks = false, trackerButton = true, locked = false, scale = 1,
     sort = "level", desc = false, hsort = "date", hdesc = true }
 
@@ -129,6 +130,12 @@ function J.Scan()
     quietUntil = GetTime() + 0.6
     J.quests = quests
     for _, q in ipairs(quests) do J.known[q.id or q.title] = q end
+    -- a quest just became ready to hand in (or stopped being): move it on the tracker
+    local done = {}
+    for _, q in ipairs(quests) do if q.complete then done[#done + 1] = tostring(q.id or q.title) end end
+    done = table.concat(done, ",")
+    if DB.settings.completedOnTop and J.doneList ~= nil and done ~= J.doneList then J.SortTracker(true) end
+    J.doneList = done
     -- a quest handed in on a game without the hand-in event: it has left the log
     if pending and GetTime() - pending.t < 15 then
         local still = false
@@ -342,16 +349,46 @@ end
 -- Put the quests on the on-screen tracker in the journal's order. The tracker
 -- lists quests in the order they were added, so take them off and add them back.
 local sortQueued
+-- The tracked quests as the tracker shows them now, top first (for "completed on top"
+-- without "sort to match": keep your own order, only lift the finished ones).
+local function TrackerOrder()
+    local list = {}
+    if GetQuestIndexForWatch and GetNumQuestWatches then
+        local byIndex = {}
+        for _, q in ipairs(J.quests) do local i = FindIndex(q); if i then byIndex[i] = q end end
+        for w = 1, GetNumQuestWatches() or 0 do
+            local q = byIndex[GetQuestIndexForWatch(w)]
+            if q then list[#list + 1] = q end
+        end
+        if DB.settings.trackerNewestFirst then
+            local r = {}
+            for k = #list, 1, -1 do r[#r + 1] = list[k] end
+            list = r
+        end
+        return list
+    end
+    return J.quests
+end
+
 function J.SortTracker(force)
-    if not DB or not DB.settings.sortTracker then return end
+    if not DB then return end
+    local S = DB.settings
+    if not (S.sortTracker or S.completedOnTop) then return end
     if InCombatLockdown and InCombatLockdown() then sortQueued = true; return end
     WithExpanded(function()
         local want = {}
-        for _, q in ipairs(J.ActiveOrder()) do
+        for _, q in ipairs(S.sortTracker and J.ActiveOrder() or TrackerOrder()) do
             local i = FindIndex(q)
             if i and IsWatched(i, q) then want[#want + 1] = q end
         end
         if #want < 2 then return end
+        -- ready to hand in: to the top, keeping their order among themselves
+        if S.completedOnTop then
+            local done, rest = {}, {}
+            for _, q in ipairs(want) do if q.complete then done[#done + 1] = q else rest[#rest + 1] = q end end
+            for _, q in ipairs(rest) do done[#done + 1] = q end
+            want = done
+        end
         -- The game's tracker shows the quest added last at the top, so add them
         -- bottom-up to get the book's order on screen (an option flips this, for
         -- a tracker that lists them the other way round).

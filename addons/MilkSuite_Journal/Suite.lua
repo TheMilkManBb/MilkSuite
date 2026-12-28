@@ -30,6 +30,7 @@ function ns.BuildPage(page)
     end
     Flag("Show item rewards (loot)", "Show the items a quest gives on the right-hand page.", "showLoot")
     Flag("Sort the quest tracker to match", "Puts the quests on your on-screen tracker in the same order as the journal.", "sortTracker", function() J.SortTracker(true) end)
+    Flag("Completed quests on top of the tracker", "Quests ready to hand in move to the top of your on-screen quest list. Also on the book button beside the tracker.", "completedOnTop", function() J.SortTracker(true) end)
     Flag("Let go of extra tracked quests", "Off (the default): Quest Journal never untracks anything. On: tracking a quest or changing the sort keeps only the number below tracked, the ones at the top of the book.", "autoUntrack", function() J.TrackTop() end)
     W.Slider(page, "Quests to keep tracked: %d", "Used only when \"Let go of extra tracked quests\" is on.", 1, 25, 1, 220,
         function() return J.Keep and J.Keep() or 10 end,
