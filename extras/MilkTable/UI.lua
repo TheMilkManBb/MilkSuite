@@ -254,6 +254,7 @@ local function BuildWindow()
 end
 
 -- showing the right thing ---------------------------------------------------
+local RefreshInner
 local function Show(name)
     view = name
     for k, p in pairs(panels) do p:SetShown(k == name) end
@@ -287,9 +288,12 @@ local function RefreshLobby(t)
         r:SetShown(n ~= nil and i <= G.maxP)
         if n then
             r.name:SetText(U.SeatName(t, i) .. (n == t.host and "  (host)" or ""))
-            K.SetPlate(r.plate, t, i)
-            if n == t.host then r.plate.sub:SetText(r.plate.subText .. "  |cffffd100(host)|r") end
             r.remove:SetShown(host and i > 1)
+            -- the plate (portrait, class, level) is drawn on its own: if it fails, the rest still updates
+            U.Safely("seat " .. i, function()
+                K.SetPlate(r.plate, t, i)
+                if n == t.host then r.plate.sub:SetText((r.plate.subText or "") .. "  |cffffd100(host)|r") end
+            end)
         end
     end
     local anyComputer = false
@@ -366,8 +370,27 @@ local function RefreshGame(t)
     MT.Boards[t.game].Update(board, t)
 end
 
+-- 0.2.3: a part of the window that fails says so once in chat (send it to the developer)
+-- instead of quietly leaving the whole window stuck.
+local told = {}
+function U.Safely(what, f, ...)
+    local ok, err = pcall(f, ...)
+    if not ok then
+        err = tostring(err)
+        if not told[err] then
+            told[err] = true
+            MT.Notice("|cffff6060something went wrong drawing the " .. what .. "|r (please send this to MilkMan): " .. err)
+        end
+    end
+    return ok
+end
+
 function U.Refresh()
     if not win then return end
+    U.Safely("window", RefreshInner)
+end
+
+RefreshInner = function()
     local t = MT.table
     if not t then Show("home"); RefreshHome()
     elseif t.status == "joining" then

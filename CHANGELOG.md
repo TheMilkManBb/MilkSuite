@@ -4,6 +4,13 @@ From 2.0.0 the addons and the MilkSuite Log app share one version number and com
 Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
 
+## Next
+
+- **MilkTable 0.2.3: a stuck lobby.** If drawing one seat's nameplate failed, the whole window stopped
+  updating: the computer you added didn't appear, the difficulty buttons did nothing, and + Computer said
+  the table was full. Each nameplate is now drawn on its own, so the rest of the window keeps working,
+  and the error is shown once in chat so it can be fixed.
+
 ## 2.5.4
 
 - **FrameTune learns your busy places.** With auto tuning on, FrameTune logs each place you visit:
