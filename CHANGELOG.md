@@ -14,6 +14,12 @@ Versions before 1.4.0 were not kept.
   those settings go back. Your floors and unticked settings on the Auto tab still apply.
   See them on the new **Places** tab (turn any one-shot off, forget a place, or save what auto has
   lowered right now), or type **/ft places**.
+- **FrameTune leaves you alone while WoW is in the background.** When you switch to another window,
+  WoW drops to its background frame limit (often 30). FrameTune now spots FPS sitting right at that
+  limit, with evenly paced frames, and changes nothing until you're back: no auto tuning, no
+  one-shots, and those seconds stay out of the FPS numbers and the busy-place logs. If your FPS
+  really sits at that number while you play (vsync can do this), untick **Pause while WoW is in the
+  background** on the Auto tab.
 - **Quest Journal: one history per character.** Characters with the same name each get their own
   book now, told apart by the game's own character ID. An old shared book stays with whichever of
   them logs in first.

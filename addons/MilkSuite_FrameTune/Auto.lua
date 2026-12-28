@@ -170,6 +170,7 @@ function A.Tick(s)
     A.probe = nil
   end
   if s.skip then belowSince, aboveSince = nil, nil; A.state = "loading"; return end
+  if s.bg then belowSince, aboveSince = nil, nil; A.state = "background"; return end
   if s.combat and not FT.S().autoInCombat then
     A.state = "combat"   -- hold, but keep the timers so it can act right after
     return
@@ -226,6 +227,7 @@ A.STATE_TEXT = {
   settling = "|cffaaaaaaLetting the last change settle|r",
   combat = "|cffff7777Holding during combat|r",
   loading = "|cffaaaaaaLoading screen, paused|r",
+  background = "|cffaaaaaaWoW is in the background, paused|r",
   floor = "|cffff5555At the floor, nothing left to lower|r",
   testing = "|cff59ccffHeadroom test running|r",
   quality = "|cff59ccffMax quality is in charge|r",

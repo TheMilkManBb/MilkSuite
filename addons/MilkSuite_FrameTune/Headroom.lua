@@ -119,6 +119,7 @@ end
 function H.OnSample(s)
   if not run then return end
   if s.skip then H.Abort("loading screen"); return end
+  if s.bg then H.Abort("WoW went to the background"); return end
   if s.combat then H.Abort("combat started"); return end
   local age = s.t - run.start
   if age > H.WARMUP then

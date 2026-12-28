@@ -45,6 +45,22 @@ function M.OnContext(event)
   if FT.UI and FT.UI.OnContext then FT.UI.OnContext() end
 end
 
+-- 2.5.4: WoW in the background. The game holds itself to the background frame
+-- limit (Max background FPS, often 30) while another window is in front. Those
+-- seconds look exactly like low FPS, so a second counts as "background" when the
+-- background limit is on and under your target, FPS sits right at it, and frames
+-- come evenly (a capped game paces them). Two such seconds in a row, and those two
+-- are marked too; the first second that isn't ends it.
+M.bgRun = 0
+function M.LooksBackground(fps, worstMs)
+  if not FT.db or FT.S().pauseInBackground == false then return false end
+  if FT.Get("useMaxFPSBk") ~= "1" then return false end
+  local bk = FT.GetNum("maxFPSBk")
+  if not bk or bk <= 0 or bk >= FT.S().targetFPS * 0.95 then return false end
+  if fps < bk - 1.5 or fps > bk + 1.0 then return false end
+  return worstMs <= (1000 / bk) * 1.6
+end
+
 local function PushSample()
   local now = GetTime()
   local fps = frames / acc
@@ -58,6 +74,17 @@ local function PushSample()
     combat = M.ctx.combat, raid = M.ctx.raid, resting = M.ctx.resting,
     skip = now < M.pauseUntil,
   }
+  if M.LooksBackground(fps, s.worst) then
+    M.bgRun = M.bgRun + 1
+    if M.bgRun >= 2 then
+      s.bg = true
+      local prev = M.samples[#M.samples]
+      if prev and M.bgRun == 2 then prev.bg = true end
+    end
+  else
+    M.bgRun = 0
+  end
+  M.background = s.bg or false
   local list = M.samples
   list[#list + 1] = s
   if #list > KEEP then table.remove(list, 1) end
@@ -116,7 +143,7 @@ function M.Stats(secs, filter)
   for i = #list, 1, -1 do
     local s = list[i]
     if now - s.t > secs then break end
-    if not s.skip and (not filter or filter(s)) then
+    if not s.skip and not s.bg and (not filter or filter(s)) then
       n = n + 1
       sum = sum + s.fps
       fpsList[#fpsList + 1] = s.fps

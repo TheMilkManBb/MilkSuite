@@ -67,7 +67,7 @@ local function Graph(parent, bars)
         t:SetPoint("BOTTOMLEFT", (i - 1) * bw, 0)
         t:SetSize(math.max(1, bw - 1), bh)
         local r, gg, b = Color(s.fps, target)
-        if s.skip then r, gg, b = 0.4, 0.4, 0.45 end
+        if s.skip or s.bg then r, gg, b = 0.4, 0.4, 0.45 end
         t:SetColorTexture(r, gg, b, 0.85)
         t:Show()
       else
@@ -344,23 +344,26 @@ local function BuildAuto(p)
     function(v) FT.Auto.SetEnabled(v) end,
     "Lowers one setting at a time when FPS stays under your target, and gives them back when there is room. Turning it off puts your own settings back."), 26)
   place(W.Slider(left, "Target FPS (and frame cap)", 20, 500, 5, 270, function() return S().targetFPS end,
-    function(v) FT.SetTarget(v, true) end), 40)
+    function(v) FT.SetTarget(v, true) end), 37)
   place(W.Slider(left, "Act when FPS is this far under target", 0, 40, 5, 270, function() return S().autoMargin end,
-    function(v) S().autoMargin = v end, function(v) return v .. "%" end), 40)
+    function(v) S().autoMargin = v end, function(v) return v .. "%" end), 37)
   place(W.Slider(left, "...for this long", 3, 30, 1, 270, function() return S().autoDownHold end,
-    function(v) S().autoDownHold = v end, function(v) return v .. " s" end), 40)
+    function(v) S().autoDownHold = v end, function(v) return v .. " s" end), 37)
   place(W.Check(left, "Give settings back when there's headroom", function() return S().autoRaise end,
     function(v) S().autoRaise = v end))
   place(W.Slider(left, "Headroom = slowest moments this far over target", 10, 100, 5, 270, function() return S().autoHeadroom end,
-    function(v) S().autoHeadroom = v end, function(v) return v .. "%" end), 40)
+    function(v) S().autoHeadroom = v end, function(v) return v .. "%" end), 37)
   place(W.Slider(left, "...for this long", 15, 300, 5, 270, function() return S().autoUpHold end,
-    function(v) S().autoUpHold = v end, function(v) return v .. " s" end), 40)
+    function(v) S().autoUpHold = v end, function(v) return v .. " s" end), 37)
   place(W.Check(left, "Allow changes during combat", function() return S().autoInCombat end,
     function(v) S().autoInCombat = v end, "Off by default: a graphics change can cause a short hitch, which you don't want mid-pull."))
   place(W.Check(left, "Tell me in chat when it changes something", function() return S().autoChat end,
     function(v) S().autoChat = v end))
   place(W.Check(left, "Start each session from my own settings", function() return S().autoRestoreOnLogin end,
     function(v) S().autoRestoreOnLogin = v end, "Puts back anything auto lowered when you log out, so your saved settings stay yours."))
+  place(W.Check(left, "Pause while WoW is in the background", function() return S().pauseInBackground ~= false end,
+    function(v) S().pauseInBackground = v end,
+    "When you switch to another window, WoW drops to its background frame limit (Max background FPS on the Graphics tab). FrameTune spots FPS sitting right at that limit and changes nothing until you're back. If your FPS really does sit at that number while you play (vsync can do this), untick this."))
 
   local state = W.Label(left, "", "GameFontHighlightSmall")
   state:SetPoint("BOTTOMLEFT", 10, 34)
@@ -409,7 +412,7 @@ local function BuildAuto(p)
     for _, c in ipairs(controls) do if c.Refresh then c:Refresh() end end
     local n = FT.Auto.Changed()
     state:SetText("Status: " .. (FT.Auto.STATE_TEXT[FT.Auto.state] or FT.Auto.state)
-      .. "\nSettings currently lowered by auto: " .. n)
+      .. "   |cff888888(" .. n .. " lowered)|r")
     for _, r in ipairs(rows) do
       local eff = FT.Effective(r.l.cvar)
       local have = FT.Exists(eff)
@@ -1002,9 +1005,9 @@ function FT.BuildPage(root)
   UI.tabs, UI.pages = {}, {}
   local tx = 0
   for i, t in ipairs(TABS) do
-    local b = W.Button(root, t.title, 78, 22, function() UI.SelectTab(i) end)
+    local b = W.Button(root, t.title, 76, 22, function() UI.SelectTab(i) end)
     b:SetPoint("TOPLEFT", tx, 0)
-    tx = tx + 81
+    tx = tx + 79
     UI.tabs[i] = b
     local page = CreateFrame("Frame", nil, root)
     page:SetPoint("TOPLEFT", 0, -30)

@@ -216,11 +216,20 @@ end
 -- Returns true when the one-shot went on (auto then waits as after any change).
 function P.Tick(s, st)
   if not visit then return false end
-  if not s.skip then
-    visit.sum = visit.sum + (s.fps or 0); visit.n = visit.n + 1
-    if not visit.low or s.fps < visit.low then visit.low = s.fps end
-    visit.ready = visit.ready or s.t
+  -- each second is tallied one second late: by then the monitor knows whether it
+  -- was the first second of WoW sitting in the background
+  local p = visit.pend
+  visit.pend = s
+  if p and not p.skip and not p.bg then
+    visit.sum = visit.sum + (p.fps or 0); visit.n = visit.n + 1
+    if not visit.low or p.fps < visit.low then visit.low = p.fps end
   end
+  if s.bg then
+    -- in the background: none of it counts, and the "just arrived" clock waits
+    if visit.ready then visit.ready = visit.ready + 1 end
+    return false
+  end
+  if not s.skip then visit.ready = visit.ready or s.t end
   if visit.shot ~= nil or not visit.ready then return false end
   local age = s.t - visit.ready
   if age < P.WAIT then return false end

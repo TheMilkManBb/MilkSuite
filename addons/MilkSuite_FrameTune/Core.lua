@@ -34,6 +34,7 @@ local DEFAULTS = {
   ladderOff = {},             -- [cvar] = true to keep auto away from it
   floors = {},                -- [cvar] = lowest value auto may use
   placeShots = true,          -- 2.5.4: log busy places and use their one-shots
+  pauseInBackground = true,   -- 2.5.4: hold still while WoW sits at the background frame limit
 }
 FT.DEFAULTS = DEFAULTS
 

@@ -132,7 +132,7 @@ function Q.Tick(s)
   local d = DB()
   if not d or d.phase == "done" then return end
   local now = s.t
-  if s.skip or s.combat then d.since = now; return end   -- start the watch over afterwards
+  if s.skip or s.bg or s.combat then d.since = now; return end   -- start the watch over afterwards
   if d.phase == "check" then
     if now - d.since < Q.CHECK then return end
     local ok, st = Holds(d, Q.CHECK)
