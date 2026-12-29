@@ -134,5 +134,42 @@ namespace MilkSuiteLog
             Console.WriteLine(fails == 0 ? "ALL GOOD" : fails + " FAILED");
             return fails == 0 ? 0 : 1;
         }
+
+        public static int IconTest()
+        {
+            string tmp = Path.Combine(Path.GetTempPath(), "icon-test-" + Guid.NewGuid().ToString("N") + ".json");
+            int calls = 0;
+            Func<int, IconCache.Info> fake = id =>
+            {
+                calls++;
+                if (id == 7) throw new Exception("no such item");
+                return new IconCache.Info { Icon = "inv_misc_food_18", Name = "Haunch of Meat" };
+            };
+            var c = new IconCache(tmp, fake);
+            int found = 0;
+            c.Found += (id, info) => found++;
+            Check(c.Get(2287) == null, "an item not looked up yet: nothing");
+            c.Get(2287);
+            c.RunPending();
+            Check(calls == 1, "looked up once, even when asked twice");
+            var it = c.Get(2287);
+            Check(it != null && it.Icon == "inv_misc_food_18" && it.Name == "Haunch of Meat", "icon and name remembered");
+            Check(found == 1, "the page is told");
+            c.Get(7); c.RunPending();
+            Check(c.Get(7) == null, "one failed lookup: tried again later");
+            c.RunPending();
+            var none = c.Get(7);
+            Check(calls == 3 && none != null && none.Icon == "", "two failures: remembered as no icon");
+            c.Get(7); c.RunPending();
+            Check(calls == 3, "and not looked up again");
+            calls = 0;
+            var c2 = new IconCache(tmp, fake);
+            Check(c2.Get(2287) != null && c2.Get(2287).Icon == "inv_misc_food_18" && c2.Get(7) != null, "remembered after a restart");
+            c2.RunPending();
+            Check(calls == 0, "no lookups after a restart");
+            File.Delete(tmp);
+            Console.WriteLine(fails == 0 ? "ALL GOOD" : fails + " FAILED");
+            return fails == 0 ? 0 : 1;
+        }
     }
 }

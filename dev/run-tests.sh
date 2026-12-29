@@ -83,6 +83,9 @@ if command -v mono >/dev/null && [ -f "$HERE/../app/build/MilkSuiteLog.exe" ] &&
     if (cd "$HERE/../app/build" && mono MilkSuiteLog.exe --minitest "$TMP/strip_sample.txt" > "$TMP/mini.log" 2>&1)
     then pass=$((pass+1)); echo "PASS  Mini Screen: the app keeps the bags, live or not"
     else fail=$((fail+1)); echo "FAIL  Mini Screen: the app keeps the bags"; grep FAIL "$TMP/mini.log"; fi
+    if (cd "$HERE/../app/build" && mono MilkSuiteLog.exe --icontest > "$TMP/icons.log" 2>&1)
+    then pass=$((pass+1)); echo "PASS  Mini Screen: item icons looked up once"
+    else fail=$((fail+1)); echo "FAIL  Mini Screen: item icons"; grep FAIL "$TMP/icons.log"; fi
 fi
 # MilkTable (a separate addon in extras/, shipped in the same zip)
 if bash "$HERE/../extras/MilkTable-tests/run.sh" > "$TMP/milktable.log" 2>&1; then pass=$((pass+1)); echo "PASS  MilkTable: rules and window ($(tail -1 "$TMP/milktable.log"))"
