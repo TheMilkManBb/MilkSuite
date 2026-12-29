@@ -171,5 +171,35 @@ namespace MilkSuiteLog
             Console.WriteLine(fails == 0 ? "ALL GOOD" : fails + " FAILED");
             return fails == 0 ? 0 : 1;
         }
+
+        public static int GoldTest()
+        {
+            var now = new DateTime(2026, 12, 29, 15, 0, 0, DateTimeKind.Local);
+            long Unix(DateTime d) { return (long)(d.ToUniversalTime() - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds; }
+            string Ev(DateTime d, long bal) { return "{ " + Unix(d) + ", " + bal + ", 0, \"loot\" },"; }
+            string lua = "MilkSuite_GoldDB = {\n [\"chars\"] = {\n"
+                + "  [\"Alt-Test Realm\"] = { [\"name\"] = \"Alt\", [\"money\"] = 50, [\"events\"] = { " + Ev(now.AddHours(-1), 50) + " } },\n"
+                + "  [\"Milkman-Test Realm\"] = { [\"name\"] = \"Milkman\", [\"money\"] = 9000, [\"events\"] = { "
+                + Ev(now.AddDays(-30), 100) + Ev(now.AddDays(-3), 5000) + Ev(now.AddDays(-1), 7000) + Ev(now.AddHours(-2), 9000) + " } },\n"
+                + " },\n}\n";
+            string tmp = Path.Combine(Path.GetTempPath(), "gold-test-" + Guid.NewGuid().ToString("N") + ".lua");
+            File.WriteAllText(tmp, lua);
+            var g = MiniGold.Read(tmp, 9000, now);
+            Check(g != null && (string)g["name"] == "Milkman", "the character whose gold matches the live gold");
+            var pts = g == null ? new List<object[]>() : (List<object[]>)g["points"];
+            Check(pts.Count == 4, "the last 7 days, starting from where it stood 7 days ago (" + pts.Count + " points)");
+            Check(pts.Count > 0 && Convert.ToInt64(pts[0][1]) == 100 && Convert.ToInt64(pts[0][0]) == Unix(now.AddDays(-7)), "the first point is 7 days ago at the older balance");
+            Check(g != null && Convert.ToInt64(g["dayStart"]) == 7000, "today started at 7000");
+            g = MiniGold.Read(tmp, 123, now);
+            Check(g != null && (string)g["name"] == "Alt", "no match: the character whose saved gold is nearest");
+            g = MiniGold.Read(tmp, 9100, now);
+            Check(g != null && (string)g["name"] == "Milkman", "gold changed since the last reload: still the right character");
+            Check(MiniGold.Read(tmp + ".missing", 1, now) == null, "no file: nothing");
+            File.WriteAllText(tmp, "MilkSuite_GoldDB = { broken");
+            Check(MiniGold.Read(tmp, 1, now) == null, "a broken file: nothing, no crash");
+            File.Delete(tmp);
+            Console.WriteLine(fails == 0 ? "ALL GOOD" : fails + " FAILED");
+            return fails == 0 ? 0 : 1;
+        }
     }
 }

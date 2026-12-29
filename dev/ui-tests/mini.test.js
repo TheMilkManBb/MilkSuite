@@ -62,6 +62,39 @@ function demoState(over) {
     check(errors.length === 0, 'no page errors ' + errors.join('; '));
     await page.close();
   }
+  // Gold and Minimap pages.
+  {
+    const page = await browser.newPage({ viewport: { width: 800, height: 480 } });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(page_url);
+    await page.evaluate(s => window.MiniPage.receive({ type: 'state', state: s }), demoState({ page: 2 }));
+    check(await page.locator('#gold').isVisible() && await page.locator('#bags').isHidden(), 'page 2 shows Gold, not Bags');
+    check((await page.locator('#title').textContent()) === 'Gold', 'the title says Gold');
+    check((await page.locator('#goldnow').textContent()).replace(/\s+/g, ' ').trim() === '123g 45s 56c', 'gold now: 123g 45s 56c');
+    const t0 = Date.parse('2026-12-23T12:00:00') / 1000;
+    const pts = [0, 1, 2, 3, 4].map(i => [t0 + i * 86400, 1000000 + i * 50000]);
+    await page.evaluate(g => window.MiniPage.receive(Object.assign({ type: 'gold' }, g)),
+      { name: 'Milkman', points: pts, dayStart: 1200000, now: t0 + 6 * 86400 });
+    const n = await page.locator('#goldgraph path.line').getAttribute('data-n');
+    check(n === '6', 'the graph has the 5 saved points and now (' + n + ')');
+    check(/\+3g 45s 56c/.test(await page.locator('#goldtoday').textContent()), 'today: +3g 45s 56c');
+    check(/Milkman/.test(await page.locator('#goldwho').textContent()), "the character's name");
+    await page.evaluate(s => window.MiniPage.receive({ type: 'state', state: s }), demoState({ page: 2, copper: 1100000 }));
+    check(/-10g 0s 0c/.test(await page.locator('#goldtoday').textContent()), 'a loss today shows with a minus');
+    if (shots) await page.screenshot({ path: path.join(shots, 'mini-gold-800x480.png') });
+
+    await page.evaluate(s => window.MiniPage.receive({ type: 'state', state: s }), demoState({ page: 3 }));
+    check(await page.locator('#map').isVisible() && /waiting/i.test(await page.locator('#map').textContent()), 'page 3 before a picture: waiting');
+    const dot = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    await page.evaluate(src => window.MiniPage.receive({ type: 'map', src }), dot);
+    check((await page.locator('#mapimg').getAttribute('src')) === dot && await page.locator('#mapimg').isVisible(), 'the minimap picture shows');
+    check((await page.locator('#title').textContent()) === 'Minimap', 'the title says Minimap');
+    await page.evaluate(s => window.MiniPage.receive({ type: 'state', state: s }), demoState({ page: 1 }));
+    check(await page.locator('#bags').isVisible() && await page.locator('#map').isHidden(), 'back to Bags when the page changes');
+    check(errors.length === 0, 'no page errors ' + errors.join('; '));
+    await page.close();
+  }
   await browser.close();
   console.log(fails === 0 ? 'ALL GOOD' : fails + ' FAILED');
   process.exit(fails ? 1 : 0);

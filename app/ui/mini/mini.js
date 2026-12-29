@@ -140,6 +140,54 @@
     return { total, used };
   }
 
+  // ---- Gold: now (live), today's change, and the GoldTrail graph from saved history ----
+  let gold = null;            // { name, points: [[unix time, copper]], dayStart, now }
+  function signed(c) {
+    const a = Math.abs(c);
+    return (c < 0 ? '-' : '+') + moneyText(a);
+  }
+  function drawGold() {
+    const root = $('gold');
+    if (!root.firstChild) {
+      root.innerHTML = '<div id="goldwho"></div><div id="goldnow"></div><div id="goldtoday"></div>'
+        + '<svg id="goldgraph" preserveAspectRatio="none"><path class="area"></path><path class="line"></path></svg><div id="goldnote"></div>';
+    }
+    const c = state.copper;
+    const g = Math.floor(Math.max(c, 0) / 10000), sv = Math.floor(Math.max(c, 0) / 100) % 100, k = Math.max(c, 0) % 100;
+    $('goldnow').innerHTML = c < 0 ? '' : `<b class="g">${g.toLocaleString()}g</b> <b class="s">${sv}s</b> <b class="c">${k}c</b>`;
+    $('goldwho').textContent = gold && gold.name ? gold.name : '';
+    $('goldtoday').textContent = gold && gold.dayStart != null && c >= 0 ? 'Today: ' + signed(c - gold.dayStart) : '';
+    $('goldtoday').className = gold && c - gold.dayStart < 0 ? 'down' : 'up';
+    const pts = (gold && gold.points ? gold.points.slice() : []);
+    if (c >= 0 && pts.length) pts.push([gold.now || Date.now() / 1000, c]);
+    const svg = $('goldgraph'), line = svg.querySelector('.line'), area = svg.querySelector('.area');
+    line.dataset.n = pts.length;
+    $('goldnote').textContent = pts.length ? '' : 'The graph fills in from GoldTrail after a /reload or logout.';
+    if (pts.length < 2) { line.setAttribute('d', ''); area.setAttribute('d', ''); return; }
+    const W = 1000, H = 300;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const t0 = pts[0][0], t1 = pts[pts.length - 1][0] || t0 + 1;
+    let lo = Infinity, hi = -Infinity;
+    for (const p of pts) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
+    if (hi === lo) { hi += 1; lo -= 1; }
+    const X = t => (t - t0) / Math.max(1, t1 - t0) * W, Y = v => H - 8 - (v - lo) / (hi - lo) * (H - 16);
+    const d = pts.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(' ');
+    line.setAttribute('d', d);
+    area.setAttribute('d', d + ` L${W} ${H} L0 ${H} Z`);
+  }
+
+  // ---- Minimap: a live copy of the game's minimap, sent by the app ----
+  function drawMap() {
+    const root = $('map');
+    if (!root.firstChild) root.innerHTML = '<img id="mapimg" alt="" hidden><div id="mapwait">Waiting for the minimap…</div>';
+  }
+  function showMap(src) {
+    drawMap();
+    const im = $('mapimg');
+    im.src = src; im.hidden = false;
+    $('mapwait').hidden = true;
+  }
+
   // ---- The frame around every page ----
   function draw() {
     if (!state) return;
@@ -149,9 +197,10 @@
     $('title').textContent = TITLES[page];
     const c = counts();
     $('info').textContent = page === 'bags' && c.total ? `${c.used}/${c.total} used · ${c.total - c.used} free` : '';
-    $('money').innerHTML = money(state.copper);
+    $('money').innerHTML = page === 'gold' ? '' : money(state.copper);
     if (page === 'bags') drawBags();
-    if (window.MiniPage.drawPage) window.MiniPage.drawPage(page, state);
+    else if (page === 'gold') drawGold();
+    else drawMap();
     const banner = $('banner');
     banner.hidden = !!state.live;
     if (!state.live) {
@@ -171,7 +220,10 @@
     } else if (m.type === 'icon') {
       icons[m.id] = [m.icon, m.name];
       draw();
-    } else if (window.MiniPage.other) window.MiniPage.other(m, state);
+    } else if (m.type === 'gold') {
+      gold = m;
+      if (state) draw();
+    } else if (m.type === 'map') showMap(m.src);
   }
   window.MiniPage = { receive, money, moneyText, state: () => state };
   addEventListener('resize', () => { layoutSig = ''; draw(); });

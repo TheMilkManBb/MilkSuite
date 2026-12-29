@@ -40,3 +40,17 @@ section { position: absolute; inset: 0; }
   background: rgba(8, 30, 12, 0.9); color: #7dff8a; font-size: calc(var(--top, 32px) * 1.4); font-weight: 700; }
 #found small { font-size: 0.35em; color: #cfe8d0; font-weight: 400; margin-top: 0.6em; }
 [hidden] { display: none !important; }
+
+#gold { display: flex; flex-direction: column; align-items: center; padding: 3vh 4vw 2vh; }
+#goldwho { color: #a99f86; font-size: 4vh; min-height: 4vh; }
+#goldnow { font-size: 13vh; font-weight: 700; letter-spacing: 0.01em; text-shadow: 0 2px 6px #000; line-height: 1.15; }
+#goldnow .g { color: #ffd100; } #goldnow .s { color: #d8d8e0; } #goldnow .c { color: #e08a4a; }
+#goldtoday { font-size: 5vh; margin-bottom: 2vh; }
+#goldtoday.up { color: #6be07a; } #goldtoday.down { color: #ff7a6a; }
+#goldgraph { width: 100%; flex: 1; min-height: 0; }
+#goldgraph .line { fill: none; stroke: #ffd100; stroke-width: 3; vector-effect: non-scaling-stroke; }
+#goldgraph .area { fill: rgba(255, 209, 0, 0.12); stroke: none; }
+#goldnote { color: #8a826e; font-size: 3.5vh; }
+#map { display: flex; align-items: center; justify-content: center; }
+#mapimg { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 50%; box-shadow: 0 0 0 3px #6e5a3a, 0 0 30px #000; }
+#mapwait { color: #8a826e; font-size: 5vh; }

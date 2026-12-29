@@ -162,7 +162,6 @@ namespace MilkSuiteLog
         /// <summary>The minimap's box in the WoW window's client area, as fractions (left, top, width, height); null = top right default.</summary>
         public RectangleF? MapBox;
         public event Action<byte[]> MapImage;
-        public bool WantMap;
         System.Threading.Timer timer;
         int busy, lastSeq = -1, cornerFirst;
         IntPtr wow; DateTime wowChecked, lastRaise, lastSaved, lastMap;
@@ -266,7 +265,7 @@ namespace MilkSuiteLog
                     var c = Changed; if (c != null) c();
                 }
                 if (unsaved && (now - lastSaved).TotalSeconds >= 10) { lastSaved = now; unsaved = false; State.Save(statePath); }
-                if (WantMap && f != null && (now - lastMap).TotalMilliseconds >= 250) { lastMap = now; GrabMap(); }
+                if (State.Page == 3 && f != null && (now - lastMap).TotalMilliseconds >= 250) { lastMap = now; GrabMap(); }
             }
             catch { }
             finally { Interlocked.Exchange(ref busy, 0); }

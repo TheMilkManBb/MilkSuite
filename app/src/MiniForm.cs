@@ -21,6 +21,9 @@ namespace MilkSuiteLog
         readonly WebView2 view = new WebView2 { Dock = DockStyle.Fill };
         readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
         bool ready;
+        /// <summary>The saved-data file holding GoldTrail's history (the newest MilkSuite.lua).</summary>
+        public Func<string> GoldFile;
+        string goldFile; DateTime goldWritten, goldSent;
 
         public MiniForm(MiniReader reader, IconCache icons, Screen screen)
         {
@@ -91,6 +94,26 @@ namespace MilkSuiteLog
                 if (i != null) known[id.ToString()] = new object[] { i.Icon, i.Name };
             }
             Post(new Dictionary<string, object> { { "type", "state" }, { "state", snap }, { "icons", known } });
+            if ((int)snap["page"] == 2) SendGold((long)snap["copper"]);
+        }
+
+        // GoldTrail's history only changes on /reload or logout: read it again when
+        // the file changes, or once a minute.
+        void SendGold(long copper)
+        {
+            try
+            {
+                string file = GoldFile == null ? null : GoldFile();
+                if (file == null) return;
+                var written = File.GetLastWriteTimeUtc(file);
+                if (file == goldFile && written == goldWritten && (DateTime.UtcNow - goldSent).TotalSeconds < 60) return;
+                goldFile = file; goldWritten = written; goldSent = DateTime.UtcNow;
+                var g = MiniGold.Read(file, copper, DateTime.Now);
+                if (g == null) return;
+                g["type"] = "gold";
+                Post(g);
+            }
+            catch { }
         }
 
         void OnChanged() { Ui(SendState); }

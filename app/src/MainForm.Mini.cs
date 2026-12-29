@@ -31,12 +31,22 @@ namespace MilkSuiteLog
                 if (miniForm == null || miniForm.IsDisposed)
                 {
                     miniForm = new MiniForm(miniReader, miniIcons, screen);
+                    miniForm.GoldFile = NewestSavedData;
                     miniForm.Show();
                 }
                 else miniForm.MoveTo(screen);
                 miniReader.Start();
             }
             catch { }
+        }
+
+        string NewestSavedData()
+        {
+            try
+            {
+                return watched.Where(w => File.Exists(w.File)).OrderByDescending(w => File.GetLastWriteTimeUtc(w.File)).Select(w => w.File).FirstOrDefault();
+            }
+            catch { return null; }
         }
 
         void StopMini()

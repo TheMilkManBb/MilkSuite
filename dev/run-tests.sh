@@ -86,6 +86,9 @@ if command -v mono >/dev/null && [ -f "$HERE/../app/build/MilkSuiteLog.exe" ] &&
     if (cd "$HERE/../app/build" && mono MilkSuiteLog.exe --icontest > "$TMP/icons.log" 2>&1)
     then pass=$((pass+1)); echo "PASS  Mini Screen: item icons looked up once"
     else fail=$((fail+1)); echo "FAIL  Mini Screen: item icons"; grep FAIL "$TMP/icons.log"; fi
+    if (cd "$HERE/../app/build" && mono MilkSuiteLog.exe --goldtest > "$TMP/gold.log" 2>&1)
+    then pass=$((pass+1)); echo "PASS  Mini Screen: the Gold page's history"
+    else fail=$((fail+1)); echo "FAIL  Mini Screen: the Gold page's history"; grep FAIL "$TMP/gold.log"; fi
 fi
 # The mini screen page in a real browser (needs node and Playwright).
 if command -v node >/dev/null && node -e "require('playwright')" 2>/dev/null; then
