@@ -304,6 +304,7 @@ namespace MilkSuiteLog
             begun = true;
             RefreshView(true);
             StartWeb();
+            if (settings.MiniOn) StartMini(settings.MiniScreen);
             SetStatus("Looking for your WoW folder...");
             FindAndWatch();
             poll.Start();
@@ -338,6 +339,7 @@ namespace MilkSuiteLog
             tray.Visible = false;
             if (converter != null) converter.Quit();
             if (embedded != null) embedded.Quit();
+            StopMini();
             CoopLeave();
             try { store.Save(); } catch { }
             base.OnFormClosing(e);

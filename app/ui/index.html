@@ -24,6 +24,7 @@
     <button data-page="parts">Parts</button>
     <button data-page="meme">MemeBoard</button>
     <button data-page="games">Games</button>
+    <button data-page="mini">Mini screen</button>
     <button data-page="backups">Backups</button>
     <button data-page="updates">Updates</button>
   </nav>
@@ -118,6 +119,36 @@
     <div class="panel grow-panel converter">
       <iframe id="conv" title="MemeBoard Converter"></iframe>
       <div class="empty" id="convEmpty"><b>Starting the converter...</b></div>
+    </div>
+  </section>
+
+  <!-- MINI SCREEN -->
+  <section class="page" id="page-mini">
+    <div class="panel">
+      <p class="lead">Shows your bags, gold or minimap on a small second monitor, live while you play. In WoW, turn on
+      <b>Mini Screen</b> (/milk screen): it paints a small strip of coloured dots in a corner of the game, and this app reads it.
+      WoW has to be in a window or <b>Windowed (Fullscreen)</b>. Switch pages in the game with its button or /miniscreen.</p>
+      <label class="mini-on"><span class="toggle"><input type="checkbox" id="miniOn"><i></i></span> <b>Show the mini screen</b></label>
+      <p id="miniStatus" class="muted"></p>
+    </div>
+    <div class="panel">
+      <p class="lead">Which monitor is the small one?</p>
+      <div id="miniScreens"></div>
+      <div class="tools"><button class="btn" id="miniIdentify">Identify monitors</button></div>
+    </div>
+    <div class="panel">
+      <p class="lead">The Minimap page copies your minimap from the WoW window. If another addon moved it, show the app where it is.</p>
+      <div class="tools"><button class="btn" id="miniMapAdjust">Adjust...</button><span id="miniMapNote" class="muted"></span></div>
+      <div id="miniShotWrap" hidden>
+        <div id="miniShot"><img id="miniShotImg" alt=""><div id="miniBox"></div></div>
+        <div class="tools">
+          <label>Size <input type="range" id="miniSize" min="20" max="400" value="120"></label>
+          <span class="grow"></span>
+          <button class="btn" id="miniMapReset">Usual place</button>
+          <button class="btn" id="miniMapCancel">Cancel</button>
+          <button class="btn primary" id="miniMapSave">Save</button>
+        </div>
+      </div>
     </div>
   </section>
 

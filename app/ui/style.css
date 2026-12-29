@@ -224,3 +224,11 @@ body.games-full .games-wrap { border: 0; }
 .coop-note { color: var(--gold-hi); min-height: 1em; margin-top: 4px; }
 .coop-note.bad { color: #ff8a7a; }
 body.games-full .coop { display: none !important; }
+
+/* Mini screen page */
+.mini-on { display: flex; align-items: center; gap: 10px; cursor: pointer; margin-bottom: 6px; }
+#miniScreens .screen { display: flex; align-items: center; gap: 10px; padding: 6px 4px; cursor: pointer; }
+#miniScreens .screen span { color: var(--muted); }
+#miniShot { position: relative; display: inline-block; margin: 10px 0; border: 2px solid var(--line); }
+#miniShotImg { display: block; max-width: 100%; }
+#miniBox { position: absolute; border: 2px solid #ffd100; border-radius: 50%; box-shadow: 0 0 0 9999px rgba(0,0,0,.45); cursor: move; }

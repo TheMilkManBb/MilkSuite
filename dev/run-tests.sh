@@ -94,6 +94,8 @@ fi
 if command -v node >/dev/null && node -e "require('playwright')" 2>/dev/null; then
     if node "$HERE/ui-tests/mini.test.js" > "$TMP/miniui.log" 2>&1; then pass=$((pass+1)); echo "PASS  Mini Screen: the page (bags, gold, minimap)"
     else fail=$((fail+1)); echo "FAIL  Mini Screen: the page"; grep FAIL "$TMP/miniui.log"; tail -3 "$TMP/miniui.log"; fi
+    if node "$HERE/ui-tests/mini-settings.test.js" > "$TMP/minisettings.log" 2>&1; then pass=$((pass+1)); echo "PASS  Mini Screen: the app's settings page"
+    else fail=$((fail+1)); echo "FAIL  Mini Screen: the app's settings page"; grep FAIL "$TMP/minisettings.log"; tail -3 "$TMP/minisettings.log"; fi
 fi
 # MilkTable (a separate addon in extras/, shipped in the same zip)
 if bash "$HERE/../extras/MilkTable-tests/run.sh" > "$TMP/milktable.log" 2>&1; then pass=$((pass+1)); echo "PASS  MilkTable: rules and window ($(tail -1 "$TMP/milktable.log"))"

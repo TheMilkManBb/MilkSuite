@@ -16,6 +16,7 @@ const PAGES = {
   log:     { title: "Log", sub: "Everything MilkSuite noticed in game, collected from WoW's saved files.", scene: "icecrown" },
   parts:   { title: "Parts", sub: "Choose which MilkSuite addons you want in the game.", scene: "molten" },
   games:   { title: "Games", sub: "The MilkSuite arcade, outside WoW.", scene: "coast" },
+  mini:    { title: "Mini screen", sub: "Your bags, gold or minimap on a small second monitor.", scene: "coast" },
   meme:    { title: "MemeBoard", sub: "Turn any sound, video or picture into one MemeBoard can play.", scene: "coast" },
   backups: { title: "Backups", sub: "Copies of your saved data and of every addon version you had.", scene: "icecrown" },
   updates: { title: "Updates", sub: "Install or update MilkSuite and other addons.", scene: "molten" },
@@ -223,6 +224,8 @@ function onMessage(msg) {
       break;
     case "data": $("#dataStat").textContent = msg.text; break;
     case "page": showPage(msg.name); break;
+    case "mini": renderMini(msg); break;
+    case "miniShot": miniShot(msg); break;
     case "games": gamesStart(msg); break;
     case "gamesWow": if (window.Games && Games.running()) Games.setWow(msg.files, msg.running); break;
     case "coop": coopState(msg); break;
@@ -365,6 +368,63 @@ $("#tbMin").addEventListener("click", () => send("winMin"));
 $("#tbMax").addEventListener("click", () => send("winMax"));
 $("#tbClose").addEventListener("click", () => send("winClose"));
 
+// ------------------------------------------------------------ mini screen
+let mini = { screens: [] };
+function renderMini(msg) {
+  mini = msg;
+  $("#miniOn").checked = !!msg.on;
+  const el = $("#miniScreens");
+  el.innerHTML = "";
+  (msg.screens || []).forEach((sc, i) => {
+    const row = document.createElement("label");
+    row.className = "screen";
+    row.innerHTML = `<input type="radio" name="miniScreen" ${sc.name === msg.screen ? "checked" : ""}>
+      <b>Monitor ${i + 1}</b> <span>${sc.w} × ${sc.h}${sc.primary ? " (main)" : ""}</span>`;
+    row.querySelector("input").addEventListener("change", () => { mini.screen = sc.name; send("miniSet", { on: $("#miniOn").checked, screen: sc.name }); });
+    el.appendChild(row);
+  });
+  $("#miniStatus").textContent = !msg.on ? "Off." : msg.live ? "Live: reading the strip from WoW." : "Not live: the strip isn't showing in WoW right now.";
+  $("#miniMapNote").textContent = msg.map ? "Using the place you chose." : "Using the usual place (top right).";
+}
+$("#miniOn").addEventListener("change", () => send("miniSet", { on: $("#miniOn").checked, screen: mini.screen }));
+$("#miniIdentify").addEventListener("click", () => send("miniIdentify"));
+$("#miniMapAdjust").addEventListener("click", () => send("miniShot"));
+$("#miniMapCancel").addEventListener("click", () => { $("#miniShotWrap").hidden = true; });
+$("#miniMapReset").addEventListener("click", () => { send("miniSet", { map: null }); $("#miniShotWrap").hidden = true; });
+let shotBox = null;   // [x, y, w, h] as parts of the picture
+function miniShot(msg) {
+  $("#miniShotWrap").hidden = false;
+  const img = $("#miniShotImg");
+  img.onload = () => {
+    const W = img.clientWidth, H = img.clientHeight;
+    shotBox = (msg.box || [0.8, 0.02, 0.18, 0.18 * W / H]).slice();
+    $("#miniSize").value = Math.round(shotBox[2] * W);
+    placeBox();
+  };
+  img.src = msg.src;
+}
+function placeBox() {
+  const img = $("#miniShotImg"), W = img.clientWidth, H = img.clientHeight, b = $("#miniBox");
+  shotBox[0] = Math.max(0, Math.min(1 - shotBox[2], shotBox[0]));
+  shotBox[1] = Math.max(0, Math.min(1 - shotBox[3], shotBox[1]));
+  Object.assign(b.style, { left: shotBox[0] * W + "px", top: shotBox[1] * H + "px", width: shotBox[2] * W + "px", height: shotBox[3] * H + "px" });
+}
+$("#miniSize").addEventListener("input", () => {
+  const img = $("#miniShotImg"), W = img.clientWidth, H = img.clientHeight, px = +$("#miniSize").value;
+  const cx = shotBox[0] + shotBox[2] / 2, cy = shotBox[1] + shotBox[3] / 2;
+  shotBox[2] = Math.min(1, px / W); shotBox[3] = Math.min(1, px / H);
+  shotBox[0] = cx - shotBox[2] / 2; shotBox[1] = cy - shotBox[3] / 2;
+  placeBox();
+});
+$("#miniBox").addEventListener("mousedown", e => {
+  e.preventDefault();
+  const img = $("#miniShotImg"), W = img.clientWidth, H = img.clientHeight, sx = e.clientX, sy = e.clientY, b0 = shotBox.slice();
+  const move = ev => { shotBox[0] = b0[0] + (ev.clientX - sx) / W; shotBox[1] = b0[1] + (ev.clientY - sy) / H; placeBox(); };
+  const up = () => { removeEventListener("mousemove", move); removeEventListener("mouseup", up); };
+  addEventListener("mousemove", move); addEventListener("mouseup", up);
+});
+$("#miniMapSave").addEventListener("click", () => { if (shotBox) send("miniSet", { map: shotBox.slice() }); $("#miniShotWrap").hidden = true; });
+
 // ------------------------------------------------------------ preview in a plain browser
 function demoHandle(m) {
   if (m.cmd === "ready") {
@@ -400,7 +460,17 @@ function demoHandle(m) {
       files: [{ key: "C:\\WoW\\WTF\\Account\\DEMO\\SavedVariables\\MilkSuite.lua",
         text: 'MilkSuiteDB = {\n\t["version"] = 3,\n}\nMilkSuite_ArcadeDB = {\n\t["scores"] = {\n\t\t["murloc"] = {\n\t\t\t{\n\t\t\t\t["s"] = 7000,\n\t\t\t\t["who"] = "Milkman-Realm",\n\t\t\t\t["d"] = "2026-12-20",\n\t\t\t}, -- [1]\n\t\t},\n\t},\n}\n' }] });
   }
-  if (m.cmd && m.cmd.startsWith("games") && window.demoLog) window.demoLog.push(m);
+  if (m.cmd && (m.cmd.startsWith("games") || m.cmd.startsWith("mini")) && window.demoLog) window.demoLog.push(m);
+  if (m.cmd === "page" && m.name === "mini")
+    onMessage({ type: "mini", on: true, live: true, screen: "\\\\.\\DISPLAY2", map: null,
+      screens: [{ name: "\\\\.\\DISPLAY1", w: 2560, h: 1440, primary: true }, { name: "\\\\.\\DISPLAY2", w: 800, h: 480, primary: false }] });
+  if (m.cmd === "miniShot") {
+    const c = document.createElement("canvas"); c.width = 640; c.height = 360;
+    const g = c.getContext("2d"); const gr = g.createLinearGradient(0, 0, 640, 360);
+    gr.addColorStop(0, "#26402a"); gr.addColorStop(1, "#1b2a3a"); g.fillStyle = gr; g.fillRect(0, 0, 640, 360);
+    g.fillStyle = "#c8b070"; g.beginPath(); g.arc(560, 70, 55, 0, 7); g.fill();
+    onMessage({ type: "miniShot", src: c.toDataURL(), box: [0.78, 0.03, 0.19, 0.34] });
+  }
   if (m.cmd === "details") onMessage({ type: "details", text: "Time:      Dec 23 18:42:10\nCharacter: Milkman\nLevel:     error\nSource:    GoldTrail\n\nUI.lua:214: attempt to index a nil value (field 'ticker')" });
 }
 

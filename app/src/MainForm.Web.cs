@@ -291,9 +291,13 @@ namespace MilkSuiteLog
                     if (page == "meme") WebConverter();
                     else if (page == "parts") WebParts();
                     else if (page == "backups" || page == "updates") WebInstalls();
+                    else if (page == "mini") WebMini();
                     break;
                 case "refresh": Collect(false); RefreshView(false); WebInstalls(); break;
                 case "parts": WebParts(); break;
+                case "miniSet": MiniSet(m); break;
+                case "miniIdentify": MiniIdentify(); break;
+                case "miniShot": MiniShot(); break;
                 case "applyParts": ApplyParts(WebUi.List(m, "skipped")); break;
                 case "filter": int fv = WebUi.Int(m, "value"); if (fv >= 0 && fv < filter.Items.Count) filter.SelectedIndex = fv; break;
                 case "search": search.Text = WebUi.Str(m, "value") ?? ""; break;

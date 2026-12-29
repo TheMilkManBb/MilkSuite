@@ -1,0 +1,51 @@
+// The app's "Mini screen" page (plain-browser preview of app/ui/index.html).
+// node dev/ui-tests/mini-settings.test.js [screenshot folder]
+const { chromium } = require('playwright');
+const path = require('path');
+let fails = 0;
+const check = (ok, what) => { console.log((ok ? 'ok:   ' : 'FAIL: ') + what); if (!ok) fails++; };
+
+(async () => {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1100, height: 760 } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto('file://' + path.resolve(__dirname, '../../app/ui/index.html'));
+  await page.evaluate(() => { window.demoLog = []; });
+  await page.click('#nav button[data-page="mini"]');
+  check(await page.locator('#page-mini').isVisible(), 'the Mini screen page opens');
+  const rows = page.locator('#miniScreens .screen');
+  check(await rows.count() === 2, 'both demo monitors are listed');
+  check(/800 × 480/.test(await rows.nth(1).textContent()), 'with their size');
+  check(await rows.nth(1).locator('input').isChecked(), 'the chosen one is ticked');
+  await rows.nth(0).locator('input').check();
+  let log = await page.evaluate(() => window.demoLog);
+  let set = log.filter(m => m.cmd === 'miniSet').pop();
+  check(set && set.screen === '\\\\.\\DISPLAY1', 'choosing a monitor tells the app');
+  await page.click('.mini-on b');
+  log = await page.evaluate(() => window.demoLog);
+  set = log.filter(m => m.cmd === 'miniSet').pop();
+  check(set && set.on === false, 'turning it off tells the app');
+  await page.click('#miniIdentify');
+  log = await page.evaluate(() => window.demoLog);
+  check(log.some(m => m.cmd === 'miniIdentify'), 'Identify asks the app to show the numbers');
+  check(/live/i.test(await page.locator('#miniStatus').textContent()), 'says whether it can see the strip');
+  await page.click('#miniMapAdjust');
+  check(await page.locator('#miniShot').isVisible() && await page.locator('#miniBox').isVisible(), 'Adjust shows the WoW window with a box');
+  const box = await page.locator('#miniBox').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 - 40, box.y + box.height / 2 + 20, { steps: 4 }); await page.mouse.up();
+  await page.click('#miniMapSave');
+  log = await page.evaluate(() => window.demoLog);
+  set = log.filter(m => m.cmd === 'miniSet' && m.map).pop();
+  check(set && set.map.length === 4 && set.map.every(v => v >= 0 && v <= 1) && set.map[0] < 0.85, 'saving the box sends where the minimap is, as parts of the window: ' + (set && set.map.map(v => v.toFixed(3)).join(',')));
+  await page.click('#miniMapAdjust');
+  await page.click('#miniMapReset');
+  log = await page.evaluate(() => window.demoLog);
+  check(log.filter(m => m.cmd === 'miniSet').pop().map === null, 'Reset goes back to the usual place');
+  if (process.argv[2]) await page.screenshot({ path: path.join(process.argv[2], 'mini-settings.png') });
+  check(errors.length === 0, 'no page errors ' + errors.join('; '));
+  await browser.close();
+  console.log(fails === 0 ? 'ALL GOOD' : fails + ' FAILED');
+  process.exit(fails ? 1 : 0);
+})();

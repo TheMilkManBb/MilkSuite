@@ -168,10 +168,11 @@ namespace MilkSuiteLog
         bool pending, unsaved;
         public Rectangle Client { get; private set; }
 
-        public MiniReader(string statePath)
+        public MiniReader(string statePath) : this(statePath, true) { }
+        MiniReader(string statePath, bool load)
         {
             this.statePath = statePath;
-            State = MiniState.Load(statePath);
+            State = load ? MiniState.Load(statePath) : new MiniState();
         }
 
         public void Start() { if (timer == null) timer = new System.Threading.Timer(_ => Tick(), null, 0, 100); }
@@ -181,6 +182,17 @@ namespace MilkSuiteLog
             if (unsaved) { State.Save(statePath); unsaved = false; }
         }
         public void Dispose() { Stop(); }
+
+        /// <summary>The WoW window's client area on screen right now, if WoW is open and not minimised.</summary>
+        public static Rectangle? FindWowClient()
+        {
+            var r = new MiniReader(null, false);
+            IntPtr h = r.FindWow();
+            if (h == IntPtr.Zero || IsIconic(h)) return null;
+            RECT rc; var p = new POINT();
+            if (!GetClientRect(h, out rc) || !ClientToScreen(h, ref p)) return null;
+            return new Rectangle(p.X, p.Y, rc.Right - rc.Left, rc.Bottom - rc.Top);
+        }
 
         IntPtr FindWow()
         {
@@ -272,9 +284,9 @@ namespace MilkSuiteLog
         }
 
         /// <summary>The minimap's place on screen: the chosen box, or the default top-right square.</summary>
-        public Rectangle MapRect()
+        public Rectangle MapRect() { return MapRect(Client); }
+        public Rectangle MapRect(Rectangle c)
         {
-            var c = Client;
             if (MapBox.HasValue)
             {
                 var b = MapBox.Value;
