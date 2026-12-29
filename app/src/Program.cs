@@ -32,6 +32,7 @@ namespace MilkSuiteLog
             if (args.Length > 0 && args[0] == "--uitest") return UiTest(args);
             if (args.Length > 0 && args[0] == "--apptest") return AppTest(args);
             if (args.Length > 1 && args[0] == "--striptest") return MiniTests.StripTest(args[1]);
+            if (args.Length > 1 && args[0] == "--minitest") return MiniTests.MiniTest(args[1]);
 
             bool tray = args.Any(a => a == "--tray");
             string dataRoot = null;

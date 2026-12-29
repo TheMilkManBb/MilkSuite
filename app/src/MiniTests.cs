@@ -82,5 +82,57 @@ namespace MilkSuiteLog
             Console.WriteLine(fails == 0 ? "ALL GOOD" : fails + " FAILED");
             return fails == 0 ? 0 : 1;
         }
+
+        static MiniStrip.Record Slot(int bag, int slot, int id, int count, int q) { return new MiniStrip.Record { Type = 4, Bag = bag, Slot = slot, ItemId = id, Count = count, Quality = q }; }
+        static MiniStrip.Record Bag(int bag, int slots, int id) { return new MiniStrip.Record { Type = 3, Bag = bag, Slots = slots, ItemId = id }; }
+
+        public static int MiniTest(string fixture)
+        {
+            var lines = File.ReadAllLines(fixture);
+            string hex = lines[1].Trim();
+            var payload = Enumerable.Range(0, hex.Length / 2).Select(i => Convert.ToByte(hex.Substring(i * 2, 2), 16)).ToArray();
+            var st = new MiniState();
+            Check(st.Copper < 0 && st.Slots.Count == 0 && !st.Live, "starts empty, not live");
+            Check(st.Apply(MiniStrip.Parse(payload)), "the sample changes the state");
+            Check(st.Page == 1 && st.Copper == 123456789, "page and gold");
+            Check(st.BagSlots.ContainsKey(0) && st.BagSlots[0] == 16, "the backpack has 16 slots");
+            MiniState.SlotItem it;
+            Check(st.Slots.TryGetValue("0:3", out it) && it.Id == 2287 && it.Count == 12 && it.Quality == 1, "backpack slot 3: 12 of item 2287");
+            Check(!st.Apply(MiniStrip.Parse(payload)), "the same frame again changes nothing");
+
+            st.Apply(new List<MiniStrip.Record> { Slot(0, 10, 4306, 20, 1), Slot(1, 2, 2589, 5, 1) });
+            Check(st.Slots.ContainsKey("0:10"), "a slot before its bag is known is kept");
+            st.Apply(new List<MiniStrip.Record> { Bag(0, 4, 0) });
+            Check(!st.Slots.ContainsKey("0:10") && st.Slots.ContainsKey("0:3"), "a smaller bag drops the slots past its end");
+            st.Apply(new List<MiniStrip.Record> { Bag(1, 0, 0) });
+            Check(!st.BagSlots.ContainsKey(1) && !st.Slots.ContainsKey("1:2"), "a removed bag goes, with its slots");
+            st.Apply(new List<MiniStrip.Record> { Slot(0, 3, 0, 0, 0) });
+            Check(!st.Slots.ContainsKey("0:3"), "an empty slot holds nothing");
+            st.Apply(new List<MiniStrip.Record> { Slot(0, 3, 2287, 12, 1) });
+
+            var t0 = new DateTime(2026, 12, 29, 12, 0, 0);
+            st.Seen(t0);
+            Check(st.Live, "a good frame makes it live");
+            Check(!st.CheckLive(t0.AddSeconds(4)) && st.Live, "still live after 4 seconds");
+            Check(st.CheckLive(t0.AddSeconds(6)) && !st.Live, "not live after 5 seconds without a frame");
+            Check(st.Slots.ContainsKey("0:3") && st.LastSeen == t0, "and the last bags and their time are kept");
+
+            string tmp = Path.Combine(Path.GetTempPath(), "mini-state-test-" + Guid.NewGuid().ToString("N") + ".json");
+            st.Seen(t0);
+            st.Save(tmp);
+            var back = MiniState.Load(tmp);
+            Check(back.Slots.ContainsKey("0:3") && back.Slots["0:3"].Id == 2287 && back.BagSlots[0] == 4 && back.Copper == 123456789 && back.LastSeen == t0,
+                "saved and loaded again");
+            Check(!back.Live, "loaded bags are not live");
+            File.Delete(tmp);
+            Check(MiniState.Load(tmp).Slots.Count == 0, "no saved file: empty");
+            File.WriteAllText(tmp, "{ broken");
+            Check(MiniState.Load(tmp).Slots.Count == 0, "a broken file: empty, no crash");
+            File.Delete(tmp);
+            string json = st.ToJson();
+            Check(json.Contains("\"live\":true") && json.Contains("\"0:3\""), "JSON for the page");
+            Console.WriteLine(fails == 0 ? "ALL GOOD" : fails + " FAILED");
+            return fails == 0 ? 0 : 1;
+        }
     }
 }
