@@ -212,6 +212,15 @@ option shows what it does. Some quick starts:
   emotes, put them in order, and pick **Bar** or **Wheel**. In wheel style, hold the mouse
   button down on the emote button, move toward an emote and let go (let go in the middle to
   close); Shift-drag or right-drag moves the button.
+- **Mini Screen** (`/milk screen`): shows your bags, gold or minimap on a small second
+  monitor. Tick **Send to the mini screen** on its tab: a small strip of coloured dots
+  appears in the top-left corner of the game (choose another corner there). Then open the
+  MilkSuite Log app's **Mini screen** page, switch it on and pick the monitor; **Identify
+  monitors** shows each one's number. WoW has to be in a window or **Windowed
+  (Fullscreen)**. The small page button, or `/miniscreen bags`, `gold` or `map`, switches
+  pages. If it says **Not live**, check WoW isn't minimised and nothing covers the corner;
+  **Test pattern** on the tab makes the app say **Strip found** when it can see it. If
+  another addon moved your minimap, use **Adjust...** on the app's page.
 - **Threat Callouts, Buffer, MilkMan-ager:** they work out of the box. Their tabs hold their
   options.
 

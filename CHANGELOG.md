@@ -4,6 +4,22 @@ From 2.0.0 the addons and the MilkSuite Log app share one version number and com
 Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
 
+## 2.5.8
+
+- **New part: Mini Screen.** Puts your bags, gold or minimap on a small second monitor, live while you play.
+  - **Bags** look like your bags open in the game: each bag in its own panel, every item in its real slot with
+    its picture, stack size and quality colour. They update within about a second when you loot, sell or move
+    something, with your bags open or closed.
+  - **Gold** shows your gold now, today's change and the GoldTrail graph for the last 7 days.
+  - **Minimap** is a live copy of your minimap.
+  - Switch pages in the game with the small page button, or /miniscreen bags, /miniscreen gold, /miniscreen map.
+  - How it works: the part paints a small strip of coloured dots in a corner of the game (top left unless
+    you choose another), and the MilkSuite Log app reads it. It only carries your bags, gold and the chosen page,
+    never anything about combat, and the app never touches the game.
+  - To set it up: turn on Mini Screen in /milk screen, then open the app's new **Mini screen** page, switch it
+    on and pick the monitor. WoW has to be in a window or **Windowed (Fullscreen)**, not Fullscreen.
+  - The strip is off until you turn it on.
+
 ## 2.5.7
 
 - **App: installing waits for a busy file.** If an older copy was still closing, or Windows Security was
