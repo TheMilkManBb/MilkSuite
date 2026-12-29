@@ -47,6 +47,7 @@ local MODULE_INFO = {
 
 local TAB_ALIASES = {
     general = "general", gen = "general", main = "general",
+    screen = "screen", miniscreen = "screen",
     threat = "threat", tc = "threat", threatcallouts = "threat", threats = "threat",
     buffer = "buffer", buff = "buffer", buffs = "buffer", mmb = "buffer",
     manager = "manager", mmgr = "manager", milkman = "manager", cooldowns = "manager", cd = "manager",
@@ -855,6 +856,9 @@ SlashCmdList["MILKSUITE"] = function(msg)
         Suite.db.minimap.hide = not Suite.db.minimap.hide
         Suite:UpdateMinimapButton()
         Suite:Print("minimap button " .. (Suite.db.minimap.hide and "hidden" or "shown") .. ".")
+    elseif msg:match("^%S+%s+%S") and TAB_ALIASES[msg:match("^(%S+)")]
+            and Suite.modules[TAB_ALIASES[msg:match("^(%S+)")]] and Suite.modules[TAB_ALIASES[msg:match("^(%S+)")]].Slash then
+        Suite.modules[TAB_ALIASES[msg:match("^(%S+)")]].Slash(msg:match("^%S+%s+(.-)$"))
     elseif TAB_ALIASES[msg] and not (Suite.MODULE_ADDONS[TAB_ALIASES[msg]] and not Suite.modules[TAB_ALIASES[msg]]
             and not Suite:ModuleAddonState(TAB_ALIASES[msg]).installed) then
         Suite:Open(TAB_ALIASES[msg])

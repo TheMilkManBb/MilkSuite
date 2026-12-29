@@ -18,3 +18,4 @@ MilkSuite_JournalDB        account
 MilkSuite_ArcadeDB         account
 MilkSuite_FinderDB         account
 MilkSuite_EmotesDB         account
+MilkSuite_ScreenDB         account

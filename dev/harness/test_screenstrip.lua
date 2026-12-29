@@ -8,24 +8,7 @@ local MS = {}
 assert(loadfile(arg[1] .. "/Strip.lua"))("MilkSuite_MiniScreen", MS)
 local S = MS.Strip
 
--- A decoder written separately from the encoder, straight from the format notes.
-local function Decode(blocks)
-    local v = {}
-    for i = 1, 192 do local b = blocks[i]; v[i - 1] = b[1] * 16 + b[2] * 4 + b[3] end
-    local seq = v[4] * 64 + v[5]
-    local len = v[6] * 64 + v[7]
-    local bits = {}
-    for i = 8, 189 do for k = 5, 0, -1 do bits[#bits + 1] = math.floor(v[i] / 2 ^ k) % 2 end end
-    local bytes, sum = {}, 0
-    for n = 0, len - 1 do
-        local x = 0
-        for k = 1, 8 do x = x * 2 + (bits[n * 8 + k] or 0) end
-        bytes[#bytes + 1] = x; sum = sum + x
-    end
-    local ok = (sum * 7 + len * 13 + seq) % 4096 == v[190] * 64 + v[191]
-    return seq, bytes, ok
-end
-MS_TEST_DECODE = Decode
+local Decode = dofile(arg[2] .. "/strip_decode.lua")
 
 local function Join(...)
     local t = {}

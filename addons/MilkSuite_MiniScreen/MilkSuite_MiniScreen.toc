@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: |cffffffffMilk|r|cff40c0ffSuite|r Mini Screen
+## Notes: Sends your bags and gold to a small second screen run by the MilkSuite Log app. Part of MilkSuite (/milk).
+## X-MilkSuite-About: Shows your bags and gold live on a small second screen, via the app.
+## Author: MilkMan
+## Version: 2.5.7
+## IconTexture: Interface\Icons\INV_Misc_Spyglass_02
+## Group: MilkSuite
+## Dependencies: MilkSuite
+## X-MilkSuite-Module: screen
+## X-MilkSuite-Data: kept by the MilkSuite core addon (see its Core.lua, DATA). Never declare SavedVariables here.
+
+Strip.lua
+State.lua
+Draw.lua
+Suite.lua

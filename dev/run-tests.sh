@@ -74,6 +74,7 @@ run "app games: Murloc Massacre weapons" "$HERE/../app/test/test_murloc_weapons.
 run "app games: co-op, a host and a friend" "$HERE/../app/test/test_coop.lua" "$HERE/.."
 run "Mini Screen: the dot strip code" "$H/test_screenstrip.lua" "$ADDONS/MilkSuite_MiniScreen" "$H" "$TMP/strip_sample.txt"
 run "Mini Screen: bags, gold and page, nothing lost" "$H/test_screenstate.lua" "$ADDONS/MilkSuite_MiniScreen" "$H"
+run "Mini Screen: the part, strip, pages and button" "$H/test_screenpart.lua" "$ADDONS" "$H"
 # MilkTable (a separate addon in extras/, shipped in the same zip)
 if bash "$HERE/../extras/MilkTable-tests/run.sh" > "$TMP/milktable.log" 2>&1; then pass=$((pass+1)); echo "PASS  MilkTable: rules and window ($(tail -1 "$TMP/milktable.log"))"
 else fail=$((fail+1)); echo "FAIL  MilkTable"; cat "$TMP/milktable.log"; fi
