@@ -154,6 +154,13 @@ namespace MilkSuiteLog
         [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref POINT p);
         [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
         [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder name, int max);
+
+        /// <summary>WoW's game window has the class GxWindowClass; other "Wow..." programs (WowUp, the voice helper) don't.</summary>
+        public static bool LooksLikeWow(string processName, string windowClass)
+        {
+            return string.Equals(windowClass, "GxWindowClass", StringComparison.Ordinal);
+        }
 
         public const int CornerW = 260, CornerH = 40;
         public readonly MiniState State;
@@ -203,8 +210,11 @@ namespace MilkSuiteLog
             {
                 try
                 {
-                    if (p.ProcessName.StartsWith("Wow", StringComparison.OrdinalIgnoreCase) && p.MainWindowHandle != IntPtr.Zero)
-                    { wow = p.MainWindowHandle; break; }
+                    IntPtr hw = p.MainWindowHandle;
+                    if (hw == IntPtr.Zero) continue;
+                    var cls = new StringBuilder(64);
+                    GetClassName(hw, cls, cls.Capacity);
+                    if (LooksLikeWow(p.ProcessName, cls.ToString())) { wow = hw; break; }
                 }
                 catch { }
                 finally { p.Dispose(); }

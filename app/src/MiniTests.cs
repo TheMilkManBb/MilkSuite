@@ -129,6 +129,11 @@ namespace MilkSuiteLog
             File.WriteAllText(tmp, "{ broken");
             Check(MiniState.Load(tmp).Slots.Count == 0, "a broken file: empty, no crash");
             File.Delete(tmp);
+            Check(MiniReader.LooksLikeWow("Wow", "GxWindowClass") && MiniReader.LooksLikeWow("WowClassic", "GxWindowClass"), "WoW's game window is found");
+            Check(MiniReader.LooksLikeWow("SomethingElse", "GxWindowClass"), "any program with WoW's game window class counts");
+            Check(!MiniReader.LooksLikeWow("WowUp", "Chrome_WidgetWin_1") && !MiniReader.LooksLikeWow("WowUp-CF", "Chrome_WidgetWin_1"), "the WowUp addon manager is not WoW");
+            Check(!MiniReader.LooksLikeWow("WowVoiceProxy", ""), "WoW's voice helper is not the game");
+            Check(!MiniReader.LooksLikeWow("notepad", "Notepad"), "other programs are not WoW");
             string json = st.ToJson();
             Check(json.Contains("\"live\":true") && json.Contains("\"0:3\""), "JSON for the page");
             Console.WriteLine(fails == 0 ? "ALL GOOD" : fails + " FAILED");
