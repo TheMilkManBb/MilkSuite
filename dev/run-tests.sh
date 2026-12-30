@@ -75,7 +75,7 @@ run "app games: co-op, a host and a friend" "$HERE/../app/test/test_coop.lua" "$
 run "Mini Screen: the dot strip code" "$H/test_screenstrip.lua" "$ADDONS/MilkSuite_MiniScreen" "$H" "$TMP/strip_sample.txt"
 run "Mini Screen: bags, gold and page, nothing lost" "$H/test_screenstate.lua" "$ADDONS/MilkSuite_MiniScreen" "$H"
 run "Mini Screen: the part, strip, pages and button" "$H/test_screenpart.lua" "$ADDONS" "$H"
-run "Stream Dock: the part, its strip, session, keys and place" "$H/test_dockpart.lua" "$ADDONS" "$H"
+run "Stream Dock: the part, its strip, session, keys and place" "$H/test_dockpart.lua" "$ADDONS" "$H" "$TMP/dock_strip_sample.txt"
 # The app reads the very sample the addon's test just wrote (needs mono and a built app).
 if command -v mono >/dev/null && [ -f "$HERE/../app/build/MilkSuiteLog.exe" ] && [ -f "$TMP/strip_sample.txt" ]; then
     if cmp -s "$TMP/strip_sample.txt" "$HERE/fixtures/strip_sample.txt" && (cd "$HERE/../app/build" && mono MilkSuiteLog.exe --striptest "$TMP/strip_sample.txt" > "$TMP/strip.log" 2>&1)
@@ -100,9 +100,10 @@ if command -v node >/dev/null && node -e "require('playwright')" 2>/dev/null; th
 fi
 # Stream Dock (N4): the app's side, the plugin against a stand-in for VSD Craft (also on a file the
 # app wrote), and the app's settings for it. Needs mono + a built app, node, and npm install in streamdock/.
-if command -v mono >/dev/null && [ -f "$HERE/../app/build/MilkSuiteLog.exe" ]; then
-    if (cd "$HERE/../app/build" && mono MilkSuiteLog.exe --docktest "$TMP/dock_sample.json" > "$TMP/dock.log" 2>&1)
-    then pass=$((pass+1)); echo "PASS  Stream Dock: the app's link and the plugin's install"
+if command -v mono >/dev/null && [ -f "$HERE/../app/build/MilkSuiteLog.exe" ] && [ -f "$TMP/dock_strip_sample.txt" ]; then
+    cp "$HERE/fixtures/strip_sample.txt" "$TMP/strip_sample.txt" 2>/dev/null
+    if cmp -s "$TMP/dock_strip_sample.txt" "$HERE/fixtures/dock_strip_sample.txt" && (cd "$HERE/../app/build" && mono MilkSuiteLog.exe --docktest "$TMP/dock_strip_sample.txt" "$TMP/dock_sample.json" > "$TMP/dock.log" 2>&1)
+    then pass=$((pass+1)); echo "PASS  Stream Dock: the app reads the game's strip; its link, pictures and keys"
     else fail=$((fail+1)); echo "FAIL  Stream Dock: the app's link"; grep FAIL "$TMP/dock.log"; fi
 fi
 if command -v node >/dev/null && [ -d "$HERE/../streamdock/node_modules/ws" ]; then

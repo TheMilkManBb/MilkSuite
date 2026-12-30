@@ -32,7 +32,7 @@ namespace MilkSuiteLog
             if (args.Length > 0 && args[0] == "--uitest") return UiTest(args);
             if (args.Length > 0 && args[0] == "--apptest") return AppTest(args);
             if (args.Length > 1 && args[0] == "--striptest") return MiniTests.StripTest(args[1]);
-            if (args.Length > 0 && args[0] == "--docktest") return DockTests.Run(args.Length > 1 ? args[1] : null);
+            if (args.Length > 1 && args[0] == "--docktest") return DockTests.Run(args[1], args.Length > 2 ? args[2] : null);
             if (args.Length > 1 && args[0] == "--minitest") return MiniTests.MiniTest(args[1]);
             if (args.Length > 0 && args[0] == "--icontest") return MiniTests.IconTest();
             if (args.Length > 0 && args[0] == "--goldtest") return MiniTests.GoldTest();

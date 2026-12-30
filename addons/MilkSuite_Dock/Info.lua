@@ -103,6 +103,9 @@ function Info.Payload(keysReady, still)
         sess.last = time()
         secs, gdelta, xpm = still and 0 or time() - sess.start, gold - sess.gold, sess.xp or 0
     end
+    local level = UnitLevel and UnitLevel("player") or 0
+    local xp, xpMax = UnitXP and UnitXP("player") or 0, UnitXPMax and UnitXPMax("player") or 0
+    if GetMaxPlayerLevel and level >= GetMaxPlayerLevel() then xp, xpMax = 0, 0 end   -- max level: nothing to go
     local place = (GetBindLocation and GetBindLocation() or ""):sub(1, 30)
     local text = { 10, 1, #place }
     for i = 1, #place do text[#text + 1] = place:byte(i) end
@@ -110,8 +113,7 @@ function Info.Payload(keysReady, still)
         { 1, (HasNewMail and HasNewMail()) and 1 or 0 },
         2, B(C(gold, 4294967295), 4),
         3, B(C(free, 65535), 2), B(C(total, 65535), 2),
-        4, C(UnitLevel and UnitLevel("player") or 0, 255), B(C(UnitXP and UnitXP("player") or 0, 4294967295), 4),
-            B(C(UnitXPMax and UnitXPMax("player") or 0, 4294967295), 4), B(C(GetXPExhaustion and GetXPExhaustion() or 0, 4294967295), 4),
+        4, C(level, 255), B(C(xp, 4294967295), 4), B(C(xpMax, 4294967295), 4), B(C(GetXPExhaustion and GetXPExhaustion() or 0, 4294967295), 4),
         5, B(C(secs, 16777215), 3), B(C(gdelta + 2147483648, 4294967295), 4), B(C(xpm, 4294967295), 4),
         6, B(C(Hearth(), 65535), 2),
         7, C(Durability(), 255),

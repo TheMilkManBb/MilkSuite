@@ -1,7 +1,8 @@
 // MilkSuite for the Stream Dock (VSDinside / MiraBox N4).
-// Shows gold, free bag slots and the mini screen's page, read from the MilkSuite Log app's
-// dock.json; a press or a turn asks the app for a mini screen page through dock-request.txt.
-// It only reads what the app shares and never touches the game.
+// Info buttons (gold, XP, bags, mail, durability, latency, online) are drawn from the
+// MilkSuite Log app's dock.json. Icon buttons (Hearthstone and the game keys) show the
+// pictures the app draws with the real game icons, and a press asks the app, through
+// dock-request.txt, to press that button's game key. The app presses it only while WoW is in front.
 const fs = require('node:fs');
 const path = require('node:path');
 const { connect } = require('./sd');
@@ -9,23 +10,25 @@ const { connect } = require('./sd');
 const DIR = process.env.MILKSUITE_DOCK_DIR || path.join(process.env.LOCALAPPDATA || '', 'MilkSuite Log');
 const DATA = path.join(DIR, 'dock.json');
 const REQUEST = path.join(DIR, 'dock-request.txt');
+const IMG = path.join(DIR, 'dock-img');
 const STALE_MS = 10000;
-const PAGES = { 1: 'Bags', 2: 'Gold', 3: 'Minimap' };
+const PER_HOUR_AFTER = 120;   // seconds of play before per-hour figures mean much
+
+const INFO = ['gold', 'xp', 'bags', 'mail', 'durability', 'net', 'social'];
+const KEYS = { hearth: 1, character: 2, interact: 3, map: 4, allbags: 5, screenshot: 6 };
+const LABEL = { hearth: 'Hearthstone', character: 'Character', interact: 'Interact', map: 'World map', allbags: 'Bags', screenshot: 'Screenshot', mail: 'Mail' };
+const PICTURED = new Set([...Object.keys(KEYS), 'mail']);
 
 const buttons = new Map();   // context -> { kind, controller, w, h, last }
-let data = null, raw = null, filePage = 0, page = 1, requests = 0;
+let data = null, raw = null, requests = 0;
 
 function readData() {
-    let text;
-    try { text = fs.readFileSync(DATA, 'utf8'); } catch { text = null; }
-    if (text === raw) return;
-    raw = text;
-    if (text === null) { data = null; return; }
-    try {
-        const d = JSON.parse(text);
-        data = d;
-        if (d.page !== filePage) { filePage = d.page; if (PAGES[d.page]) page = d.page; }
-    } catch { /* half a file or junk: keep what we had */ }
+    let t;
+    try { t = fs.readFileSync(DATA, 'utf8'); } catch { t = null; }
+    if (t === raw) return;
+    raw = t;
+    if (t === null) { data = null; return; }
+    try { data = JSON.parse(t); } catch { /* half a file or junk: keep what we had */ }
 }
 
 function status() {
@@ -43,86 +46,117 @@ function money(c, sign) {
     else t = s + 's ' + cc + 'c';
     return (neg ? '-' : sign ? '+' : '') + t;
 }
+const short = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'm' : n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(Math.round(n));
+const perHour = v => data.sessionSecs >= PER_HOUR_AFTER ? v * 3600 / data.sessionSecs : null;
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 function text(x, y, size, color, s, bold = true) {
     return `<text x="${x}" y="${y}" font-family="Arial" font-size="${size}"${bold ? ' font-weight="bold"' : ''} fill="${color}" text-anchor="middle">${esc(s)}</text>`;
 }
-function picture(w, h, body) {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#14110d"/>${body}</svg>`;
-    return 'data:image/svg+xml;charset=utf8,' + encodeURIComponent(svg);
+function svg(w, h, body) {
+    const s = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#14110d"/>${body}</svg>`;
+    return 'data:image/svg+xml;charset=utf8,' + encodeURIComponent(s);
 }
 // Fits text of n characters across the width.
 const fit = (w, h, n, most) => Math.max(8, Math.min(most * h, (w * 0.92) / (Math.max(n, 1) * 0.58)));
 
-const GOLD = '#ffd100', DIM = '#b8a888', UP = '#5ad35a', DOWN = '#ff5a4a';
+const GOLD = '#ffd100', DIM = '#b8a888', UP = '#5ad35a', DOWN = '#ff5a4a', WARN = '#ffa040';
+
+// Label on top, a big figure, then up to two small lines.
+function card(w, h, label, big, bigColor, lines) {
+    const cx = w / 2;
+    let body = text(cx, h * 0.19, fit(w, h, Math.max(label.length, 8), 0.14), DIM, label, false);
+    const f = fit(w, h, String(big).length, lines.length > 1 ? 0.27 : 0.32);
+    body += text(cx, h * (lines.length > 1 ? 0.44 : 0.5) + f * 0.35, f, bigColor, big);
+    lines.forEach(([s, c], i) => {
+        const y = lines.length > 1 ? h * (0.74 + i * 0.17) : h * 0.88;
+        body += text(cx, y, fit(w, h, Math.max(s.length, 9), 0.14), c, s);
+    });
+    return svg(w, h, body);
+}
+
+let pictures = new Map();   // kind -> { mtime, url }
+function picture(kind) {
+    const file = path.join(IMG, kind + '.png');
+    let st;
+    try { st = fs.statSync(file); } catch { pictures.delete(kind); return null; }
+    const had = pictures.get(kind);
+    if (had && had.mtime === st.mtimeMs) return had.url;
+    try {
+        const url = 'data:image/png;base64,' + fs.readFileSync(file).toString('base64');
+        pictures.set(kind, { mtime: st.mtimeMs, url });
+        return url;
+    } catch { return had ? had.url : null; }
+}
 
 function draw(b) {
-    const { w, h } = b, cx = w / 2, st = status();
-    const wide = w > h * 1.3;  // the strip above a knob
-    if (st !== 'ok' && b.kind !== 'page') {
-        const lines = st === 'app' ? ['Open MilkSuite', 'Log'] : st === 'dots' ? ['No dots seen', '/milk screen'] : ['WoW not seen', ''];
-        const f = fit(w, h, 14, 0.16);
-        return picture(w, h, text(cx, h * 0.46, f, DIM, lines[0]) + text(cx, h * 0.46 + f * 1.2, f, DIM, lines[1]));
+    const { w, h, kind } = b, st = status();
+    if (st === 'app' || (st !== 'ok' && !PICTURED.has(kind))) {
+        const lines = st === 'app' ? ['Open MilkSuite', 'Log'] : st === 'dots' ? ['No dots seen', '/milk dock'] : ['WoW not seen', ''];
+        const top = LABEL[kind] || '';
+        const f = fit(w, h, 14, 0.15);
+        return svg(w, h, (top ? text(w / 2, h * 0.22, fit(w, h, 12, 0.13), DIM, top, false) : '') +
+            text(w / 2, h * 0.5, f, DIM, lines[0]) + text(w / 2, h * 0.5 + f * 1.25, f, DIM, lines[1]));
     }
-    if (b.kind === 'gold') {
-        const now = data.copper >= 0 ? money(data.copper) : '?';
-        let body = text(cx, h * 0.24, fit(w, h, 6, 0.14), DIM, 'Gold', false);
-        const f = fit(w, h, now.length, 0.3);
-        body += text(cx, h * 0.52 + f * 0.35, f, GOLD, now);
-        if (data.today !== null && data.today !== undefined) {
-            const t = money(data.today, true) + (wide ? ' today' : '');
-            body += text(cx, h * 0.88, fit(w, h, t.length, 0.15), data.today < 0 ? DOWN : UP, t);
+    if (PICTURED.has(kind)) {
+        const p = picture(kind);
+        if (p) return p;
+        // Before the app has drawn it: a plain button.
+        if (kind === 'mail') return card(w, h, 'Mail', data.mail ? 'New mail' : 'No mail', data.mail ? GOLD : DIM, []);
+        return card(w, h, '', LABEL[kind], st === 'ok' ? GOLD : DIM, []);
+    }
+    switch (kind) {
+        case 'gold': {
+            const lines = [];
+            if (data.today !== null && data.today !== undefined) lines.push([money(data.today, true) + ' today', data.today < 0 ? DOWN : UP]);
+            const ph = perHour(data.sessionGold);
+            if (ph !== null) lines.push([money(ph, true).replace(/ \d+[sc]$/, '') + '/hr', ph < 0 ? DOWN : UP]);
+            return card(w, h, 'Gold', data.copper >= 0 ? money(data.copper) : '?', GOLD, lines);
         }
-        return picture(w, h, body);
+        case 'xp': {
+            if (!data.xpMax) return card(w, h, 'Level ' + data.level, 'Max level', GOLD, []);
+            const lines = [];
+            const ph = perHour(data.sessionXp);
+            if (ph !== null) lines.push(['+' + short(ph) + '/hr', UP]);
+            lines.push(data.rested > 0 ? ['Rested ' + short(data.rested), '#6aa8ff'] : ['to level', DIM]);
+            return card(w, h, 'Level ' + data.level, data.xpLeft.toLocaleString('en-US'), GOLD, lines);
+        }
+        case 'bags':
+            return card(w, h, 'Bags free', data.free, data.free <= 5 ? DOWN : GOLD, [['of ' + data.total, DIM]]);
+        case 'durability':
+            if (data.durability === null || data.durability === undefined) return card(w, h, 'Durability', 'No wear', DIM, []);
+            return card(w, h, 'Durability', data.durability + '%', data.durability < 25 ? DOWN : data.durability < 50 ? WARN : GOLD, [['lowest item', DIM]]);
+        case 'net':
+            return card(w, h, 'Latency', data.ms + ' ms', data.ms > 300 ? DOWN : data.ms > 150 ? WARN : GOLD, [[data.fps + ' fps', DIM]]);
+        case 'social':
+            return card(w, h, 'Online', data.friends + data.guild, GOLD, [['Friends ' + data.friends, DIM], ['Guild ' + data.guild, DIM]]);
     }
-    if (b.kind === 'bags') {
-        const low = data.free <= 5;
-        const f = Math.min(0.42 * h, w * 0.5);
-        let body = text(cx, h * 0.24, fit(w, h, 10, 0.14), DIM, 'Bags free', false);
-        body += text(cx, h * 0.55 + f * 0.35, f, low ? DOWN : GOLD, data.free);
-        body += text(cx, h * 0.9, fit(w, h, 8, 0.13), DIM, 'of ' + data.total, false);
-        return picture(w, h, body);
-    }
-    // page
-    const name = PAGES[page];
-    const f = fit(w, h, name.length, 0.26);
-    let body = text(cx, h * 0.24, fit(w, h, 11, 0.13), DIM, 'Mini screen', false);
-    body += text(cx, h * 0.55 + f * 0.35, f, GOLD, name);
-    if (b.controller === 'Knob') body += text(w * 0.08, h * 0.62, h * 0.3, DIM, '\u2039') + text(w * 0.92, h * 0.62, h * 0.3, DIM, '\u203a');
-    if (st !== 'ok') body += text(cx, h * 0.9, fit(w, h, 14, 0.12), DIM, st === 'app' ? 'Open MilkSuite Log' : st === 'dots' ? 'No dots seen' : 'WoW not seen', false);
-    else body += text(cx, h * 0.9, fit(w, h, 8, 0.12), DIM, [1, 2, 3].map(p => p === page ? '\u25cf' : '\u25cb').join(' '), false);
-    return picture(w, h, body);
+    return svg(w, h, '');
 }
 
 let sd;
 function render(context, force) {
     const b = buttons.get(context);
     if (!b) return;
-    const img = draw(b);
+    let img;
+    try { img = draw(b); } catch { return; }   // odd figures in the file: keep the last picture
     if (!force && img === b.last) return;
     b.last = img;
     sd.setImage(context, img);
 }
 const renderAll = () => { for (const c of buttons.keys()) render(c); };
 
-function ask(p) {
-    page = p;
+function pressKey(n) {
     try {
         fs.mkdirSync(DIR, { recursive: true });
         const tmp = REQUEST + '.tmp';
-        fs.writeFileSync(tmp, p + ' ' + Date.now().toString(36) + '-' + (++requests));
+        fs.writeFileSync(tmp, 'key ' + n + ' ' + Date.now().toString(36) + '-' + (++requests));
         fs.renameSync(tmp, REQUEST);
     } catch { /* the app's folder isn't there: nothing to tell */ }
-    renderAll();
 }
-const step = n => ((page - 1 + n) % 3 + 3) % 3 + 1;
 function press(context) {
     const b = buttons.get(context);
-    if (!b) return;
-    if (b.kind === 'gold') ask(2);
-    else if (b.kind === 'bags') ask(1);
-    else ask(step(1));
+    if (b && KEYS[b.kind]) pressKey(KEYS[b.kind]);
 }
 
 sd = connect(m => {
@@ -130,7 +164,7 @@ sd = connect(m => {
     const ctx = m.context, p = m.payload || {};
     switch (m.event) {
         case 'willAppear': {
-            if (!['gold', 'bags', 'page'].includes(kind)) return;
+            if (!INFO.includes(kind) && !KEYS[kind]) return;
             const w = p.width > 0 ? p.width : 144, h = p.height > 0 ? p.height : 144;
             buttons.set(ctx, { kind, controller: p.controller || 'Keypad', w, h, last: null });
             readData();
@@ -138,14 +172,7 @@ sd = connect(m => {
             break;
         }
         case 'willDisappear': buttons.delete(ctx); break;
-        case 'keyUp': case 'dialUp': press(ctx); break;
-        case 'touchTap': if (buttons.has(ctx)) press(ctx); break;
-        case 'dialRotate': {
-            const b = buttons.get(ctx);
-            if (!b || !p.ticks) return;
-            if (b.kind === 'page') ask(step(p.ticks));
-            break;
-        }
+        case 'keyUp': case 'dialUp': case 'touchTap': press(ctx); break;
     }
 });
 

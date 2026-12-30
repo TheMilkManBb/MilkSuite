@@ -1,9 +1,57 @@
 {
   "Name": "MilkSuite",
-  "Description": "Your WoW gold, free bag slots and the mini screen's page, from the MilkSuite Log app.",
+  "Description": "Your WoW gold, XP, bags, mail and more, and buttons for Hearthstone, character info, interact and other game keys, through the MilkSuite Log app.",
   "Category": "MilkSuite",
-  "com.milksuite.streamdock.milksuite.gold": { "Name": "Gold", "Tooltip": "Your gold and today's change. Press: show Gold on the mini screen" },
-  "com.milksuite.streamdock.milksuite.bags": { "Name": "Free bag slots", "Tooltip": "How many bag slots are free. Press: show Bags on the mini screen" },
-  "com.milksuite.streamdock.milksuite.page": { "Name": "Mini screen page", "Tooltip": "Switches the mini screen between Bags, Gold and Minimap. Button: press for the next page. Knob: turn to pick, press for the next" },
-  "Localization": {}
+  "com.milksuite.streamdock.milksuite.gold": {
+    "Name": "Gold",
+    "Tooltip": "Your gold, today's change and gold per hour this session"
+  },
+  "com.milksuite.streamdock.milksuite.xp": {
+    "Name": "XP",
+    "Tooltip": "XP to level up, XP per hour this session, and rested XP"
+  },
+  "com.milksuite.streamdock.milksuite.bags": {
+    "Name": "Free bag slots",
+    "Tooltip": "How many bag slots are free"
+  },
+  "com.milksuite.streamdock.milksuite.mail": {
+    "Name": "Mail",
+    "Tooltip": "Lights up when you have new mail"
+  },
+  "com.milksuite.streamdock.milksuite.durability": {
+    "Name": "Durability",
+    "Tooltip": "Your most worn item's durability"
+  },
+  "com.milksuite.streamdock.milksuite.net": {
+    "Name": "Latency and FPS",
+    "Tooltip": "Your latency and frame rate"
+  },
+  "com.milksuite.streamdock.milksuite.social": {
+    "Name": "Friends and guild online",
+    "Tooltip": "How many friends and guild members are online"
+  },
+  "com.milksuite.streamdock.milksuite.hearth": {
+    "Name": "Hearthstone",
+    "Tooltip": "Uses your Hearthstone (shows its cooldown and where it's set)"
+  },
+  "com.milksuite.streamdock.milksuite.character": {
+    "Name": "Character info",
+    "Tooltip": "Opens your character window"
+  },
+  "com.milksuite.streamdock.milksuite.interact": {
+    "Name": "Interact",
+    "Tooltip": "Interacts with your target"
+  },
+  "com.milksuite.streamdock.milksuite.map": {
+    "Name": "World map",
+    "Tooltip": "Opens the world map"
+  },
+  "com.milksuite.streamdock.milksuite.allbags": {
+    "Name": "Open all bags",
+    "Tooltip": "Opens all your bags"
+  },
+  "com.milksuite.streamdock.milksuite.screenshot": {
+    "Name": "Screenshot",
+    "Tooltip": "Takes a screenshot"
+  }
 }

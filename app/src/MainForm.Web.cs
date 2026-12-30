@@ -176,7 +176,7 @@ namespace MilkSuiteLog
         // ------------------------------------------------------------------
         static readonly string[] PartOrder = {
             "MilkSuite", "MilkSuite_Threat", "MilkSuite_Buffer", "MilkSuite_Manager", "MilkSuite_Journey", "MilkSuite_MemeBoard",
-            "MilkSuite_GoldTrail", "MilkSuite_Whatsit", "MilkSuite_FrameTune", "MilkSuite_BagSort", "MilkSuite_Journal", "MilkSuite_Finder", "MilkSuite_Emotes", "MilkSuite_MiniScreen", "MilkTable" };
+            "MilkSuite_GoldTrail", "MilkSuite_Whatsit", "MilkSuite_FrameTune", "MilkSuite_BagSort", "MilkSuite_Journal", "MilkSuite_Finder", "MilkSuite_Emotes", "MilkSuite_MiniScreen", "MilkSuite_Dock", "MilkTable" };
 
         sealed class PartInfo
         {
@@ -292,6 +292,7 @@ namespace MilkSuiteLog
                     else if (page == "parts") WebParts();
                     else if (page == "backups" || page == "updates") WebInstalls();
                     else if (page == "mini") WebMini();
+                    else if (page == "dock") WebDock();
                     break;
                 case "refresh": Collect(false); RefreshView(false); WebInstalls(); break;
                 case "parts": WebParts(); break;

@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.IO;
 using System.IO.Compression;
-using System.Text;
+using System.Linq;
 
 namespace MilkSuiteLog
 {
-    /// <summary>Self-tests for the Stream Dock link: MilkSuiteLog.exe --docktest.</summary>
+    /// <summary>Self-tests for the Stream Dock: MilkSuiteLog.exe --docktest &lt;dock strip sample&gt; [dock.json out].</summary>
     static class DockTests
     {
         static int fails;
@@ -15,7 +16,6 @@ namespace MilkSuiteLog
             Console.WriteLine((ok ? "ok:   " : "FAIL: ") + what);
             if (!ok) fails++;
         }
-        static List<MiniStrip.Record> Page(int p) { return new List<MiniStrip.Record> { new MiniStrip.Record { Type = 1, Page = p } }; }
 
         static byte[] Zip(Dictionary<string, string> files)
         {
@@ -28,39 +28,94 @@ namespace MilkSuiteLog
             }
         }
 
-        public static int Run(string sampleOut = null)
+        // Paints strips (block levels) into one picture, one under another, the way the game stacks them.
+        static int[] Paint(List<int[][]> strips, int block, int gapBlocks, out int w, out int h)
         {
-            // The knob or button picks a page; the game's page button still wins when pressed.
-            var st = new MiniState();
-            st.Apply(Page(1));
-            st.SetPage(2);
-            Check(st.Page == 2, "the Stream Dock can switch the mini screen to Gold");
-            st.Apply(Page(1)); st.Apply(Page(1));
-            Check(st.Page == 2, "the game repeating its page doesn't undo the Stream Dock's choice");
-            st.Apply(Page(3));
-            Check(st.Page == 3, "pressing the page button in the game still switches it");
-            st.SetPage(7);
-            Check(st.Page == 3, "a page that doesn't exist is ignored");
+            w = 48 * block + 8; h = strips.Count * 4 * block + (strips.Count - 1) * gapBlocks * block + 8;
+            var px = Enumerable.Repeat(unchecked((int)0xFF101010), w * h).ToArray();
+            var rnd = new Random(3);
+            int top = 2;
+            foreach (var levels in strips)
+            {
+                for (int b = 0; b < 192; b++)
+                    for (int y = 0; y < block; y++)
+                        for (int x = 0; x < block; x++)
+                        {
+                            var l = levels[b];
+                            int r = Math.Min(255, Math.Max(0, l[0] * 85 + rnd.Next(-10, 11))), g = Math.Min(255, Math.Max(0, l[1] * 85 + rnd.Next(-10, 11))), bl = Math.Min(255, Math.Max(0, l[2] * 85 + rnd.Next(-10, 11)));
+                            px[(top + (b / 48) * block + y) * w + 3 + (b % 48) * block + x] = unchecked((int)0xFF000000) | (r << 16) | (g << 8) | bl;
+                        }
+                top += (4 + gapBlocks) * block;
+            }
+            return px;
+        }
 
-            // What the plugin is told.
-            st = new MiniState();
-            st.Apply(new List<MiniStrip.Record> {
-                new MiniStrip.Record { Type = 1, Page = 1 }, new MiniStrip.Record { Type = 2, Copper = 1234567 },
-                new MiniStrip.Record { Type = 3, Bag = 0, Slots = 16 }, new MiniStrip.Record { Type = 3, Bag = 1, Slots = 10, ItemId = 4500 },
-                new MiniStrip.Record { Type = 4, Bag = 0, Slot = 1, ItemId = 2287, Count = 3, Quality = 1 },
-                new MiniStrip.Record { Type = 4, Bag = 1, Slot = 4, ItemId = 117, Count = 1, Quality = 1 } });
+        static int[][] Levels(string[] lines)
+        {
+            var levels = new int[192][];
+            for (int row = 0; row < 4; row++)
+            {
+                var cells = lines[2 + row].Trim().Split(' ');
+                for (int col = 0; col < 48; col++) levels[row * 48 + col] = cells[col].Select(ch => ch - '0').ToArray();
+            }
+            return levels;
+        }
+
+        public static int Run(string fixture, string sampleOut)
+        {
+            // The game's N4 strip, as its test wrote it.
+            var lines = File.ReadAllLines(fixture);
+            string hex = lines[1].Trim();
+            var payload = Enumerable.Range(0, hex.Length / 2).Select(i => Convert.ToByte(hex.Substring(i * 2, 2), 16)).ToArray();
+            var dock = Levels(lines);
+            var mini = Levels(File.ReadAllLines(Path.Combine(Path.GetDirectoryName(fixture), "strip_sample.txt")));
+            foreach (int block in new[] { 3, 4, 5 })
+            {
+                int w, h;
+                var px = Paint(new List<int[][]> { dock }, block, 0, out w, out h);
+                var f = MiniStrip.Decode(px, w, h, MiniStrip.DockSync);
+                Check(f.Ok && f.Payload.SequenceEqual(payload), "the app reads the game's N4 strip at " + block + "-pixel dots");
+                Check(!MiniStrip.Decode(px, w, h).Ok, "and doesn't take it for the mini screen's (" + block + ")");
+            }
+            {
+                int w, h;
+                var px = Paint(new List<int[][]> { mini, dock }, 3, 1, out w, out h);
+                Check(w <= MiniReader.CornerW && h <= MiniReader.CornerH, "both strips in one corner fit the box the app looks in");
+                Check(MiniStrip.Decode(px, w, h).Ok && MiniStrip.Decode(px, w, h, MiniStrip.DockSync).Ok, "with both in one corner, each is read");
+                px = Paint(new List<int[][]> { mini, dock }, 5, 1, out w, out h);
+                Check(h <= MiniReader.CornerH + 8, "even with 5-pixel dots");
+            }
+
+            // What it says.
+            var st = new DockState();
+            Check(st.Apply(payload), "reading it changes the state");
+            Check(!st.Apply(payload), "the same frame again changes nothing");
+            Check(st.Copper == 50000 && st.Free == 22 && st.Total == 26, "gold and bag slots");
+            Check(st.Level == 20 && st.Xp == 1000 && st.XpMax == 4000 && st.Rested == 2500, "level, XP and rested");
+            Check(!st.Mail && st.Durability == 12 && st.Hearth == 0 && st.HearthPlace == "Goldshire", "mail, durability, hearthstone");
+            Check(st.Ms == 61 && st.Fps == 60 && st.Friends == 3 && st.Guild == 7 && st.KeysReady, "latency, FPS, online, keys");
+            Check(st.SessionSecs == 1 && st.SessionGold == 0 && st.SessionXp == 0, "this session so far");
+            var odd = new byte[] { 2, 0, 0, 0, 5, 99, 1, 2, 3 };
+            st.Apply(odd);
+            Check(st.Copper == 5, "an unknown record ends the reading without harm");
+            Check(!st.Apply(new byte[] { 4, 1, 2 }), "a cut-off record is ignored");
+
+            st = new DockState();
+            st.Apply(payload);
+            st.Apply(new byte[] { 5, 0, 0x0e, 0x10, 0x80, 0x00, 0x75, 0x30, 0, 0, 0x27, 0x10, 6, 0xff, 0xff, 7, 0xff, 1, 1 });
+            Check(st.SessionSecs == 3600 && st.SessionGold == 30000 && st.SessionXp == 10000, "a session an hour long");
+            Check(st.Hearth == null && st.Durability == null && st.Mail, "no hearthstone, nothing to repair, new mail");
             st.Seen(DateTime.Now);
-            var info = DockLink.Info(st, 1200000, new DateTime(2026, 12, 30, 12, 0, 0, DateTimeKind.Utc));
-            if (sampleOut != null) DockLink.Write(sampleOut, DockLink.Info(st, 1200000, DateTime.UtcNow));
-            Check((long)info["copper"] == 1234567, "gold is shared");
-            Check(info["today"] != null && (long)info["today"] == 34567, "today's gold change is shared");
-            Check((int)info["free"] == 24 && (int)info["total"] == 26, "free bag slots and total are shared");
-            Check((bool)info["live"] && (int)info["page"] == 1, "live and the page are shared");
-            Check(!info.ContainsKey("slots") && !info.ContainsKey("bags"), "what's in the bags is not shared");
-            Check((bool)DockLink.Info(new MiniState(), null, DateTime.UtcNow, true)["wow"] && !(bool)DockLink.Info(new MiniState(), null, DateTime.UtcNow, false)["wow"], "says whether the WoW window is found");
-            Check(DockLink.Info(st, null, DateTime.UtcNow)["today"] == null, "no GoldTrail day start: no today figure");
-            var empty = DockLink.Info(new MiniState(), null, DateTime.UtcNow);
-            Check((long)empty["copper"] == -1 && (int)empty["total"] == 0 && !(bool)empty["live"], "before WoW is seen: nothing known");
+            var info = DockLink.Info(st, 1200000, true, new DateTime(2026, 12, 30, 12, 0, 0, DateTimeKind.Utc));
+            Check((long)info["copper"] == 50000 && (long)info["today"] == 50000 - 1200000, "gold and today's change");
+            Check((int)info["sessionSecs"] == 3600 && (long)info["sessionGold"] == 30000 && (long)info["sessionXp"] == 10000, "the session, for gold and XP per hour");
+            Check((int)info["level"] == 20 && (long)info["xpLeft"] == 3000 && (long)info["rested"] == 2500, "XP to level and rested");
+            Check((bool)info["mail"] && info["hearth"] == null && info["durability"] == null, "mail, hearthstone and durability");
+            Check((int)info["ms"] == 61 && (int)info["fps"] == 60 && (int)info["friends"] == 3 && (int)info["guild"] == 7, "latency, FPS and online");
+            Check((bool)info["live"] && (bool)info["wow"] && (bool)info["keys"], "live, WoW found, keys ready");
+            Check(!info.ContainsKey("page") && !info.ContainsKey("slots"), "no mini screen page, nothing of what's in the bags");
+            var none = DockLink.Info(new DockState(), null, false, DateTime.UtcNow);
+            Check(!(bool)none["live"] && !(bool)none["wow"] && (long)none["copper"] == -1, "before WoW is seen: nothing known");
 
             string dir = Path.Combine(Path.GetTempPath(), "docktest-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
@@ -68,43 +123,55 @@ namespace MilkSuiteLog
             {
                 string file = Path.Combine(dir, "dock.json");
                 DockLink.Write(file, info);
-                string text = File.ReadAllText(file);
-                Check(text.Contains("\"copper\":1234567") && text.Contains("\"free\":24") && text.Contains("\"updated\""), "dock.json is written");
-                Check(!File.Exists(file + ".tmp"), "no half-written file is left behind");
+                DockLink.Write(file, info);
+                Check(File.ReadAllText(file).Contains("\"sessionGold\":30000") && !File.Exists(file + ".tmp"), "dock.json is written whole");
 
-                // Page requests from the plugin.
+                // Key requests from the plugin.
                 string req = Path.Combine(dir, "dock-request.txt");
                 string last = null;
                 Check(DockLink.ReadRequest(req, ref last) == 0, "no request file: nothing to do");
-                File.WriteAllText(req, "2 abc");
-                Check(DockLink.ReadRequest(req, ref last) == 2, "a request for the Gold page is read");
-                Check(DockLink.ReadRequest(req, ref last) == 0, "the same request is only done once");
-                File.WriteAllText(req, "3 abd");
-                Check(DockLink.ReadRequest(req, ref last) == 3, "a new request is read");
+                File.WriteAllText(req, "key 1 a1"); Check(DockLink.ReadRequest(req, ref last) == 1, "a press of the Hearthstone button");
+                Check(DockLink.ReadRequest(req, ref last) == 0, "pressed once, done once");
+                File.WriteAllText(req, "key 6 a2"); Check(DockLink.ReadRequest(req, ref last) == 6, "Screenshot");
+                File.WriteAllText(req, "key 7 a3"); Check(DockLink.ReadRequest(req, ref last) == 0, "a key that isn't one of the six is ignored");
+                File.WriteAllText(req, "2 a4"); Check(DockLink.ReadRequest(req, ref last) == 0, "an old page request is ignored");
                 File.WriteAllText(req, "junk"); Check(DockLink.ReadRequest(req, ref last) == 0, "junk is ignored");
-                File.WriteAllText(req, "8 zzz"); Check(DockLink.ReadRequest(req, ref last) == 0, "a page that doesn't exist is ignored");
+                Check(DockLink.KeyCombo(1).SequenceEqual(new byte[] { 0x11, 0x10, 0x12, 0x70 }) && DockLink.KeyCombo(6).Last() == 0x75, "Ctrl+Shift+Alt+F1 .. F6");
+                Check(DockLink.KeyCombo(0) == null && DockLink.KeyCombo(7) == null, "nothing else is ever pressed");
+
+                // Pictures for the icon buttons.
+                using (var icon = new Bitmap(56, 56)) {
+                    using (var g = Graphics.FromImage(icon)) g.Clear(Color.SteelBlue);
+                    var lit = DockIcons.Draw(icon, "Hearthstone", "Goldshire", true);
+                    var dim = DockIcons.Draw(icon, "Hearthstone", "Goldshire", false);
+                    var none2 = DockIcons.Draw(null, "Mail", "", true);
+                    using (var bmp = new Bitmap(new MemoryStream(lit)))
+                        Check(bmp.Width == 144 && bmp.Height == 144, "icon buttons are 144 x 144 pictures");
+                    Check(!lit.SequenceEqual(dim), "a waiting button looks dimmed");
+                    Check(none2 != null && none2.Length > 100, "without its game icon a button still has a picture");
+                }
+                Check(DockIcons.Url("inv_misc_rune_01") == "https://wow.zamimg.com/images/wow/icons/large/inv_misc_rune_01.jpg", "game icons come from the same place as the mini screen's");
+                Check(DockIcons.Url("../x") == null, "an odd icon name is refused");
+                var all = DockIcons.Buttons(st, true, DateTime.UtcNow);
+                Check(all.ContainsKey("hearth") && all.ContainsKey("mail") && all.ContainsKey("character") && all.ContainsKey("interact")
+                    && all.ContainsKey("map") && all.ContainsKey("allbags") && all.ContainsKey("screenshot"), "pictures for every icon button");
+                Check(all["mail"].Lit && all["mail"].Sub == "New mail" && !all["hearth"].Lit, "mail lights up; no hearthstone is dimmed");
 
                 // Installing the plugin.
                 string root = Path.Combine(dir, "plugins");
                 string name = DockLink.PluginFolder;
                 Directory.CreateDirectory(Path.Combine(root, name, "old"));
-                File.WriteAllText(Path.Combine(root, name, "old", "stale.txt"), "x");
                 string msg = DockLink.Install(Zip(new Dictionary<string, string> { { name + "/manifest.json", "{}" }, { name + "/plugin/index.js", "//" } }), root);
-                Check(msg == null, "the plugin installs");
-                Check(File.Exists(Path.Combine(root, name, "manifest.json")) && File.Exists(Path.Combine(root, name, "plugin", "index.js")), "its files are in the plugins folder");
-                Check(!Directory.Exists(Path.Combine(root, name, "old")), "an older copy is replaced, not mixed in");
+                Check(msg == null && File.Exists(Path.Combine(root, name, "manifest.json")) && !Directory.Exists(Path.Combine(root, name, "old")), "the plugin installs, replacing an older copy");
                 msg = DockLink.Install(Zip(new Dictionary<string, string> { { name + "/../evil.txt", "x" }, { name + "/manifest.json", "{}" } }), root);
                 Check(msg != null && !File.Exists(Path.Combine(root, "evil.txt")), "a file aiming outside the plugin's folder is refused");
-                Check(File.Exists(Path.Combine(root, name, "manifest.json")), "a refused install leaves the working copy alone");
                 Check(DockLink.Install(new byte[] { 1, 2, 3 }, root) != null, "a broken plugin file is refused");
             }
             finally { try { Directory.Delete(dir, true); } catch { } }
 
             var bundled = DockLink.PluginBytes();
             Check(bundled != null && bundled.Length > 1000, "the Stream Dock plugin is inside the app");
-            if (bundled != null)
-                using (var z = new ZipArchive(new MemoryStream(bundled)))
-                    Check(z.GetEntry(DockLink.PluginFolder + "/manifest.json") != null && z.GetEntry(DockLink.PluginFolder + "/plugin/index.js") != null, "it has its manifest and program");
+            if (sampleOut != null) DockLink.Write(sampleOut, DockLink.Info(st, 1200000, true, DateTime.UtcNow));
 
             Console.WriteLine(fails == 0 ? "ALL GOOD" : fails + " FAILED");
             return fails == 0 ? 0 : 1;

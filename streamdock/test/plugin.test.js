@@ -16,6 +16,8 @@ function svgOf(msg) {
     assert.ok(url.startsWith('data:image/svg+xml;charset=utf8,'), 'an SVG picture');
     return decodeURIComponent(url.slice(url.indexOf(',') + 1));
 }
+const isSvg = m => m.payload.image.startsWith('data:image/svg+xml');
+const text = m => isSvg(m) ? svgOf(m) : '';
 
 async function start(dir) {
     const wss = new WebSocketServer({ port: 0, host: '127.0.0.1' });
@@ -50,18 +52,24 @@ async function start(dir) {
     };
     const send = m => sock.send(JSON.stringify(m));
     const image = ctx => next(m => m.event === 'setImage' && m.context === ctx).then(svgOf);
+    const raw = ctx => next(m => m.event === 'setImage' && m.context === ctx);
     const stop = () => { child.kill(); wss.close(); };
-    return { got, next, send, image, stop, child };
+    return { got, next, send, image, raw, stop, child };
 }
 
 function writeDock(dir, o) {
-    const d = { live: true, page: 1, copper: 123456789, today: 34567, free: 24, total: 26, updated: new Date().toISOString(), ...o };
+    const d = { live: true, wow: true, keys: true, copper: 123456789, today: 34567, sessionSecs: 3600, sessionGold: 250000, sessionXp: 12000,
+        level: 20, xp: 1000, xpMax: 4000, xpLeft: 3000, rested: 2500, free: 24, total: 26, mail: true, hearth: 0, hearthPlace: 'Goldshire',
+        durability: 13, ms: 61, fps: 60, friends: 3, guild: 7, updated: new Date().toISOString(), ...o };
     fs.writeFileSync(path.join(dir, 'dock.json'), JSON.stringify(d));
 }
 const appear = (action, ctx, controller = 'Keypad', w = 144, h = 144) =>
     ({ event: 'willAppear', action: P + action, context: ctx, device: 'DEV', payload: { settings: {}, controller, width: w, height: h, coordinates: { column: 0, row: 0 } } });
+const keyUp = (action, ctx) => ({ event: 'keyUp', action: P + action, context: ctx, payload: { settings: {}, coordinates: { column: 0, row: 0 } } });
 const readRequest = dir => { try { return fs.readFileSync(path.join(dir, 'dock-request.txt'), 'utf8'); } catch { return ''; } };
 const waitFor = async (fn, ms = 3000) => { const end = Date.now() + ms; while (Date.now() < end) { if (fn()) return true; await new Promise(r => setTimeout(r, 50)); } return false; };
+// A tiny real PNG (1 x 1), as the app's pictures would be.
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
 test('the MilkSuite Stream Dock plugin', async (t) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dock-'));
@@ -74,102 +82,135 @@ test('the MilkSuite Stream Dock plugin', async (t) => {
         assert.strictEqual(m.uuid, 'PLUGINID');
     });
 
-    await t.test('Gold button: gold and today\'s change', async () => {
+    await t.test('Gold: gold, today\'s change and gold per hour', async () => {
         sd.send(appear('gold', 'G1'));
         const svg = await sd.image('G1');
         assert.match(svg, /12,345g/);
         assert.match(svg, /\+3g 45s/);
+        assert.match(svg, /\+25g\/hr/, '25g made in an hour');
         assert.match(svg, /width="144" height="144"/);
-        assert.doesNotMatch(svg, /filter|<style/, 'plain SVG the device can draw');
+        assert.doesNotMatch(svg, /filter|<style|<image/, 'plain SVG the device can draw');
     });
 
-    await t.test('Free bag slots button', async () => {
+    await t.test('XP: to level up, XP per hour, rested', async () => {
+        sd.send(appear('xp', 'X1'));
+        const svg = await sd.image('X1');
+        assert.match(svg, /Level 20/);
+        assert.match(svg, />3,000</);
+        assert.match(svg, /\+12\.0k\/hr/);
+        assert.match(svg, /Rested 2\.5k/);
+    });
+
+    await t.test('Bags, Durability, Latency and Online', async () => {
         sd.send(appear('bags', 'B1'));
-        const svg = await sd.image('B1');
-        assert.match(svg, />24</);
-        assert.match(svg, /of 26/);
+        let svg = await sd.image('B1');
+        assert.match(svg, />24</); assert.match(svg, /of 26/);
+        sd.send(appear('durability', 'D1'));
+        svg = await sd.image('D1');
+        assert.match(svg, />13%</); assert.match(svg, /#ff5a4a/, 'badly worn gear is red');
+        sd.send(appear('net', 'N1'));
+        svg = await sd.image('N1');
+        assert.match(svg, />61 ms</); assert.match(svg, /60 fps/);
+        sd.send(appear('social', 'S1'));
+        svg = await sd.image('S1');
+        assert.match(svg, /Friends 3/); assert.match(svg, /Guild 7/);
     });
 
-    await t.test('Mini screen page on a knob: the strip above it shows the page, turning picks', async () => {
-        sd.send(appear('page', 'K1', 'Knob', 200, 100));
-        let svg = await sd.image('K1');
-        assert.match(svg, /Bags/);
-        assert.match(svg, /width="200" height="100"/);
-        sd.send({ event: 'dialRotate', action: P + 'page', context: 'K1', payload: { ticks: 1, pressed: false, settings: {}, controller: 'Knob' } });
-        svg = await sd.image('K1');
-        assert.match(svg, /Gold/);
-        assert.ok(await waitFor(() => readRequest(dir).startsWith('2 ')), 'asks the app for the Gold page');
-        sd.send({ event: 'dialRotate', action: P + 'page', context: 'K1', payload: { ticks: -2, pressed: false, settings: {}, controller: 'Knob' } });
-        svg = await sd.image('K1');
-        assert.match(svg, /Minimap/, 'turning back past Bags wraps to Minimap');
-        assert.ok(await waitFor(() => readRequest(dir).startsWith('3 ')));
-        sd.send({ event: 'dialUp', action: P + 'page', context: 'K1', payload: { settings: {}, controller: 'Knob' } });
-        assert.match(await sd.image('K1'), /Bags/, 'pressing the knob goes to the next page');
+    await t.test('icon buttons show the app\'s pictures with the real game icons', async () => {
+        fs.mkdirSync(path.join(dir, 'dock-img'), { recursive: true });
+        fs.writeFileSync(path.join(dir, 'dock-img', 'hearth.png'), PNG);
+        sd.send(appear('hearth', 'H1'));
+        const m = await sd.raw('H1');
+        assert.strictEqual(m.payload.image, 'data:image/png;base64,' + PNG.toString('base64'));
+        sd.send(appear('character', 'C1'));
+        const c = await sd.image('C1');
+        assert.match(c, /Character/, 'without the app\'s picture yet, a plain one');
+        fs.writeFileSync(path.join(dir, 'dock-img', 'character.png'), PNG);
+        await sd.next(m => m.event === 'setImage' && m.context === 'C1' && !isSvg(m));
     });
 
-    await t.test('Mini screen page on a button: press for the next page', async () => {
-        sd.send(appear('page', 'P1'));
-        await sd.image('P1');
+    await t.test('pressing a key button asks the app to press its game key', async () => {
+        const keys = { hearth: 1, character: 2, interact: 3, map: 4, allbags: 5, screenshot: 6 };
+        for (const [action, n] of Object.entries(keys)) {
+            const before = readRequest(dir);
+            sd.send(appear(action, 'K' + n));
+            sd.send(keyUp(action, 'K' + n));
+            assert.ok(await waitFor(() => readRequest(dir) !== before && readRequest(dir).startsWith('key ' + n + ' ')), action + ' asks for key ' + n);
+        }
         const before = readRequest(dir);
-        sd.send({ event: 'keyUp', action: P + 'page', context: 'P1', payload: { settings: {}, coordinates: { column: 1, row: 0 } } });
-        await sd.image('P1');
-        assert.ok(await waitFor(() => readRequest(dir) !== before && /^[123] /.test(readRequest(dir))));
+        sd.send(keyUp('gold', 'G1'));
+        sd.send(keyUp('mail', 'M1'));
+        await new Promise(r => setTimeout(r, 300));
+        assert.strictEqual(readRequest(dir), before, 'info buttons press nothing');
     });
 
-    await t.test('pressing Gold shows Gold on the mini screen, Bags shows Bags', async () => {
-        sd.send({ event: 'keyUp', action: P + 'gold', context: 'G1', payload: { settings: {} } });
-        assert.ok(await waitFor(() => readRequest(dir).startsWith('2 ')));
-        sd.send({ event: 'keyUp', action: P + 'bags', context: 'B1', payload: { settings: {} } });
-        assert.ok(await waitFor(() => readRequest(dir).startsWith('1 ')));
+    await t.test('Mail: lit with new mail', async () => {
+        sd.send(appear('mail', 'M1'));
+        assert.match(await sd.image('M1'), /New mail/);
+        writeDock(dir, { mail: false });
+        await sd.next(m => m.event === 'setImage' && m.context === 'M1' && /No mail/.test(text(m)));
     });
 
     await t.test('updates by itself when the game changes', async () => {
-        writeDock(dir, { free: 3, total: 26, copper: 5000, today: -120000 });
-        const svg = await sd.next(m => m.event === 'setImage' && m.context === 'B1' && />3</.test(svgOf(m))).then(svgOf);
+        writeDock(dir, { free: 3, total: 26, copper: 5000, today: -120000, sessionGold: -50000 });
+        const svg = await sd.next(m => m.event === 'setImage' && m.context === 'B1' && />3</.test(text(m))).then(svgOf);
         assert.match(svg, /#ff5a4a/, 'nearly full bags turn red');
-        const g = await sd.next(m => m.event === 'setImage' && m.context === 'G1' && /50s/.test(svgOf(m))).then(svgOf);
+        const g = await sd.next(m => m.event === 'setImage' && m.context === 'G1' && /50s/.test(text(m))).then(svgOf);
         assert.match(g, /-12g/);
+        assert.match(g, /-5g\/hr/);
     });
 
-    await t.test('the game page button\'s choice shows on the Stream Dock', async () => {
-        writeDock(dir, { page: 3 });
-        await sd.next(m => m.event === 'setImage' && m.context === 'P1' && /Minimap/.test(svgOf(m)));
+    await t.test('per hour waits for two minutes of play; max level, no hearthstone, nothing to repair', async () => {
+        writeDock(dir, { sessionSecs: 60, xpMax: 0, xp: 0, xpLeft: 0, durability: null });
+        const g = await sd.next(m => m.event === 'setImage' && m.context === 'G1' && !/\/hr/.test(text(m)) && /12,345g/.test(text(m))).then(svgOf);
+        assert.doesNotMatch(g, /\/hr/);
+        await sd.next(m => m.event === 'setImage' && m.context === 'X1' && /Max level/.test(text(m)));
+        await sd.next(m => m.event === 'setImage' && m.context === 'D1' && /No wear/.test(text(m)));
     });
 
     await t.test('WoW not seen, or the app closed, is said plainly', async () => {
         writeDock(dir, { live: false, wow: true });
-        await sd.next(m => m.event === 'setImage' && m.context === 'G1' && /No dots seen/.test(svgOf(m)) && /milk screen/.test(svgOf(m)));
+        await sd.next(m => m.event === 'setImage' && m.context === 'G1' && /No dots seen/.test(text(m)) && /milk dock/.test(text(m)));
         writeDock(dir, { live: false, wow: false });
-        await sd.next(m => m.event === 'setImage' && m.context === 'G1' && /WoW not seen/.test(svgOf(m)));
+        await sd.next(m => m.event === 'setImage' && m.context === 'G1' && /WoW not seen/.test(text(m)));
         writeDock(dir, { updated: new Date(Date.now() - 60000).toISOString() });
-        await sd.next(m => m.event === 'setImage' && m.context === 'B1' && /Open MilkSuite/.test(svgOf(m)));
-        fs.rmSync(path.join(dir, 'dock.json'));
-        writeDock(dir, {}); fs.writeFileSync(path.join(dir, 'dock.json'), '{not json');
+        await sd.next(m => m.event === 'setImage' && m.context === 'B1' && /Open MilkSuite/.test(text(m)));
+        await sd.next(m => m.event === 'setImage' && m.context === 'H1' && /Open MilkSuite/.test(text(m)), 3000);
+        fs.writeFileSync(path.join(dir, 'dock.json'), '{not json');
         await new Promise(r => setTimeout(r, 800));
         assert.strictEqual(sd.child.exitCode, null, 'a broken file doesn\'t stop the plugin');
     });
 
     await t.test('removing a button and odd events don\'t stop it', async () => {
         sd.send({ event: 'willDisappear', action: P + 'gold', context: 'G1', payload: { settings: {} } });
-        sd.send({ event: 'touchTap', action: P + 'page', context: 'K1', payload: { controller: 'Knob', tapPos: [10, 10], hold: false } });
+        sd.send({ event: 'touchTap', action: P + 'xp', context: 'X1', payload: { controller: 'Knob', tapPos: [10, 10], hold: false } });
+        sd.send({ event: 'dialRotate', action: P + 'gold', context: 'G1', payload: { ticks: 3 } });
         sd.send({ event: 'deviceDidConnect', device: 'DEV' });
         sd.send({ event: 'keyUp', action: P + 'nothing', context: 'X', payload: {} });
+        sd.send(appear('page', 'OLD'));
         await new Promise(r => setTimeout(r, 500));
         assert.strictEqual(sd.child.exitCode, null);
     });
 });
 
-// With DOCK_SAMPLE set to a dock.json the app itself wrote (MilkSuiteLog.exe --docktest <file>),
+// With DOCK_SAMPLE set to a dock.json the app itself wrote (MilkSuiteLog.exe --docktest <strip> <file>),
 // the plugin reads it as the app means it.
 test('reads the file the app writes', { skip: !process.env.DOCK_SAMPLE }, async (t) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dock-'));
-    fs.copyFileSync(process.env.DOCK_SAMPLE, path.join(dir, 'dock.json'));
+    const d = JSON.parse(fs.readFileSync(process.env.DOCK_SAMPLE, 'utf8'));
+    d.updated = new Date().toISOString();   // the app wrote it a moment ago
+    fs.writeFileSync(path.join(dir, 'dock.json'), JSON.stringify(d));
     const sd = await start(dir);
     t.after(() => { sd.stop(); fs.rmSync(dir, { recursive: true, force: true }); });
     sd.send(appear('gold', 'G'));
     const g = await sd.image('G');
-    assert.match(g, />123g</);
-    assert.match(g, /\+3g 45s/);
+    assert.match(g, />5g 0s</);
+    assert.match(g, /\+3g\/hr/);
+    sd.send(appear('xp', 'X'));
+    const x = await sd.image('X');
+    assert.match(x, /Level 20/); assert.match(x, />3,000</); assert.match(x, /\+10\.0k\/hr/);
     sd.send(appear('bags', 'B'));
-    assert.match(await sd.image('B'), />24</);
+    assert.match(await sd.image('B'), />22</);
+    sd.send(appear('net', 'N'));
+    assert.match(await sd.image('N'), />61 ms</);
 });

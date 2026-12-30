@@ -14,7 +14,8 @@ namespace MilkSuiteLog
         public sealed class Frame { public bool Ok; public int Seq; public byte[] Payload; public int Block; public int X, Y; }
         public sealed class Record { public int Type, Page, Bag, Slot, Slots, ItemId, Count, Quality; public long Copper; }
 
-        static readonly int[] Sync = { 51, 12, 60, 3 };
+        public static readonly int[] MiniSync = { 51, 12, 60, 3 };   // Mini Screen's strip
+        public static readonly int[] DockSync = { 15, 48, 12, 51 };  // Stream Dock's strip
         public const int Capacity = 136;
 
         static int Level(int v, out bool clean)
@@ -33,7 +34,8 @@ namespace MilkSuiteLog
         }
 
         /// <summary>Finds and reads the strip anywhere in these pixels (0xAARRGGBB, row by row).</summary>
-        public static Frame Decode(int[] px, int w, int h)
+        public static Frame Decode(int[] px, int w, int h) { return Decode(px, w, h, MiniSync); }
+        public static Frame Decode(int[] px, int w, int h, int[] Sync)
         {
             for (int block = 3; block <= 5; block++)
             {

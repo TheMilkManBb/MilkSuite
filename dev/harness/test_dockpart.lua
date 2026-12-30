@@ -116,8 +116,23 @@ local function Parse(bytes)
     return r
 end
 local function Now() Tick(1.1); local seq, bytes, ok = Decode(Blocks()); return Parse(bytes), ok, seq end
-local r, ok = Now()
+local r, ok, seq0 = Now()
 check(ok and not r.bad, "a whole, readable frame")
+-- The sample the app's test reads (seq, payload as hex, the 4 rows of block levels).
+if arg[3] then
+    local f = assert(io.open(arg[3], "w"))
+    local _, bytes = Decode(Blocks())
+    local hex = {}
+    for _, x in ipairs(bytes) do hex[#hex + 1] = string.format("%02x", x) end
+    f:write(seq0, "\n", table.concat(hex), "\n")
+    local bl = Blocks()
+    for row = 0, 3 do
+        local line = {}
+        for col = 1, 48 do local c = bl[row * 48 + col]; line[#line + 1] = c[1] .. c[2] .. c[3] end
+        f:write(table.concat(line, " "), "\n")
+    end
+    f:close()
+end
 check(r.gold == 50000, "gold")
 check(r.free == 22 and r.total == 26, "free and total bag slots (not what's in them)")
 check(r.level == 20 and r.xp == 1000 and r.max == 4000 and r.rested == 2500, "level, XP, XP to level and rested XP")
@@ -194,5 +209,11 @@ check(Seq() ~= s2, "a change shows within a third of a second")
 local saved = MilkSuite_DockDB
 check(type(saved.sessions) == "table" and next(saved.sessions) ~= nil, "the session is kept for a /reload")
 
+-- At the top level there's nothing left to go.
+function GetMaxPlayerLevel() return 60 end
+LEVEL, XP, XPMAX = 60, 0, 494000
+Tick(1.1)
+r = Now()
+check(r.level == 60 and r.max == 0 and r.xp == 0, "at max level: no XP to go")
 out(fails == 0 and "ALL GOOD" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)

@@ -5,8 +5,9 @@ using System.Windows.Forms;
 
 namespace MilkSuiteLog
 {
-    // The Stream Dock (VSDinside / MiraBox N4): shares gold, free bag slots and the mini
-    // screen's page with the MilkSuite plugin in VSD Craft, and takes page picks back.
+    // The Stream Dock (VSDinside / MiraBox N4): shares what the game's Stream Dock part sends
+    // (gold, XP, mail and more) with the MilkSuite plugin in VSD Craft, draws its icon buttons,
+    // and presses the game keys its buttons ask for, only while WoW is in front.
     public sealed partial class MainForm
     {
         Timer dockTimer;
@@ -50,12 +51,13 @@ namespace MilkSuiteLog
         void DockTick()
         {
             if (miniReader == null) return;
-            int page = DockLink.ReadRequest(DockRequestFile, ref dockLastRequest);
-            if (page > 0) miniReader.SetPage(page);
-            if (page == 0 && ++dockTicks % 4 != 0) return;   // otherwise once a second
+            int key = DockLink.ReadRequest(DockRequestFile, ref dockLastRequest);
+            if (key > 0) DockLink.Press(key, miniReader.WowWindow);
+            if (key == 0 && ++dockTicks % 4 != 0) return;   // otherwise once a second
             var now = DateTime.Now;
+            var st = miniReader.Dock;
             long copper;
-            lock (miniReader.State.Lock) copper = miniReader.State.Copper;
+            lock (st.Lock) copper = st.Copper;
             if (copper >= 0 && (now - dockGoldRead).TotalSeconds >= 60)
             {
                 dockGoldRead = now;
@@ -67,7 +69,8 @@ namespace MilkSuiteLog
                 }
                 catch { dockDayStart = null; }
             }
-            DockLink.Write(DockFile, DockLink.Info(miniReader.State, dockDayStart, DateTime.UtcNow, miniReader.WowFound));
+            DockLink.Write(DockFile, DockLink.Info(st, dockDayStart, miniReader.WowFound, DateTime.UtcNow));
+            try { DockIcons.WriteAll(Embedded.Root, st, miniReader.WowFound); } catch { }
         }
 
         Dictionary<string, object> DockInfo()
@@ -86,7 +89,18 @@ namespace MilkSuiteLog
             settings.Save(settingsFile);
             dockNote = "";
             if (settings.DockOn) StartDock(); else StopDock();
-            WebMini();
+            WebDock();
+        }
+
+        bool dockLiveShown, dockWowShown;
+        void WebDock()
+        {
+            var info = DockInfo();
+            dockLiveShown = miniReader != null && settings.DockOn && miniReader.Dock.Live;
+            dockWowShown = miniReader != null && miniReader.WowFound;
+            info["live"] = dockLiveShown;
+            info["wow"] = dockWowShown;
+            WebPost("dock", info);
         }
 
         void DockInstall()
@@ -102,7 +116,7 @@ namespace MilkSuiteLog
                 dockNote = err ?? "Installed. Close and reopen VSD Craft to see MilkSuite in its list.";
                 if (err == null && !settings.DockOn) { settings.DockOn = true; settings.Save(settingsFile); StartDock(); }
             }
-            WebMini();
+            WebDock();
         }
     }
 }

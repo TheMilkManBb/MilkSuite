@@ -1,0 +1,150 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Drawing.Text;
+using System.IO;
+using System.Net;
+using System.Text.RegularExpressions;
+using System.Threading;
+
+namespace MilkSuiteLog
+{
+    /// <summary>
+    /// The Stream Dock's icon buttons (Hearthstone, Mail and the game keys) as 144 x 144 PNGs: the real
+    /// game icon, fetched once from Wowhead's icon pictures and kept in dock-icons\, with a label and a
+    /// line under it. The plugin shows them as they are (the N4 can't put a picture inside a drawn button).
+    /// </summary>
+    static class DockIcons
+    {
+        public sealed class Face { public string Icon, Label, Sub; public bool Lit; public string Sig { get { return Icon + "|" + Label + "|" + Sub + "|" + Lit; } } }
+
+        public static string Url(string icon)
+        {
+            if (icon == null || !Regex.IsMatch(icon, "^[a-z0-9_]+$")) return null;
+            return "https://wow.zamimg.com/images/wow/icons/large/" + icon + ".jpg";
+        }
+
+        static string Time(int s) { return s >= 3600 ? (s / 3600) + "h " + (s % 3600 / 60) + "m" : s >= 60 ? (s / 60) + "m" : s + "s"; }
+
+        /// <summary>What each icon button shows now.</summary>
+        public static Dictionary<string, Face> Buttons(DockState st, bool wowFound, DateTime nowUtc)
+        {
+            bool live, keys, mail; int? hearth; string place;
+            lock (st.Lock) { live = st.Live; keys = st.KeysReady; mail = st.Mail; hearth = st.Hearth; place = st.HearthPlace ?? ""; }
+            string wait = !wowFound ? "WoW not seen" : !live ? "No dots seen" : !keys ? "After combat" : null;
+            Func<string, string, string, Face> key = (icon, label, ready) =>
+                new Face { Icon = icon, Label = label, Sub = wait ?? ready, Lit = wait == null };
+            var d = new Dictionary<string, Face>();
+            var h = key("inv_misc_rune_01", "Hearthstone", place);
+            if (wait == null && hearth == null) { h.Sub = "Not in bags"; h.Lit = false; }
+            else if (wait == null && hearth > 0) { h.Sub = Time(hearth.Value); h.Lit = false; }
+            d["hearth"] = h;
+            d["mail"] = new Face { Icon = "inv_letter_15", Label = "Mail", Sub = !live ? (wait ?? "") : mail ? "New mail" : "No mail", Lit = live && mail };
+            d["character"] = key("inv_misc_head_human_01", "Character", "Open");
+            d["interact"] = key("inv_gauntlets_04", "Interact", "Target");
+            d["map"] = key("inv_misc_map_01", "World map", "Open");
+            d["allbags"] = key("inv_misc_bag_08", "Bags", "Open all");
+            d["screenshot"] = key("inv_misc_spyglass_03", "Screenshot", "Take one");
+            return d;
+        }
+
+        /// <summary>A 144 x 144 PNG: the icon (or a plain square), dimmed when not ready, with a label and a line.</summary>
+        public static byte[] Draw(Image icon, string label, string sub, bool lit)
+        {
+            using (var bmp = new Bitmap(144, 144, PixelFormat.Format32bppArgb))
+            {
+                using (var g = Graphics.FromImage(bmp))
+                {
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                    g.Clear(Color.FromArgb(20, 17, 13));
+                    var box = new Rectangle(28, 8, 88, 88);
+                    if (icon != null)
+                    {
+                        if (lit) g.DrawImage(icon, box);
+                        else
+                        {
+                            var cm = new ColorMatrix(new[] {
+                                new float[] { .2f, .2f, .2f, 0, 0 }, new float[] { .4f, .4f, .4f, 0, 0 }, new float[] { .1f, .1f, .1f, 0, 0 },
+                                new float[] { 0, 0, 0, 1, 0 }, new float[] { 0, 0, 0, 0, 1 } });
+                            using (var ia = new ImageAttributes()) { ia.SetColorMatrix(cm); g.DrawImage(icon, box, 0, 0, icon.Width, icon.Height, GraphicsUnit.Pixel, ia); }
+                        }
+                    }
+                    else using (var b = new SolidBrush(lit ? Color.FromArgb(70, 60, 40) : Color.FromArgb(40, 36, 30))) g.FillRectangle(b, box);
+                    using (var pen = new Pen(lit ? Color.FromArgb(255, 209, 0) : Color.FromArgb(90, 80, 64), 3)) g.DrawRectangle(pen, box);
+                    var center = new StringFormat { Alignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
+                    using (var f1 = new Font("Arial", 15, FontStyle.Bold, GraphicsUnit.Pixel))
+                    using (var f2 = new Font("Arial", 14, FontStyle.Regular, GraphicsUnit.Pixel))
+                    using (var c1 = new SolidBrush(lit ? Color.FromArgb(255, 209, 0) : Color.FromArgb(184, 168, 136)))
+                    using (var c2 = new SolidBrush(Color.FromArgb(220, 210, 190)))
+                    {
+                        g.DrawString(label ?? "", f1, c1, new RectangleF(2, 100, 140, 20), center);
+                        g.DrawString(sub ?? "", f2, c2, new RectangleF(2, 121, 140, 20), center);
+                    }
+                }
+                using (var ms = new MemoryStream()) { bmp.Save(ms, ImageFormat.Png); return ms.ToArray(); }
+            }
+        }
+
+        // ---- Fetching and keeping the game icons, and writing the pictures for the plugin.
+        static readonly Dictionary<string, DateTime> tried = new Dictionary<string, DateTime>();
+        static readonly Dictionary<string, string> written = new Dictionary<string, string>();
+
+        static Image Load(string dir, string icon)
+        {
+            string file = Path.Combine(dir, icon + ".jpg");
+            try
+            {
+                if (File.Exists(file)) using (var s = new MemoryStream(File.ReadAllBytes(file))) return new Bitmap(Image.FromStream(s));
+            }
+            catch { }
+            lock (tried)
+            {
+                DateTime t;
+                if (tried.TryGetValue(icon, out t) && (DateTime.UtcNow - t).TotalMinutes < 10) return null;
+                tried[icon] = DateTime.UtcNow;
+            }
+            string url = Url(icon);
+            if (url != null)
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    try
+                    {
+                        using (var wc = new WebClient())
+                        {
+                            var bytes = wc.DownloadData(url);
+                            if (bytes.Length > 200 && bytes.Length < 200000) { Directory.CreateDirectory(dir); File.WriteAllBytes(file, bytes); lock (written) written.Clear(); }
+                        }
+                    }
+                    catch { }
+                });
+            return null;
+        }
+
+        /// <summary>Writes dock-img\&lt;button&gt;.png for each icon button whose look changed.</summary>
+        public static void WriteAll(string root, DockState st, bool wowFound)
+        {
+            string icons = Path.Combine(root, "dock-icons"), imgs = Path.Combine(root, "dock-img");
+            Directory.CreateDirectory(imgs);
+            foreach (var kv in Buttons(st, wowFound, DateTime.UtcNow))
+            {
+                string sig = kv.Value.Sig + (File.Exists(Path.Combine(icons, kv.Value.Icon + ".jpg")) ? "+" : "-"), had;
+                lock (written) if (written.TryGetValue(kv.Key, out had) && had == sig) continue;
+                var img = Load(icons, kv.Value.Icon);
+                try
+                {
+                    var png = Draw(img, kv.Value.Label, kv.Value.Sub, kv.Value.Lit);
+                    string file = Path.Combine(imgs, kv.Key + ".png"), tmp = file + ".tmp";
+                    File.WriteAllBytes(tmp, png);
+                    if (File.Exists(file)) File.Replace(tmp, file, null); else File.Move(tmp, file);
+                    lock (written) written[kv.Key] = sig;
+                }
+                catch { }
+                finally { if (img != null) img.Dispose(); }
+            }
+        }
+    }
+}

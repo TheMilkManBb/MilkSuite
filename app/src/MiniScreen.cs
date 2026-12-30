@@ -18,7 +18,7 @@ namespace MilkSuiteLog
     {
         public sealed class SlotItem { public int Id, Count, Quality; }
         public int Page = 1;
-        int gamePage;   // the page the game last sent; the Stream Dock can show another until the game's changes
+        int gamePage;   // the page the game last sent
         public long Copper = -1;
         public Dictionary<int, int> BagSlots = new Dictionary<int, int>();
         public Dictionary<int, int> BagItem = new Dictionary<int, int>();
@@ -75,22 +75,6 @@ namespace MilkSuiteLog
                 }
             }
             return changed;
-        }
-
-        /// <summary>The Stream Dock picked a page (1 bags, 2 gold, 3 minimap); true if it changed.</summary>
-        public bool SetPage(int page)
-        {
-            lock (Lock)
-            {
-                if (page < 1 || page > 3 || page == Page) return false;
-                Page = page; return true;
-            }
-        }
-
-        /// <summary>Free and total bag slots.</summary>
-        public void SlotCounts(out int free, out int total)
-        {
-            lock (Lock) { total = BagSlots.Values.Sum(); free = Math.Max(0, total - Slots.Count); }
         }
 
         public void Seen(DateTime now) { lock (Lock) { LastSeen = now; Live = true; } }
@@ -191,15 +175,20 @@ namespace MilkSuiteLog
         /// <summary>True while the WoW window is found (whether or not the strip is).</summary>
         public bool WowFound { get; private set; }
 
-        public const int CornerW = 260, CornerH = 40;
+        public const int CornerW = 260, CornerH = 48;   // room for both strips in one corner
         public readonly MiniState State;
+        public readonly DockState Dock = new DockState();
+        /// <summary>Copy the minimap (only while the mini screen window shows it).</summary>
+        public volatile bool MapWanted;
+        /// <summary>WoW's window, while found.</summary>
+        public IntPtr WowWindow { get { return WowFound ? wow : IntPtr.Zero; } }
         readonly string statePath;
         public event Action Changed;
         /// <summary>The minimap's box in the WoW window's client area, as fractions (left, top, width, height); null = top right default.</summary>
         public RectangleF? MapBox;
         public event Action<byte[]> MapImage;
         System.Threading.Timer timer;
-        int busy, lastSeq = -1, cornerFirst;
+        int busy, lastSeq = -1, lastDockSeq = -1, cornerFirst;
         IntPtr wow; DateTime wowChecked, lastRaise, lastSaved, lastMap;
         bool pending, unsaved;
         public Rectangle Client { get; private set; }
@@ -210,9 +199,6 @@ namespace MilkSuiteLog
             this.statePath = statePath;
             State = load ? MiniState.Load(statePath) : new MiniState();
         }
-
-        /// <summary>The Stream Dock picked a page.</summary>
-        public void SetPage(int page) { if (State.SetPage(page)) pending = true; }
 
         public void Start() { if (timer == null) timer = new System.Threading.Timer(_ => Tick(), null, 0, 100); }
         public void Stop()
@@ -267,20 +253,22 @@ namespace MilkSuiteLog
             }
         }
 
-        MiniStrip.Frame Look(Rectangle client)
+        /// <summary>Looks in the four corners for the mini screen's strip and the Stream Dock's.</summary>
+        void Look(Rectangle client, out MiniStrip.Frame mini, out MiniStrip.Frame dock)
         {
+            mini = null; dock = null;
             int w = Math.Min(CornerW, client.Width), h = Math.Min(CornerH, client.Height);
-            if (w < 150 || h < 12) return null;
+            if (w < 150 || h < 12) return;
             var corners = new[] {
                 new Rectangle(client.Left, client.Top, w, h), new Rectangle(client.Right - w, client.Top, w, h),
                 new Rectangle(client.Left, client.Bottom - h, w, h), new Rectangle(client.Right - w, client.Bottom - h, w, h) };
-            for (int k = 0; k < 4; k++)
+            for (int k = 0; k < 4 && (mini == null || dock == null); k++)
             {
                 int i = (cornerFirst + k) % 4;
-                var f = MiniStrip.Decode(Grab(corners[i]), w, h);
-                if (f.Ok) { cornerFirst = i; return f; }
+                var px = Grab(corners[i]);
+                if (mini == null) { var f = MiniStrip.Decode(px, w, h); if (f.Ok) { mini = f; cornerFirst = i; } }
+                if (dock == null) { var f = MiniStrip.Decode(px, w, h, MiniStrip.DockSync); if (f.Ok) dock = f; }
             }
-            return null;
         }
 
         void Tick()
@@ -289,7 +277,7 @@ namespace MilkSuiteLog
             try
             {
                 var now = DateTime.Now;
-                MiniStrip.Frame f = null;
+                MiniStrip.Frame f = null, d = null;
                 IntPtr h = FindWow();
                 bool found = h != IntPtr.Zero && !IsIconic(h);
                 if (found != WowFound) { WowFound = found; pending = true; }
@@ -299,7 +287,7 @@ namespace MilkSuiteLog
                     if (GetClientRect(h, out r) && ClientToScreen(h, ref p))
                     {
                         Client = new Rectangle(p.X, p.Y, r.Right - r.Left, r.Bottom - r.Top);
-                        try { f = Look(Client); } catch { f = null; }
+                        try { Look(Client, out f, out d); } catch { f = null; d = null; }
                     }
                 }
                 if (f != null)
@@ -314,6 +302,14 @@ namespace MilkSuiteLog
                     }
                 }
                 else if (State.CheckLive(now)) pending = true;
+                if (d != null)
+                {
+                    bool was = Dock.Live;
+                    Dock.Seen(now);
+                    if (!was) pending = true;
+                    if (d.Seq != lastDockSeq) { lastDockSeq = d.Seq; if (Dock.Apply(d.Payload)) pending = true; }
+                }
+                else if (Dock.CheckLive(now)) pending = true;
 
                 if (pending && (now - lastRaise).TotalMilliseconds >= 200)
                 {
@@ -321,7 +317,7 @@ namespace MilkSuiteLog
                     var c = Changed; if (c != null) c();
                 }
                 if (unsaved && (now - lastSaved).TotalSeconds >= 10) { lastSaved = now; unsaved = false; State.Save(statePath); }
-                if (State.Page == 3 && f != null && (now - lastMap).TotalMilliseconds >= 250) { lastMap = now; GrabMap(); }
+                if (MapWanted && State.Page == 3 && f != null && (now - lastMap).TotalMilliseconds >= 250) { lastMap = now; GrabMap(); }
             }
             catch { }
             finally { Interlocked.Exchange(ref busy, 0); }
