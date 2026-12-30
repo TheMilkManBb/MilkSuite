@@ -1,0 +1,12 @@
+{
+  "name": "milksuite-streamdock",
+  "private": true,
+  "version": "2.5.8.1",
+  "description": "Builds and tests the MilkSuite Stream Dock plugin (VSDinside / MiraBox N4).",
+  "scripts": {
+    "test": "node --test test/plugin.test.js",
+    "build": "node build.js"
+  },
+  "dependencies": { "ws": "^8.18.0" },
+  "devDependencies": { "@vercel/ncc": "^0.38.3", "fflate": "^0.8.2" }
+}

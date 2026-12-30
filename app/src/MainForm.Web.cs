@@ -298,6 +298,8 @@ namespace MilkSuiteLog
                 case "miniSet": MiniSet(m); break;
                 case "miniIdentify": MiniIdentify(); break;
                 case "miniShot": MiniShot(); break;
+                case "dockSet": DockSet(m); break;
+                case "dockInstall": DockInstall(); break;
                 case "applyParts": ApplyParts(WebUi.List(m, "skipped")); break;
                 case "filter": int fv = WebUi.Int(m, "value"); if (fv >= 0 && fv < filter.Items.Count) filter.SelectedIndex = fv; break;
                 case "search": search.Text = WebUi.Str(m, "value") ?? ""; break;

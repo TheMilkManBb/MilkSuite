@@ -41,7 +41,7 @@ namespace MilkSuiteLog
             try
             {
                 var v = FileVersionInfo.GetVersionInfo(exe);
-                return v.FileMajorPart + "." + v.FileMinorPart + "." + v.FileBuildPart;
+                return v.FileMajorPart + "." + v.FileMinorPart + "." + v.FileBuildPart + (v.FilePrivatePart > 0 ? "." + v.FilePrivatePart : "");
             }
             catch { return null; }
         }

@@ -4,6 +4,20 @@ From 2.0.0 the addons and the MilkSuite Log app share one version number and com
 Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
 
+## 2.5.8.1
+
+- **New: MilkSuite on the Stream Dock (VSDinside / MiraBox N4).** A plugin for VSD Craft with three buttons
+  you can put on a key or a knob:
+  - **Gold:** your gold now and today's change (green up, red down). Press it to show Gold on the mini screen.
+  - **Free bag slots:** how many are free, of how many; it turns red at 5 or fewer. Press it to show Bags.
+  - **Mini screen page:** on a key, press for the next page; on a knob, turn to pick Bags, Gold or Minimap and
+    press for the next.
+  - Set up: in the MilkSuite Log app's **Mini screen** page, click **Install the plugin in VSD Craft**, then close
+    and reopen VSD Craft and drag the MilkSuite buttons onto your keys or knobs. Mini Screen must be on in WoW
+    (/milk screen); the small monitor doesn't have to be.
+  - The buttons say **WoW not seen** or **Open MilkSuite Log** when there's nothing to show. Only gold, free
+    slots and the page are shared with the plugin, never what's in your bags.
+
 ## 2.5.8
 
 - **New part: Mini Screen.** Puts your bags, gold or minimap on a small second monitor, live while you play.

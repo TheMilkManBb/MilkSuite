@@ -385,7 +385,14 @@ function renderMini(msg) {
   });
   $("#miniStatus").textContent = !msg.on ? "Off." : msg.live ? "Live: reading the strip from WoW." : "Not live: the strip isn't showing in WoW right now.";
   $("#miniMapNote").textContent = msg.map ? "Using the place you chose." : "Using the usual place (top right).";
+  const dock = msg.dock || {};
+  $("#dockOn").checked = !!dock.on;
+  $("#dockInstall").textContent = dock.installed ? "Reinstall the plugin" : "Install the plugin in VSD Craft";
+  $("#dockStatus").textContent = dock.note || (!dock.craft ? "VSD Craft isn't installed on this PC (or hasn't been opened yet)."
+    : !dock.installed ? "The plugin isn't installed yet." : dock.on ? "Sharing gold, free bag slots and the page." : "Installed. Turn on sharing to use it.");
 }
+$("#dockOn").addEventListener("change", () => send("dockSet", { on: $("#dockOn").checked }));
+$("#dockInstall").addEventListener("click", () => send("dockInstall"));
 $("#miniOn").addEventListener("change", () => send("miniSet", { on: $("#miniOn").checked, screen: mini.screen }));
 $("#miniIdentify").addEventListener("click", () => send("miniIdentify"));
 $("#miniMapAdjust").addEventListener("click", () => send("miniShot"));
@@ -428,7 +435,7 @@ $("#miniMapSave").addEventListener("click", () => { if (shotBox) send("miniSet",
 // ------------------------------------------------------------ preview in a plain browser
 function demoHandle(m) {
   if (m.cmd === "ready") {
-    onMessage({ type: "init", version: "2.5.8", filter: 0, notify: true });
+    onMessage({ type: "init", version: "2.5.8.1", filter: 0, notify: true });
     onMessage({ type: "watch", text: "Watching WoW Forever (_forever_), 2 accounts" });
     onMessage({ type: "status", text: "Collected 3 new lines at 18:42." });
     onMessage({ type: "counts", text: "214 lines  |  2 errors" });
@@ -450,7 +457,7 @@ function demoHandle(m) {
       ["MilkSuite_Finder", "Finder", "Search every item in the game, with real tooltips.", 0],
       ["MilkSuite_Emotes", "Emote bar", "A small button with your favourite emotes, as a bar or a wheel.", 1]];
     onMessage({ type: "parts", canInstall: true, list: L.map(([folder, name, about, on], i) => ({ folder, name, about, on: !!on, core: i === 0, installedIn: on ? ["_forever_"] : [] })) });
-    onMessage({ type: "installs", text: "WoW Forever (_forever_): MilkSuite 2.2.0", bundled: "2.5.8", app: "2.5.8", installed: false });
+    onMessage({ type: "installs", text: "WoW Forever (_forever_): MilkSuite 2.2.0", bundled: "2.5.8.1", app: "2.5.8.1", installed: false });
     onMessage({ type: "data", text: "Last backup: today 18:30 (12 tables, 4,812 records)\n21 backups kept" });
   }
   // the Games tab in a plain browser: serve the repository root and open /app/ui/index.html#games
@@ -460,10 +467,11 @@ function demoHandle(m) {
       files: [{ key: "C:\\WoW\\WTF\\Account\\DEMO\\SavedVariables\\MilkSuite.lua",
         text: 'MilkSuiteDB = {\n\t["version"] = 3,\n}\nMilkSuite_ArcadeDB = {\n\t["scores"] = {\n\t\t["murloc"] = {\n\t\t\t{\n\t\t\t\t["s"] = 7000,\n\t\t\t\t["who"] = "Milkman-Realm",\n\t\t\t\t["d"] = "2026-12-20",\n\t\t\t}, -- [1]\n\t\t},\n\t},\n}\n' }] });
   }
-  if (m.cmd && (m.cmd.startsWith("games") || m.cmd.startsWith("mini")) && window.demoLog) window.demoLog.push(m);
+  if (m.cmd && (m.cmd.startsWith("games") || m.cmd.startsWith("mini") || m.cmd.startsWith("dock")) && window.demoLog) window.demoLog.push(m);
   if (m.cmd === "page" && m.name === "mini")
     onMessage({ type: "mini", on: true, live: true, screen: "\\\\.\\DISPLAY2", map: null,
-      screens: [{ name: "\\\\.\\DISPLAY1", w: 2560, h: 1440, primary: true }, { name: "\\\\.\\DISPLAY2", w: 800, h: 480, primary: false }] });
+      screens: [{ name: "\\\\.\\DISPLAY1", w: 2560, h: 1440, primary: true }, { name: "\\\\.\\DISPLAY2", w: 800, h: 480, primary: false }],
+      dock: { on: false, installed: false, craft: true, note: "" } });
   if (m.cmd === "miniShot") {
     const c = document.createElement("canvas"); c.width = 640; c.height = 360;
     const g = c.getContext("2d"); const gr = g.createLinearGradient(0, 0, 640, 360);

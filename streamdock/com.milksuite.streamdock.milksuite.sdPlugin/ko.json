@@ -1,0 +1,9 @@
+{
+  "Name": "MilkSuite",
+  "Description": "Your WoW gold, free bag slots and the mini screen's page, from the MilkSuite Log app.",
+  "Category": "MilkSuite",
+  "com.milksuite.streamdock.milksuite.gold": { "Name": "Gold", "Tooltip": "Your gold and today's change. Press: show Gold on the mini screen" },
+  "com.milksuite.streamdock.milksuite.bags": { "Name": "Free bag slots", "Tooltip": "How many bag slots are free. Press: show Bags on the mini screen" },
+  "com.milksuite.streamdock.milksuite.page": { "Name": "Mini screen page", "Tooltip": "Switches the mini screen between Bags, Gold and Minimap. Button: press for the next page. Knob: turn to pick, press for the next" },
+  "Localization": {}
+}

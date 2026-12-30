@@ -7,7 +7,7 @@
     <RootNamespace>MilkSuiteLog</RootNamespace>
     <ApplicationIcon>..\assets\hearthstone.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>2.5.8</Version>
+    <Version>2.5.8.1</Version>
     <Product>MilkSuite Log</Product>
     <Company>MilkMan</Company>
     <Description>Collects the MilkSuite addon's log from WoW into one file you can share.</Description>
@@ -31,6 +31,7 @@
     <Reference Include="System.Net.Http" />
     <EmbeddedResource Include="..\assets\hearthstone.ico" LogicalName="hearthstone.ico" />
     <EmbeddedResource Include="converter.html" LogicalName="converter.html" />
+    <EmbeddedResource Include="..\..\streamdock\release\com.milksuite.streamdock.milksuite.sdPlugin" LogicalName="dock/com.milksuite.streamdock.milksuite.sdPlugin" Condition="Exists('..\..\streamdock\release\com.milksuite.streamdock.milksuite.sdPlugin')" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="..\ui\**\*" LogicalName="ui/%(RecursiveDir)%(Filename)%(Extension)" />

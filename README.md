@@ -21,7 +21,7 @@ both ways. **One zip has everything.**
 | Quest Journal | A pixel-art quest journal: sort quests by level, zone, XP or gold, see rewards, keep a history | `/journal` |
 | Finder | Search every item in the game by name, with real tooltips and Shift-click to link | `/find` |
 | Emote bar | A small button you can drag anywhere that opens your favourite emotes, as a bar or a wheel | `/emotes` |
-| Mini Screen | Your bags, gold or minimap live on a small second monitor, shown by the MilkSuite Log app | `/milk screen`, `/miniscreen` |
+| Mini Screen | Your bags, gold or minimap live on a small second monitor, shown by the MilkSuite Log app; also gold, free bag slots and page switching on a Stream Dock (N4) | `/milk screen`, `/miniscreen` |
 | Extras (the arcade) | Mini-games in WoW, opened with the Arcade button in the MilkSuite window: Murloc Massacre (a first-person dungeon run), Murloc Munch, Rock Rocket, Horde Pinball and Loot Breaker, with high scores | |
 
 **MilkTable** (a separate addon in the same zip, in `extras/MilkTable`): board, dice and card games to play

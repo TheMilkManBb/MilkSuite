@@ -23,7 +23,8 @@ namespace MilkSuiteLog
         [DataMember] public string SkippedAppVersion;                          // app version the user said "Skip" to                      // the name on arcade scores set in the app (null: the last character played)
         [DataMember] public bool MiniOn;                                       // the mini screen is showing (and starts with the app)
         [DataMember] public string MiniScreen;                                 // its monitor's device name
-        [DataMember] public float[] MiniMap;                                   // where the minimap is in the WoW window (parts of it), null = usual place
+        [DataMember] public float[] MiniMap;
+        [DataMember] public bool DockOn;                                       // share gold, free slots and the page with the Stream Dock plugin                                   // where the minimap is in the WoW window (parts of it), null = usual place
 
         public static Settings Load(string file)
         {

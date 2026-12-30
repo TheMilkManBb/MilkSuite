@@ -97,6 +97,22 @@ if command -v node >/dev/null && node -e "require('playwright')" 2>/dev/null; th
     if node "$HERE/ui-tests/mini-settings.test.js" > "$TMP/minisettings.log" 2>&1; then pass=$((pass+1)); echo "PASS  Mini Screen: the app's settings page"
     else fail=$((fail+1)); echo "FAIL  Mini Screen: the app's settings page"; grep FAIL "$TMP/minisettings.log"; tail -3 "$TMP/minisettings.log"; fi
 fi
+# Stream Dock (N4): the app's side, the plugin against a stand-in for VSD Craft (also on a file the
+# app wrote), and the app's settings for it. Needs mono + a built app, node, and npm install in streamdock/.
+if command -v mono >/dev/null && [ -f "$HERE/../app/build/MilkSuiteLog.exe" ]; then
+    if (cd "$HERE/../app/build" && mono MilkSuiteLog.exe --docktest "$TMP/dock_sample.json" > "$TMP/dock.log" 2>&1)
+    then pass=$((pass+1)); echo "PASS  Stream Dock: the app's link and the plugin's install"
+    else fail=$((fail+1)); echo "FAIL  Stream Dock: the app's link"; grep FAIL "$TMP/dock.log"; fi
+fi
+if command -v node >/dev/null && [ -d "$HERE/../streamdock/node_modules/ws" ]; then
+    if (cd "$HERE/../streamdock" && DOCK_SAMPLE=$([ -f "$TMP/dock_sample.json" ] && echo "$TMP/dock_sample.json") node --test test/plugin.test.js > "$TMP/dockplugin.log" 2>&1)
+    then pass=$((pass+1)); echo "PASS  Stream Dock: the plugin's buttons and knobs"
+    else fail=$((fail+1)); echo "FAIL  Stream Dock: the plugin"; grep -E "^not ok|Error" "$TMP/dockplugin.log" | head -5; fi
+fi
+if command -v node >/dev/null && node -e "require('playwright')" 2>/dev/null; then
+    if node "$HERE/ui-tests/dock-settings.test.js" > "$TMP/docksettings.log" 2>&1; then pass=$((pass+1)); echo "PASS  Stream Dock: the app's settings"
+    else fail=$((fail+1)); echo "FAIL  Stream Dock: the app's settings"; grep FAIL "$TMP/docksettings.log"; tail -3 "$TMP/docksettings.log"; fi
+fi
 # MilkTable (a separate addon in extras/, shipped in the same zip)
 if bash "$HERE/../extras/MilkTable-tests/run.sh" > "$TMP/milktable.log" 2>&1; then pass=$((pass+1)); echo "PASS  MilkTable: rules and window ($(tail -1 "$TMP/milktable.log"))"
 else fail=$((fail+1)); echo "FAIL  MilkTable"; cat "$TMP/milktable.log"; fi

@@ -221,6 +221,14 @@ option shows what it does. Some quick starts:
   pages. If it says **Not live**, check WoW isn't minimised and nothing covers the corner;
   **Test pattern** on the tab makes the app say **Strip found** when it can see it. If
   another addon moved your minimap, use **Adjust...** on the app's page.
+- **Stream Dock (N4)**: with Mini Screen on in WoW, the app can show your gold, free bag
+  slots and the mini screen's page on a VSDinside / MiraBox N4. On the app's **Mini screen**
+  page click **Install the plugin in VSD Craft**, close and reopen VSD Craft, then drag
+  **Gold**, **Free bag slots** or **Mini screen page** from the MilkSuite list onto a key or a
+  knob. Pressing Gold or Free bag slots switches the mini screen to that page; on a knob,
+  **Mini screen page** turns through Bags, Gold and Minimap. To remove it, delete it in VSD
+  Craft (or its folder `com.milksuite.streamdock.milksuite.sdPlugin` in
+  `%APPDATA%\HotSpot\StreamDock\plugins`) and untick **Share with the Stream Dock**.
 - **Threat Callouts, Buffer, MilkMan-ager:** they work out of the box. Their tabs hold their
   options.
 

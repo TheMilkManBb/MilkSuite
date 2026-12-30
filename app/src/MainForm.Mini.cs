@@ -29,13 +29,7 @@ namespace MilkSuiteLog
         {
             try
             {
-                Directory.CreateDirectory(Embedded.Root);
-                if (miniReader == null)
-                {
-                    miniReader = new MiniReader(Path.Combine(Embedded.Root, "mini-state.json"));
-                    miniReader.Changed += () => { try { BeginInvoke((Action)(() => { if (miniLiveShown != miniReader.State.Live) WebMini(); })); } catch { } };
-                }
-                miniReader.MapBox = MapBoxFromSettings();
+                EnsureMiniReader();
                 if (miniIcons == null) { miniIcons = new IconCache(Path.Combine(Embedded.Root, "icon-names.json")); miniIcons.Start(); }
                 var screen = ScreenNamed(screenName);
                 if (miniForm == null || miniForm.IsDisposed)
@@ -48,6 +42,18 @@ namespace MilkSuiteLog
                 miniReader.Start();
             }
             catch { }
+        }
+
+        /// <summary>The strip reader, shared by the mini screen and the Stream Dock.</summary>
+        void EnsureMiniReader()
+        {
+            Directory.CreateDirectory(Embedded.Root);
+            if (miniReader == null)
+            {
+                miniReader = new MiniReader(Path.Combine(Embedded.Root, "mini-state.json"));
+                miniReader.Changed += () => { try { BeginInvoke((Action)(() => { if (miniLiveShown != miniReader.State.Live) WebMini(); })); } catch { } };
+            }
+            miniReader.MapBox = MapBoxFromSettings();
         }
 
         string NewestSavedData()
@@ -76,7 +82,8 @@ namespace MilkSuiteLog
             string chosen = ScreenNamed(settings.MiniScreen).DeviceName;
             miniLiveShown = miniReader != null && settings.MiniOn && miniReader.State.Live;
             WebPost("mini", new Dictionary<string, object> {
-                { "on", settings.MiniOn }, { "live", miniLiveShown }, { "screen", chosen }, { "screens", screens }, { "map", settings.MiniMap != null } });
+                { "on", settings.MiniOn }, { "live", miniLiveShown }, { "screen", chosen }, { "screens", screens }, { "map", settings.MiniMap != null },
+                { "dock", DockInfo() } });
         }
 
         void MiniSet(Dictionary<string, object> m)
@@ -160,7 +167,7 @@ namespace MilkSuiteLog
         {
             try
             {
-                if (miniReader != null) miniReader.Stop();
+                if (miniReader != null && !settings.DockOn) miniReader.Stop();
                 if (miniForm != null && !miniForm.IsDisposed) miniForm.Close();
                 miniForm = null;
             }

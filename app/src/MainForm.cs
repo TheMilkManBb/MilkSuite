@@ -13,7 +13,7 @@ namespace MilkSuiteLog
     public sealed partial class MainForm : Form
     {
         public const string AppName = "MilkSuite Log";
-        public static readonly string AppVersion = "2.5.8";
+        public static readonly string AppVersion = "2.5.8.1";
         public static string OnlyWow;
 
         readonly string logsDir, dataDir, archiveDir, backupDir, settingsFile;
@@ -305,6 +305,7 @@ namespace MilkSuiteLog
             RefreshView(true);
             StartWeb();
             if (settings.MiniOn) StartMini(settings.MiniScreen);
+            if (settings.DockOn) StartDock();
             SetStatus("Looking for your WoW folder...");
             FindAndWatch();
             poll.Start();
@@ -340,6 +341,9 @@ namespace MilkSuiteLog
             if (converter != null) converter.Quit();
             if (embedded != null) embedded.Quit();
             StopMini();
+            if (dockTimer != null) dockTimer.Stop();
+            if (miniReader != null) miniReader.Stop();
+            try { if (File.Exists(DockFile)) File.Delete(DockFile); } catch { }
             CoopLeave();
             try { store.Save(); } catch { }
             base.OnFormClosing(e);

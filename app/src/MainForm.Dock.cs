@@ -1,0 +1,108 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Windows.Forms;
+
+namespace MilkSuiteLog
+{
+    // The Stream Dock (VSDinside / MiraBox N4): shares gold, free bag slots and the mini
+    // screen's page with the MilkSuite plugin in VSD Craft, and takes page picks back.
+    public sealed partial class MainForm
+    {
+        Timer dockTimer;
+        string dockLastRequest, dockNote = "";
+        long? dockDayStart;
+        DateTime dockGoldRead;
+
+        string DockFile { get { return Path.Combine(Embedded.Root, "dock.json"); } }
+        string DockRequestFile { get { return Path.Combine(Embedded.Root, "dock-request.txt"); } }
+
+        void StartDock()
+        {
+            try
+            {
+                EnsureMiniReader();
+                miniReader.Start();
+                if (dockTimer == null)
+                {
+                    // A request left from before doesn't count.
+                    DockLink.ReadRequest(DockRequestFile, ref dockLastRequest);
+                    dockTimer = new Timer { Interval = 250 };
+                    dockTimer.Tick += (s, e) => DockTick();
+                }
+                dockTimer.Start();
+            }
+            catch { }
+        }
+
+        void StopDock()
+        {
+            try
+            {
+                if (dockTimer != null) dockTimer.Stop();
+                if (miniReader != null && !settings.MiniOn) miniReader.Stop();
+                if (File.Exists(DockFile)) File.Delete(DockFile);
+            }
+            catch { }
+        }
+
+        int dockTicks;
+        void DockTick()
+        {
+            if (miniReader == null) return;
+            int page = DockLink.ReadRequest(DockRequestFile, ref dockLastRequest);
+            if (page > 0) miniReader.SetPage(page);
+            if (page == 0 && ++dockTicks % 4 != 0) return;   // otherwise once a second
+            var now = DateTime.Now;
+            long copper;
+            lock (miniReader.State.Lock) copper = miniReader.State.Copper;
+            if (copper >= 0 && (now - dockGoldRead).TotalSeconds >= 60)
+            {
+                dockGoldRead = now;
+                try
+                {
+                    string file = NewestSavedData();
+                    var g = file == null ? null : MiniGold.Read(file, copper, now);
+                    dockDayStart = g != null && g["dayStart"] != null ? (long?)Convert.ToInt64(g["dayStart"]) : null;
+                }
+                catch { dockDayStart = null; }
+            }
+            DockLink.Write(DockFile, DockLink.Info(miniReader.State, dockDayStart, DateTime.UtcNow));
+        }
+
+        Dictionary<string, object> DockInfo()
+        {
+            string root = DockLink.PluginsRoot();
+            return new Dictionary<string, object> {
+                { "on", settings.DockOn },
+                { "craft", Directory.Exists(Path.GetDirectoryName(root)) },
+                { "installed", File.Exists(Path.Combine(root, DockLink.PluginFolder, "manifest.json")) },
+                { "note", dockNote } };
+        }
+
+        void DockSet(Dictionary<string, object> m)
+        {
+            if (m.ContainsKey("on")) settings.DockOn = WebUi.Bool(m, "on");
+            settings.Save(settingsFile);
+            dockNote = "";
+            if (settings.DockOn) StartDock(); else StopDock();
+            WebMini();
+        }
+
+        void DockInstall()
+        {
+            string root = DockLink.PluginsRoot();
+            var bytes = DockLink.PluginBytes();
+            if (bytes == null) dockNote = "This copy of the app has no Stream Dock plugin inside.";
+            else if (!Directory.Exists(Path.GetDirectoryName(root))) dockNote = "VSD Craft isn't installed on this PC (or hasn't been opened yet). Install it from VSDinside, open it once, then try again.";
+            else
+            {
+                Directory.CreateDirectory(root);
+                string err = DockLink.Install(bytes, root);
+                dockNote = err ?? "Installed. Close and reopen VSD Craft to see MilkSuite in its list.";
+                if (err == null && !settings.DockOn) { settings.DockOn = true; settings.Save(settingsFile); StartDock(); }
+            }
+            WebMini();
+        }
+    }
+}

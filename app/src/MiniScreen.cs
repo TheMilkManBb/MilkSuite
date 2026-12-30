@@ -18,6 +18,7 @@ namespace MilkSuiteLog
     {
         public sealed class SlotItem { public int Id, Count, Quality; }
         public int Page = 1;
+        int gamePage;   // the page the game last sent; the Stream Dock can show another until the game's changes
         public long Copper = -1;
         public Dictionary<int, int> BagSlots = new Dictionary<int, int>();
         public Dictionary<int, int> BagItem = new Dictionary<int, int>();
@@ -39,7 +40,11 @@ namespace MilkSuiteLog
                     {
                         bool test = r.Page == 9;
                         if (test != TestPattern) { TestPattern = test; changed = true; }
-                        if (!test && r.Page >= 1 && r.Page <= 3 && r.Page != Page) { Page = r.Page; changed = true; }
+                        if (!test && r.Page >= 1 && r.Page <= 3 && r.Page != gamePage)
+                        {
+                            gamePage = r.Page;
+                            if (r.Page != Page) { Page = r.Page; changed = true; }
+                        }
                     }
                     else if (r.Type == 2) { if (r.Copper != Copper) { Copper = r.Copper; changed = true; } }
                     else if (r.Type == 3)
@@ -70,6 +75,22 @@ namespace MilkSuiteLog
                 }
             }
             return changed;
+        }
+
+        /// <summary>The Stream Dock picked a page (1 bags, 2 gold, 3 minimap); true if it changed.</summary>
+        public bool SetPage(int page)
+        {
+            lock (Lock)
+            {
+                if (page < 1 || page > 3 || page == Page) return false;
+                Page = page; return true;
+            }
+        }
+
+        /// <summary>Free and total bag slots.</summary>
+        public void SlotCounts(out int free, out int total)
+        {
+            lock (Lock) { total = BagSlots.Values.Sum(); free = Math.Max(0, total - Slots.Count); }
         }
 
         public void Seen(DateTime now) { lock (Lock) { LastSeen = now; Live = true; } }
@@ -181,6 +202,9 @@ namespace MilkSuiteLog
             this.statePath = statePath;
             State = load ? MiniState.Load(statePath) : new MiniState();
         }
+
+        /// <summary>The Stream Dock picked a page.</summary>
+        public void SetPage(int page) { if (State.SetPage(page)) pending = true; }
 
         public void Start() { if (timer == null) timer = new System.Threading.Timer(_ => Tick(), null, 0, 100); }
         public void Stop()

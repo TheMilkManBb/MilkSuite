@@ -3,7 +3,7 @@
 ## Notes: Sends your bags and gold to a small second screen run by the MilkSuite Log app. Part of MilkSuite (/milk).
 ## X-MilkSuite-About: Shows your bags and gold live on a small second screen, via the app.
 ## Author: MilkMan
-## Version: 2.5.8
+## Version: 2.5.8.1
 ## IconTexture: Interface\Icons\INV_Misc_Spyglass_02
 ## Group: MilkSuite
 ## Dependencies: MilkSuite

@@ -61,7 +61,7 @@ namespace MilkSuiteLog
                 g = (GhRelease)new DataContractJsonSerializer(typeof(GhRelease)).ReadObject(ms);
             if (g == null || g.Draft || g.Prerelease || g.Tag == null) return null;
             string v = g.Tag.TrimStart('v', 'V');
-            if (!Regex.IsMatch(v, @"^\d+\.\d+\.\d+$")) return null;
+            if (!Regex.IsMatch(v, @"^\d+\.\d+\.\d+(\.\d+)?$")) return null;   // 2.5.8 or 2.5.8.1
             var assets = g.Assets ?? new List<GhAsset>();
             var zip = assets.FirstOrDefault(a => a.Name == "MilkSuite-" + v + ".zip");
             var sums = assets.FirstOrDefault(a => a.Name == "SHA256SUMS.txt");

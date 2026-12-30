@@ -32,6 +32,7 @@ namespace MilkSuiteLog
             if (args.Length > 0 && args[0] == "--uitest") return UiTest(args);
             if (args.Length > 0 && args[0] == "--apptest") return AppTest(args);
             if (args.Length > 1 && args[0] == "--striptest") return MiniTests.StripTest(args[1]);
+            if (args.Length > 0 && args[0] == "--docktest") return DockTests.Run(args.Length > 1 ? args[1] : null);
             if (args.Length > 1 && args[0] == "--minitest") return MiniTests.MiniTest(args[1]);
             if (args.Length > 0 && args[0] == "--icontest") return MiniTests.IconTest();
             if (args.Length > 0 && args[0] == "--goldtest") return MiniTests.GoldTest();
@@ -230,6 +231,9 @@ namespace MilkSuiteLog
             check(SelfUpdate.Parse(json("v2.5.0", "http://github.com/TheMilkManBb/MilkSuite/releases/download/v2.5.0/MilkSuite-2.5.0.zip", "")) == null, "a plain http link is refused");
             check(SelfUpdate.Parse(json("v2.5.0", pre + "../../x/MilkSuite-2.5.0.zip", "")) == null, "a link that climbs out is refused");
             check(SelfUpdate.Parse(json("v2.5", pre + "MilkSuite-2.5.0.zip", "")) == null, "a tag that isn't a version is refused");
+            var four = SelfUpdate.Parse(json("v2.5.8.1", SelfUpdate.DownloadPrefix + "v2.5.8.1/MilkSuite-2.5.8.1.zip", "").Replace("\"MilkSuite-2.5.0.zip\"", "\"MilkSuite-2.5.8.1.zip\"").Replace("v2.5.0/SHA", "v2.5.8.1/SHA"));
+            check(four != null && four.Version == "2.5.8.1", "a four-part version (2.5.8.1) is a release too");
+            check(SelfUpdate.Parse(json("v2.5.8.1.2", SelfUpdate.DownloadPrefix + "v2.5.8.1.2/MilkSuite-2.5.8.1.2.zip", "").Replace("\"MilkSuite-2.5.0.zip\"", "\"MilkSuite-2.5.8.1.2.zip\"")) == null, "five parts is not a version");
             check(SelfUpdate.Parse(json("v2.5.0", pre + "MilkSuite-2.5.0.zip", "").Replace("\"draft\":false", "\"draft\":true")) == null, "a draft is ignored");
             check(SelfUpdate.Parse(json("v2.5.0", pre + "MilkSuite-2.5.0.zip", "").Replace("SHA256SUMS.txt", "sums.txt")) == null, "no fingerprint file: refused");
             string sums = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  MilkSuite-2.5.0.zip\n" +

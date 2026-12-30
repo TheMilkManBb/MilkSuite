@@ -1,0 +1,56 @@
+{
+  "SDKVersion": 3,
+  "Author": "MilkSuite",
+  "Name": "MilkSuite",
+  "Description": "Your WoW gold, free bag slots and the mini screen's page, from the MilkSuite Log app.",
+  "Category": "MilkSuite",
+  "Icon": "static/milksuite.svg",
+  "CategoryIcon": "static/milksuite.svg",
+  "URL": "https://github.com/TheMilkManBb/MilkSuite",
+  "Version": "2.5.8.1",
+  "CodePathWin": "plugin/index.js",
+  "CodePathMac": "plugin/index.js",
+  "OS": [
+    { "Platform": "windows", "MinimumVersion": "10" }
+  ],
+  "Software": { "MinimumVersion": "3.10.188.226" },
+  "Nodejs": { "Version": "20" },
+  "Actions": [
+    {
+      "UUID": "com.milksuite.streamdock.milksuite.gold",
+      "Name": "Gold",
+      "Tooltip": "Your gold and today's change. Press: show Gold on the mini screen",
+      "Icon": "static/gold.svg",
+      "Controllers": ["Keypad", "Knob"],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Settings": {},
+      "States": [ { "Image": "static/gold.svg", "TitleAlignment": "bottom", "FontSize": "10" } ]
+    },
+    {
+      "UUID": "com.milksuite.streamdock.milksuite.bags",
+      "Name": "Free bag slots",
+      "Tooltip": "How many bag slots are free. Press: show Bags on the mini screen",
+      "Icon": "static/bags.svg",
+      "Controllers": ["Keypad", "Knob"],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Settings": {},
+      "States": [ { "Image": "static/bags.svg", "TitleAlignment": "bottom", "FontSize": "10" } ]
+    },
+    {
+      "UUID": "com.milksuite.streamdock.milksuite.page",
+      "Name": "Mini screen page",
+      "Tooltip": "Switches the mini screen between Bags, Gold and Minimap. Button: press for the next page. Knob: turn to pick, press for the next",
+      "Icon": "static/page.svg",
+      "Controllers": ["Keypad", "Knob"],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Settings": {},
+      "States": [ { "Image": "static/page.svg", "TitleAlignment": "bottom", "FontSize": "10" } ]
+    }
+  ]
+}
