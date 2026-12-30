@@ -4,6 +4,22 @@ From 2.0.0 the addons and the MilkSuite Log app share one version number and com
 Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
 
+## 2.5.9
+
+- **New part: Stream Dock (`/milk dock`).** The Stream Dock (VSDinside / MiraBox N4) now has its own part in
+  the game and its own page in the MilkSuite Log app, apart from the mini screen. It no longer needs Mini
+  Screen on, and the app copies the minimap only while the mini screen window is showing.
+- **Info buttons:** Gold (now, today's change, gold per hour this session), XP (to level up, XP per hour,
+  rested XP; "Max level" at the top), Free bag slots, Mail (lights up with new mail), Durability (your most
+  worn item), Latency and FPS, Friends and guild online. Per-hour figures start after two minutes of play and
+  carry over a /reload.
+- **Key buttons with the real game icons:** Hearthstone (with its cooldown and where it's set), Character
+  info, Interact, World map, Open all bags, Screenshot. The part binds them to Ctrl+Shift+Alt+F1 to F6 while
+  it's on (never in combat); the app presses them only while WoW is the window in front.
+- **Removed:** the Mini screen page button on the Stream Dock, and page picks from it. Reinstall the plugin
+  from the app's Stream Dock page, then put the new buttons on your keys.
+- Nothing about combat, your target or what's in your bags is sent.
+
 ## 2.5.8.2
 
 - **Mini screen and Stream Dock: finds WoW Forever's window.** 2.5.8.1 only knew one name for WoW's game

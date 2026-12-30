@@ -25,6 +25,10 @@ parts that are each their own addon, so each one can be turned on or off in the 
 - **Mini Screen**: your bags (laid out like your open bags), gold or minimap, live on a small
   second monitor, drawn by the MilkSuite Log app. It sends only bags, gold and the chosen
   page, through a small strip of coloured dots in a corner; never anything about combat.
+- **Stream Dock**: gold and gold per hour, XP to level and XP per hour, bags, mail, durability,
+  latency and who's online on a Stream Dock (N4), plus buttons with the real game icons for
+  Hearthstone, character info, interact, world map, bags and screenshot. The MilkSuite Log app
+  reads its own small strip of dots; nothing about combat, your target or your bags' contents.
 
 They share one settings window (`/milk`) with a tab for each:
 
@@ -44,6 +48,7 @@ They share one settings window (`/milk`) with a tab for each:
 | Finder | Only items I've seen, how far the item list has got, Rescan, and the Open button |
 | Emote bar | Show the emote button, its look (bar or wheel), and Open Edit |
 | Mini Screen | Send to the mini screen, the page button, test pattern, the strip's corner and dot size |
+| Stream Dock | Send to the Stream Dock, the strip's corner and dot size, the game keys it sets up |
 | Debug | Debug logging, status of every module, a log you can copy, reload, reset all settings |
 
 ## Install
@@ -108,6 +113,7 @@ your gold history, journey, triggers and the rest are there when you turn it bac
 | `/ft` (or `/tune`, `/frametune`) | FrameTune tab. `/ft hud` overlay on/off, `/ft auto [on\|off]`, `/ft target 75` (sets the game's frame cap too), `/ft headroom` runs the headroom test, `/ft hz 480` your monitor's refresh rate, `/ft restore` undoes everything auto changed, `/ft advice`, `/ft get <cvar>`, `/ft set <cvar> <value>` |
 | `/find` or `/finder` | Open or close the Finder window. `/find copper` opens it searching for "copper". A key can open it too: Key Bindings, AddOns, Open Finder |
 | `/emotes` or `/emotebar` | Emote bar tab. `/emotes edit` chooses your emotes, their order, bar or wheel |
+| `/streamdock` | Stream Dock tab (also `/milk dock`) |
 | `/miniscreen` | Mini Screen: the next page. `/miniscreen bags`, `gold` or `map` picks one (also `/milk screen gold`); `/milk screen` opens its tab |
 | `/whatsit` or `/wsit` | Whatsit4 tab. `/whatsit scan` scans the open profession window, `/whatsit clear` forgets scanned data (asks first) |
 
