@@ -150,6 +150,16 @@ namespace MilkSuiteLog
                     Check(!lit.SequenceEqual(dim), "a waiting button looks dimmed");
                     Check(none2 != null && none2.Length > 100, "without its game icon a button still has a picture");
                 }
+                // DOCK_PNG_DIR=<folder>: also save a few, to look at.
+                string look = Environment.GetEnvironmentVariable("DOCK_PNG_DIR");
+                if (!string.IsNullOrEmpty(look))
+                    using (var icon = new Bitmap(56, 56))
+                    {
+                        using (var g = Graphics.FromImage(icon)) { g.Clear(Color.SteelBlue); g.FillEllipse(Brushes.Gold, 10, 10, 36, 36); }
+                        File.WriteAllBytes(Path.Combine(look, "hearth.png"), DockIcons.Draw(icon, "Hearthstone", "Goldshire", true));
+                        File.WriteAllBytes(Path.Combine(look, "hearth-wait.png"), DockIcons.Draw(icon, "Hearthstone", "14m", false));
+                        File.WriteAllBytes(Path.Combine(look, "mail-none.png"), DockIcons.Draw(null, "Mail", "No mail", false));
+                    }
                 Check(DockIcons.Url("inv_misc_rune_01") == "https://wow.zamimg.com/images/wow/icons/large/inv_misc_rune_01.jpg", "game icons come from the same place as the mini screen's");
                 Check(DockIcons.Url("../x") == null, "an odd icon name is refused");
                 var all = DockIcons.Buttons(st, true, DateTime.UtcNow);

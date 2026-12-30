@@ -17,6 +17,7 @@ const PAGES = {
   parts:   { title: "Parts", sub: "Choose which MilkSuite addons you want in the game.", scene: "molten" },
   games:   { title: "Games", sub: "The MilkSuite arcade, outside WoW.", scene: "coast" },
   mini:    { title: "Mini screen", sub: "Your bags, gold or minimap on a small second monitor.", scene: "coast" },
+  dock:    { title: "Stream Dock", sub: "Your gold, XP and game keys on a Stream Dock (N4).", scene: "coast" },
   meme:    { title: "MemeBoard", sub: "Turn any sound, video or picture into one MemeBoard can play.", scene: "coast" },
   backups: { title: "Backups", sub: "Copies of your saved data and of every addon version you had.", scene: "icecrown" },
   updates: { title: "Updates", sub: "Install or update MilkSuite and other addons.", scene: "molten" },
@@ -225,6 +226,7 @@ function onMessage(msg) {
     case "data": $("#dataStat").textContent = msg.text; break;
     case "page": showPage(msg.name); break;
     case "mini": renderMini(msg); break;
+    case "dock": renderDock(msg); break;
     case "miniShot": miniShot(msg); break;
     case "games": gamesStart(msg); break;
     case "gamesWow": if (window.Games && Games.running()) Games.setWow(msg.files, msg.running); break;
@@ -383,16 +385,20 @@ function renderMini(msg) {
     row.querySelector("input").addEventListener("change", () => { mini.screen = sc.name; send("miniSet", { on: $("#miniOn").checked, screen: sc.name }); });
     el.appendChild(row);
   });
-  $("#miniStatus").textContent = !msg.on && !(msg.dock && msg.dock.on) ? "Off." : msg.live ? "Live: reading the strip from WoW."
+  $("#miniStatus").textContent = !msg.on ? "Off." : msg.live ? "Live: reading the strip from WoW."
     : msg.wow === false ? "Not live: the app can't find WoW. Is it open, and not minimised?"
     : msg.wow === true ? "Not live: the app found WoW, but not the dots. In WoW, tick Send to the mini screen (/milk screen), use Windowed or Windowed (Fullscreen), and keep that corner uncovered."
     : "Not live: the strip isn't showing in WoW right now.";
   $("#miniMapNote").textContent = msg.map ? "Using the place you chose." : "Using the usual place (top right).";
-  const dock = msg.dock || {};
+}
+function renderDock(dock) {
   $("#dockOn").checked = !!dock.on;
+  $("#dockLive").textContent = !dock.on ? "" : dock.live ? "Live: reading the Stream Dock strip from WoW."
+    : dock.wow ? "Not live: the app found WoW, but not the dots. In WoW, tick Send to the Stream Dock (/milk dock), use Windowed or Windowed (Fullscreen), and keep that corner uncovered."
+    : "Not live: the app can't find WoW. Is it open, and not minimised?";
   $("#dockInstall").textContent = dock.installed ? "Reinstall the plugin" : "Install the plugin in VSD Craft";
   $("#dockStatus").textContent = dock.note || (!dock.craft ? "VSD Craft isn't installed on this PC (or hasn't been opened yet)."
-    : !dock.installed ? "The plugin isn't installed yet." : dock.on ? "Sharing gold, free bag slots and the page." : "Installed. Turn on sharing to use it.");
+    : !dock.installed ? "The plugin isn't installed yet." : dock.on ? "The plugin is installed." : "Installed. Turn on sharing to use it.");
 }
 $("#dockOn").addEventListener("change", () => send("dockSet", { on: $("#dockOn").checked }));
 $("#dockInstall").addEventListener("click", () => send("dockInstall"));
@@ -470,11 +476,11 @@ function demoHandle(m) {
       files: [{ key: "C:\\WoW\\WTF\\Account\\DEMO\\SavedVariables\\MilkSuite.lua",
         text: 'MilkSuiteDB = {\n\t["version"] = 3,\n}\nMilkSuite_ArcadeDB = {\n\t["scores"] = {\n\t\t["murloc"] = {\n\t\t\t{\n\t\t\t\t["s"] = 7000,\n\t\t\t\t["who"] = "Milkman-Realm",\n\t\t\t\t["d"] = "2026-12-20",\n\t\t\t}, -- [1]\n\t\t},\n\t},\n}\n' }] });
   }
-  if (m.cmd && (m.cmd.startsWith("games") || m.cmd.startsWith("mini") || m.cmd.startsWith("dock")) && window.demoLog) window.demoLog.push(m);
+  if (m.cmd && (m.cmd.startsWith("games") || m.cmd.startsWith("mini") || m.cmd.startsWith("dock") || (m.cmd === "page" && m.name === "dock")) && window.demoLog) window.demoLog.push(m);
   if (m.cmd === "page" && m.name === "mini")
     onMessage({ type: "mini", on: true, live: true, screen: "\\\\.\\DISPLAY2", map: null,
-      screens: [{ name: "\\\\.\\DISPLAY1", w: 2560, h: 1440, primary: true }, { name: "\\\\.\\DISPLAY2", w: 800, h: 480, primary: false }],
-      dock: { on: false, installed: false, craft: true, note: "" } });
+      screens: [{ name: "\\\\.\\DISPLAY1", w: 2560, h: 1440, primary: true }, { name: "\\\\.\\DISPLAY2", w: 800, h: 480, primary: false }] });
+  if (m.cmd === "page" && m.name === "dock") onMessage({ type: "dock", on: false, installed: false, craft: true, note: "", live: false, wow: false });
   if (m.cmd === "miniShot") {
     const c = document.createElement("canvas"); c.width = 640; c.height = 360;
     const g = c.getContext("2d"); const gr = g.createLinearGradient(0, 0, 640, 360);

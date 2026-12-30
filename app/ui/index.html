@@ -25,6 +25,7 @@
     <button data-page="meme">MemeBoard</button>
     <button data-page="games">Games</button>
     <button data-page="mini">Mini screen</button>
+    <button data-page="dock">Stream Dock</button>
     <button data-page="backups">Backups</button>
     <button data-page="updates">Updates</button>
   </nav>
@@ -150,13 +151,31 @@
         </div>
       </div>
     </div>
+  </section>
+
+  <!-- STREAM DOCK -->
+  <section class="page" id="page-dock">
     <div class="panel" id="dockPanel">
-      <p class="lead"><b>Stream Dock (N4).</b> Show your gold and free bag slots on its buttons, and switch the mini screen's
-      page with a button or a knob. It uses the same strip as the mini screen, so turn on Mini Screen in WoW too.
-      In VSD Craft, drag the MilkSuite buttons from its list onto your keys or knobs.</p>
+      <p class="lead">Puts your gold, XP, bag space, mail and more on a <b>Stream Dock (N4)</b>, and gives it buttons for your
+      Hearthstone, character info, interact and other game keys. In WoW, turn on <b>Stream Dock</b> (/milk dock): it paints a
+      small strip of coloured dots in a corner of the game, and this app reads it. WoW has to be in a window or
+      <b>Windowed (Fullscreen)</b>.</p>
       <label class="mini-on dock-on"><span class="toggle"><input type="checkbox" id="dockOn"><i></i></span> <b>Share with the Stream Dock</b></label>
+      <p id="dockLive" class="muted"></p>
       <div class="tools"><button class="btn" id="dockInstall">Install the plugin in VSD Craft</button></div>
       <p id="dockStatus" class="muted"></p>
+    </div>
+    <div class="panel">
+      <p class="lead">In VSD Craft, drag MilkSuite buttons from its list onto your keys or knobs:</p>
+      <ul class="dock-list">
+        <li><b>Gold</b>: your gold, today's change and gold per hour this session</li>
+        <li><b>XP</b>: XP to level up, XP per hour, and rested XP</li>
+        <li><b>Free bag slots</b>, <b>Mail</b> (lights up with new mail), <b>Durability</b>, <b>Latency and FPS</b>, <b>Friends and guild online</b></li>
+        <li><b>Hearthstone</b> (shows its cooldown and where it's set), <b>Character info</b>, <b>Interact</b>, <b>World map</b>,
+          <b>Open all bags</b>, <b>Screenshot</b>: these show the real game icons and press the game's key for you</li>
+      </ul>
+      <p class="muted">Key buttons work only while WoW is the window in front, and the game sets their keys up only out of combat.
+      They use Ctrl+Shift+Alt+F1 to F6, so leave those free in WoW's key bindings. Per-hour figures start after two minutes of play.</p>
     </div>
   </section>
 
