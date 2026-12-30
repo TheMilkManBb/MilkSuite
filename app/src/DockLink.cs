@@ -19,7 +19,7 @@ namespace MilkSuiteLog
         public const string PluginFolder = "com.milksuite.streamdock.milksuite.sdPlugin";
         public const string Resource = "dock/" + PluginFolder;
 
-        public static Dictionary<string, object> Info(MiniState st, long? dayStart, DateTime nowUtc)
+        public static Dictionary<string, object> Info(MiniState st, long? dayStart, DateTime nowUtc, bool wowFound = false)
         {
             int free, total;
             st.SlotCounts(out free, out total);
@@ -27,7 +27,7 @@ namespace MilkSuiteLog
             lock (st.Lock) { copper = st.Copper; live = st.Live; page = st.Page; }
             return new Dictionary<string, object>
             {
-                { "live", live }, { "page", page }, { "copper", copper },
+                { "live", live }, { "wow", wowFound }, { "page", page }, { "copper", copper },
                 { "today", dayStart.HasValue && copper >= 0 ? (object)(copper - dayStart.Value) : null },
                 { "free", free }, { "total", total },
                 { "updated", nowUtc.ToString("o", CultureInfo.InvariantCulture) },

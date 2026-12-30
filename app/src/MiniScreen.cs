@@ -180,8 +180,16 @@ namespace MilkSuiteLog
         /// <summary>WoW's game window has the class GxWindowClass; other "Wow..." programs (WowUp, the voice helper) don't.</summary>
         public static bool LooksLikeWow(string processName, string windowClass)
         {
-            return string.Equals(windowClass, "GxWindowClass", StringComparison.Ordinal);
+            if ((windowClass ?? "").StartsWith("GxWindowClass", StringComparison.Ordinal)) return true;   // GxWindowClass, ...D3d, ...OpenGl
+            string n = processName ?? "";
+            if (!n.StartsWith("Wow", StringComparison.OrdinalIgnoreCase)) return false;
+            foreach (var not in NotWow) if (n.StartsWith(not, StringComparison.OrdinalIgnoreCase)) return false;
+            return true;
         }
+        static readonly string[] NotWow = { "WowUp", "WowVoiceProxy", "WowLauncher", "WowError", "WowMatrix" };
+
+        /// <summary>True while the WoW window is found (whether or not the strip is).</summary>
+        public bool WowFound { get; private set; }
 
         public const int CornerW = 260, CornerH = 40;
         public readonly MiniState State;
@@ -283,7 +291,9 @@ namespace MilkSuiteLog
                 var now = DateTime.Now;
                 MiniStrip.Frame f = null;
                 IntPtr h = FindWow();
-                if (h != IntPtr.Zero && !IsIconic(h))
+                bool found = h != IntPtr.Zero && !IsIconic(h);
+                if (found != WowFound) { WowFound = found; pending = true; }
+                if (WowFound)
                 {
                     RECT r; var p = new POINT();
                     if (GetClientRect(h, out r) && ClientToScreen(h, ref p))

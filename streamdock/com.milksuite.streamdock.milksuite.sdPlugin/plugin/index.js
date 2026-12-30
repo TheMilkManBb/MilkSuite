@@ -30,7 +30,7 @@ function readData() {
 
 function status() {
     if (!data || !(Date.now() - Date.parse(data.updated) < STALE_MS)) return 'app';
-    if (!data.live) return 'wow';
+    if (!data.live) return data.wow ? 'dots' : 'wow';
     return 'ok';
 }
 
@@ -61,7 +61,7 @@ function draw(b) {
     const { w, h } = b, cx = w / 2, st = status();
     const wide = w > h * 1.3;  // the strip above a knob
     if (st !== 'ok' && b.kind !== 'page') {
-        const lines = st === 'app' ? ['Open MilkSuite', 'Log'] : ['WoW not seen', ''];
+        const lines = st === 'app' ? ['Open MilkSuite', 'Log'] : st === 'dots' ? ['No dots seen', '/milk screen'] : ['WoW not seen', ''];
         const f = fit(w, h, 14, 0.16);
         return picture(w, h, text(cx, h * 0.46, f, DIM, lines[0]) + text(cx, h * 0.46 + f * 1.2, f, DIM, lines[1]));
     }
@@ -90,7 +90,7 @@ function draw(b) {
     let body = text(cx, h * 0.24, fit(w, h, 11, 0.13), DIM, 'Mini screen', false);
     body += text(cx, h * 0.55 + f * 0.35, f, GOLD, name);
     if (b.controller === 'Knob') body += text(w * 0.08, h * 0.62, h * 0.3, DIM, '\u2039') + text(w * 0.92, h * 0.62, h * 0.3, DIM, '\u203a');
-    if (st !== 'ok') body += text(cx, h * 0.9, fit(w, h, 14, 0.12), DIM, st === 'app' ? 'Open MilkSuite Log' : 'WoW not seen', false);
+    if (st !== 'ok') body += text(cx, h * 0.9, fit(w, h, 14, 0.12), DIM, st === 'app' ? 'Open MilkSuite Log' : st === 'dots' ? 'No dots seen' : 'WoW not seen', false);
     else body += text(cx, h * 0.9, fit(w, h, 8, 0.12), DIM, [1, 2, 3].map(p => p === page ? '\u25cf' : '\u25cb').join(' '), false);
     return picture(w, h, body);
 }

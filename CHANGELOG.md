@@ -4,6 +4,15 @@ From 2.0.0 the addons and the MilkSuite Log app share one version number and com
 Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
 
+## 2.5.8.2
+
+- **Mini screen and Stream Dock: finds WoW Forever's window.** 2.5.8.1 only knew one name for WoW's game
+  window, so some clients showed "WoW not seen" even with the dots on. It now knows the others too, still
+  without mistaking WowUp or a launcher for the game.
+- **Says what's wrong.** The app's Mini screen page and the Stream Dock buttons now say whether the app can't
+  find WoW at all, or found it but not the dots (then: tick Send to the mini screen in /milk screen, use
+  Windowed or Windowed (Fullscreen), keep that corner uncovered).
+
 ## 2.5.8.1
 
 - **New: MilkSuite on the Stream Dock (VSDinside / MiraBox N4).** A plugin for VSD Craft with three buttons

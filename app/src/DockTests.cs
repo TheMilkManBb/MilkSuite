@@ -57,6 +57,7 @@ namespace MilkSuiteLog
             Check((int)info["free"] == 24 && (int)info["total"] == 26, "free bag slots and total are shared");
             Check((bool)info["live"] && (int)info["page"] == 1, "live and the page are shared");
             Check(!info.ContainsKey("slots") && !info.ContainsKey("bags"), "what's in the bags is not shared");
+            Check((bool)DockLink.Info(new MiniState(), null, DateTime.UtcNow, true)["wow"] && !(bool)DockLink.Info(new MiniState(), null, DateTime.UtcNow, false)["wow"], "says whether the WoW window is found");
             Check(DockLink.Info(st, null, DateTime.UtcNow)["today"] == null, "no GoldTrail day start: no today figure");
             var empty = DockLink.Info(new MiniState(), null, DateTime.UtcNow);
             Check((long)empty["copper"] == -1 && (int)empty["total"] == 0 && !(bool)empty["live"], "before WoW is seen: nothing known");

@@ -134,6 +134,9 @@ namespace MilkSuiteLog
             Check(!MiniReader.LooksLikeWow("WowUp", "Chrome_WidgetWin_1") && !MiniReader.LooksLikeWow("WowUp-CF", "Chrome_WidgetWin_1"), "the WowUp addon manager is not WoW");
             Check(!MiniReader.LooksLikeWow("WowVoiceProxy", ""), "WoW's voice helper is not the game");
             Check(!MiniReader.LooksLikeWow("notepad", "Notepad"), "other programs are not WoW");
+            Check(MiniReader.LooksLikeWow("Wow", "GxWindowClassD3d") && MiniReader.LooksLikeWow("WowClassic", "GxWindowClassOpenGl"), "older clients' window names count");
+            Check(MiniReader.LooksLikeWow("WowForever", "SomeOtherWindow") && MiniReader.LooksLikeWow("Wow-64", ""), "a game named Wow... with its own window name still counts");
+            Check(!MiniReader.LooksLikeWow("WowLauncher", "Qt5QWindowIcon"), "a launcher is not the game");
             string json = st.ToJson();
             Check(json.Contains("\"live\":true") && json.Contains("\"0:3\""), "JSON for the page");
             Console.WriteLine(fails == 0 ? "ALL GOOD" : fails + " FAILED");

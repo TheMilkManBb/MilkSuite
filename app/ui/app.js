@@ -383,7 +383,10 @@ function renderMini(msg) {
     row.querySelector("input").addEventListener("change", () => { mini.screen = sc.name; send("miniSet", { on: $("#miniOn").checked, screen: sc.name }); });
     el.appendChild(row);
   });
-  $("#miniStatus").textContent = !msg.on ? "Off." : msg.live ? "Live: reading the strip from WoW." : "Not live: the strip isn't showing in WoW right now.";
+  $("#miniStatus").textContent = !msg.on && !(msg.dock && msg.dock.on) ? "Off." : msg.live ? "Live: reading the strip from WoW."
+    : msg.wow === false ? "Not live: the app can't find WoW. Is it open, and not minimised?"
+    : msg.wow === true ? "Not live: the app found WoW, but not the dots. In WoW, tick Send to the mini screen (/milk screen), use Windowed or Windowed (Fullscreen), and keep that corner uncovered."
+    : "Not live: the strip isn't showing in WoW right now.";
   $("#miniMapNote").textContent = msg.map ? "Using the place you chose." : "Using the usual place (top right).";
   const dock = msg.dock || {};
   $("#dockOn").checked = !!dock.on;
@@ -435,7 +438,7 @@ $("#miniMapSave").addEventListener("click", () => { if (shotBox) send("miniSet",
 // ------------------------------------------------------------ preview in a plain browser
 function demoHandle(m) {
   if (m.cmd === "ready") {
-    onMessage({ type: "init", version: "2.5.8.1", filter: 0, notify: true });
+    onMessage({ type: "init", version: "2.5.8.2", filter: 0, notify: true });
     onMessage({ type: "watch", text: "Watching WoW Forever (_forever_), 2 accounts" });
     onMessage({ type: "status", text: "Collected 3 new lines at 18:42." });
     onMessage({ type: "counts", text: "214 lines  |  2 errors" });
@@ -457,7 +460,7 @@ function demoHandle(m) {
       ["MilkSuite_Finder", "Finder", "Search every item in the game, with real tooltips.", 0],
       ["MilkSuite_Emotes", "Emote bar", "A small button with your favourite emotes, as a bar or a wheel.", 1]];
     onMessage({ type: "parts", canInstall: true, list: L.map(([folder, name, about, on], i) => ({ folder, name, about, on: !!on, core: i === 0, installedIn: on ? ["_forever_"] : [] })) });
-    onMessage({ type: "installs", text: "WoW Forever (_forever_): MilkSuite 2.2.0", bundled: "2.5.8.1", app: "2.5.8.1", installed: false });
+    onMessage({ type: "installs", text: "WoW Forever (_forever_): MilkSuite 2.2.0", bundled: "2.5.8.2", app: "2.5.8.2", installed: false });
     onMessage({ type: "data", text: "Last backup: today 18:30 (12 tables, 4,812 records)\n21 backups kept" });
   }
   // the Games tab in a plain browser: serve the repository root and open /app/ui/index.html#games

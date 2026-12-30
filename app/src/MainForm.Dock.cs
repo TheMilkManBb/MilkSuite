@@ -67,7 +67,7 @@ namespace MilkSuiteLog
                 }
                 catch { dockDayStart = null; }
             }
-            DockLink.Write(DockFile, DockLink.Info(miniReader.State, dockDayStart, DateTime.UtcNow));
+            DockLink.Write(DockFile, DockLink.Info(miniReader.State, dockDayStart, DateTime.UtcNow, miniReader.WowFound));
         }
 
         Dictionary<string, object> DockInfo()

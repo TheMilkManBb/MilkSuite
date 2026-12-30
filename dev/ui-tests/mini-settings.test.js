@@ -30,6 +30,11 @@ const check = (ok, what) => { console.log((ok ? 'ok:   ' : 'FAIL: ') + what); if
   log = await page.evaluate(() => window.demoLog);
   check(log.some(m => m.cmd === 'miniIdentify'), 'Identify asks the app to show the numbers');
   check(/live/i.test(await page.locator('#miniStatus').textContent()), 'says whether it can see the strip');
+  await page.evaluate(() => window.onMessage({ type: 'mini', on: true, live: false, wow: false, screen: '', screens: [], map: false }));
+  check(/can't find WoW/.test(await page.locator('#miniStatus').textContent()), 'says when it cannot find the WoW window');
+  await page.evaluate(() => window.onMessage({ type: 'mini', on: true, live: false, wow: true, screen: '', screens: [], map: false }));
+  check(/found WoW/.test(await page.locator('#miniStatus').textContent()) && /milk screen/.test(await page.locator('#miniStatus').textContent()), 'says when WoW is found but the dots are not');
+  await page.evaluate(() => window.onMessage({ type: 'mini', on: true, live: true, wow: true, screen: '', screens: [{ name: 'A', w: 1, h: 1, primary: true }], map: false }));
   await page.click('#miniMapAdjust');
   check(await page.locator('#miniShot').isVisible() && await page.locator('#miniBox').isVisible(), 'Adjust shows the WoW window with a box');
   const box = await page.locator('#miniBox').boundingBox();

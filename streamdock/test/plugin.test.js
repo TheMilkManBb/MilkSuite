@@ -137,7 +137,9 @@ test('the MilkSuite Stream Dock plugin', async (t) => {
     });
 
     await t.test('WoW not seen, or the app closed, is said plainly', async () => {
-        writeDock(dir, { live: false });
+        writeDock(dir, { live: false, wow: true });
+        await sd.next(m => m.event === 'setImage' && m.context === 'G1' && /No dots seen/.test(svgOf(m)) && /milk screen/.test(svgOf(m)));
+        writeDock(dir, { live: false, wow: false });
         await sd.next(m => m.event === 'setImage' && m.context === 'G1' && /WoW not seen/.test(svgOf(m)));
         writeDock(dir, { updated: new Date(Date.now() - 60000).toISOString() });
         await sd.next(m => m.event === 'setImage' && m.context === 'B1' && /Open MilkSuite/.test(svgOf(m)));
