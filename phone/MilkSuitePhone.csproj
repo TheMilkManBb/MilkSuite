@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- MilkSuite Phone: its own program and zip, apart from the MilkSuite zip. It shares the MilkSuite Log
+       app's strip reader by compiling the same source files (app/src). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <AssemblyName>MilkSuite Phone</AssemblyName>
+    <RootNamespace>MilkSuitePhone</RootNamespace>
+    <ApplicationIcon>..\app\assets\hearthstone.ico</ApplicationIcon>
+    <ApplicationManifest>..\app\src\app.manifest</ApplicationManifest>
+    <Version>0.1.0</Version>
+    <Product>MilkSuite Phone</Product>
+    <Company>MilkMan</Company>
+    <Description>Shows the MilkSuite mini screen on your phone, on your home Wi-Fi.</Description>
+    <Copyright>MilkMan</Copyright>
+    <Nullable>disable</Nullable>
+    <DebugType>none</DebugType>
+    <Optimize>true</Optimize>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Net.Http" />
+    <Compile Include="src\*.cs" />
+    <Compile Include="..\app\src\MiniStrip.cs" Link="shared\MiniStrip.cs" />
+    <Compile Include="..\app\src\MiniScreen.cs" Link="shared\MiniScreen.cs" />
+    <Compile Include="..\app\src\MiniGold.cs" Link="shared\MiniGold.cs" />
+    <Compile Include="..\app\src\IconCache.cs" Link="shared\IconCache.cs" />
+    <Compile Include="..\app\src\LuaReader.cs" Link="shared\LuaReader.cs" />
+    <Compile Include="..\app\src\DockState.cs" Link="shared\DockState.cs" />
+    <EmbeddedResource Include="..\app\assets\hearthstone.ico" LogicalName="hearthstone.ico" />
+    <EmbeddedResource Include="..\app\ui\mini\mini.js" LogicalName="web/mini.js" />
+    <EmbeddedResource Include="..\app\ui\mini\mini.css" LogicalName="web/mini.css" />
+    <EmbeddedResource Include="ui\*" LogicalName="web/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

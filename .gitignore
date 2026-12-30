@@ -4,3 +4,6 @@ build/
 *.user
 __pycache__/
 dev/art/previews/
+phone/build/
+phone/bin/
+phone/obj/

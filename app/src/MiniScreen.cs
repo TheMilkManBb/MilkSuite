@@ -180,6 +180,8 @@ namespace MilkSuiteLog
         public readonly DockState Dock = new DockState();
         /// <summary>Copy the minimap (only while the mini screen window shows it).</summary>
         public volatile bool MapWanted;
+        /// <summary>Copy it whatever page the game shows (MilkSuite Phone's own Minimap tab).</summary>
+        public volatile bool MapAnyPage;
         /// <summary>WoW's window, while found.</summary>
         public IntPtr WowWindow { get { return WowFound ? wow : IntPtr.Zero; } }
         readonly string statePath;
@@ -317,7 +319,7 @@ namespace MilkSuiteLog
                     var c = Changed; if (c != null) c();
                 }
                 if (unsaved && (now - lastSaved).TotalSeconds >= 10) { lastSaved = now; unsaved = false; State.Save(statePath); }
-                if (MapWanted && State.Page == 3 && f != null && (now - lastMap).TotalMilliseconds >= 250) { lastMap = now; GrabMap(); }
+                if (MapWanted && (State.Page == 3 || MapAnyPage) && f != null && (now - lastMap).TotalMilliseconds >= 250) { lastMap = now; GrabMap(); }
             }
             catch { }
             finally { Interlocked.Exchange(ref busy, 0); }

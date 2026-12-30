@@ -1,0 +1,21 @@
+/* MilkSuite Phone: the mini screen's look (mini.css), on a phone, with tabs at the bottom. */
+html, body { cursor: auto; -webkit-tap-highlight-color: transparent; }
+:root { --tabs: calc(58px + env(safe-area-inset-bottom, 0px)); }
+/* the mini screen sizes its top bar for a small monitor; a phone gets a fixed one that never runs off the side */
+html { --top: 40px !important; }
+html, body { width: 100%; max-width: 100vw; }
+#top { font-size: 15px; gap: 0.8em; overflow: hidden; }
+#info { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#banner { font-size: 15px !important; }
+#top { padding-top: env(safe-area-inset-top, 0px); height: calc(var(--top, 32px) + env(safe-area-inset-top, 0px)); }
+#stage { top: calc(var(--top, 32px) + env(safe-area-inset-top, 0px)); bottom: var(--tabs); }
+#tabs { position: fixed; left: 0; right: 0; bottom: 0; height: var(--tabs); display: flex; padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: linear-gradient(#1d1915, #0f0d0b); border-top: 1px solid #4a3d29; z-index: 5; }
+#tabs button { flex: 1; background: none; border: 0; color: #cfc6b0; font: 600 17px "Segoe UI", Roboto, sans-serif; letter-spacing: 0.02em; }
+#tabs button.on { color: #ffd100; box-shadow: inset 0 3px 0 #ffd100; }
+#banner { bottom: calc(var(--tabs) + 8px) !important; }
+/* Gold: sized by the phone's width, so the amount stays on one line */
+#goldwho { font-size: 5vw; min-height: 0; }
+#goldnow { font-size: min(11vw, 9vh); white-space: nowrap; }
+#goldtoday { font-size: 5.5vw; white-space: nowrap; }
+#goldnote { font-size: 4vw; text-align: center; }

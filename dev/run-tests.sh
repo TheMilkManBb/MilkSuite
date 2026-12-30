@@ -115,6 +115,29 @@ if command -v node >/dev/null && node -e "require('playwright')" 2>/dev/null; th
     if node "$HERE/ui-tests/dock-settings.test.js" > "$TMP/docksettings.log" 2>&1; then pass=$((pass+1)); echo "PASS  Stream Dock: the app's settings"
     else fail=$((fail+1)); echo "FAIL  Stream Dock: the app's settings"; grep FAIL "$TMP/docksettings.log"; tail -3 "$TMP/docksettings.log"; fi
 fi
+# MilkSuite Phone (its own program and zip, in phone/)
+if command -v dotnet >/dev/null && command -v mono >/dev/null; then
+    PEXE="$TMP/phone/MilkSuite Phone.exe"
+    if (cd "$HERE/../phone" && dotnet build -c Release -o "$TMP/phone" > "$TMP/phonebuild.log" 2>&1) && mono "$PEXE" --test "$TMP/phoneqr" > "$TMP/phone.log" 2>&1
+    then pass=$((pass+1)); echo "PASS  MilkSuite Phone: web server, private code, QR code, WoW's files"
+    else fail=$((fail+1)); echo "FAIL  MilkSuite Phone"; grep -E "FAIL| error " "$TMP/phone.log" "$TMP/phonebuild.log" | head -5; fi
+    # the QR codes read back with a real reader, when one is installed
+    if python3 -c "import cv2" 2>/dev/null; then
+        if python3 - "$TMP/phoneqr" <<'PY'
+import cv2, sys, os
+d = sys.argv[1]; texts = open(os.path.join(d, 'qr.txt')).read().split('\n')
+bad = [i for i, t in enumerate(texts) if t and cv2.QRCodeDetector().detectAndDecode(cv2.imread(os.path.join(d, 'qr%d.png' % i)))[0] != t]
+sys.exit(1 if bad else 0)
+PY
+        then pass=$((pass+1)); echo "PASS  MilkSuite Phone: its QR codes scan"
+        else fail=$((fail+1)); echo "FAIL  MilkSuite Phone: a QR code didn't scan"; fi
+    fi
+    if command -v node >/dev/null && node -e "require('playwright')" 2>/dev/null; then
+        if node "$HERE/ui-tests/phone.test.js" > "$TMP/phonepage.log" 2>&1 && node "$HERE/ui-tests/phone-live.test.js" "$PEXE" >> "$TMP/phonepage.log" 2>&1
+        then pass=$((pass+1)); echo "PASS  MilkSuite Phone: the phone page, and the real program serving it"
+        else fail=$((fail+1)); echo "FAIL  MilkSuite Phone: the phone page"; grep FAIL "$TMP/phonepage.log"; tail -3 "$TMP/phonepage.log"; fi
+    fi
+fi
 # MilkTable (a separate addon in extras/, shipped in the same zip)
 if bash "$HERE/../extras/MilkTable-tests/run.sh" > "$TMP/milktable.log" 2>&1; then pass=$((pass+1)); echo "PASS  MilkTable: rules and window ($(tail -1 "$TMP/milktable.log"))"
 else fail=$((fail+1)); echo "FAIL  MilkTable"; cat "$TMP/milktable.log"; fi
