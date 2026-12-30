@@ -75,6 +75,7 @@ run "app games: co-op, a host and a friend" "$HERE/../app/test/test_coop.lua" "$
 run "Mini Screen: the dot strip code" "$H/test_screenstrip.lua" "$ADDONS/MilkSuite_MiniScreen" "$H" "$TMP/strip_sample.txt"
 run "Mini Screen: bags, gold and page, nothing lost" "$H/test_screenstate.lua" "$ADDONS/MilkSuite_MiniScreen" "$H"
 run "Mini Screen: the part, strip, pages and button" "$H/test_screenpart.lua" "$ADDONS" "$H"
+run "Stream Dock: the part, its strip, session, keys and place" "$H/test_dockpart.lua" "$ADDONS" "$H"
 # The app reads the very sample the addon's test just wrote (needs mono and a built app).
 if command -v mono >/dev/null && [ -f "$HERE/../app/build/MilkSuiteLog.exe" ] && [ -f "$TMP/strip_sample.txt" ]; then
     if cmp -s "$TMP/strip_sample.txt" "$HERE/fixtures/strip_sample.txt" && (cd "$HERE/../app/build" && mono MilkSuiteLog.exe --striptest "$TMP/strip_sample.txt" > "$TMP/strip.log" 2>&1)

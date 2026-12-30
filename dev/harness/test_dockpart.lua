@@ -1,0 +1,198 @@
+-- Stream Dock: the part in the game. Its own switch and strip, what the strip carries,
+-- the session's per-hour figures, its key bindings (never set in combat) and its place
+-- beside the Mini Screen strip.
+-- lua5.1 test_dockpart.lua <AddOns dir> <harness dir>
+dofile(arg[2] .. "/mockwow.lua")
+local Decode = dofile(arg[2] .. "/strip_decode.lua")
+local out = function(s) io.stdout:write(s .. "\n") end
+local fails = 0
+local function check(c, w) if c then out("ok:   " .. w) else fails = fails + 1; out("FAIL: " .. w) end end
+
+local function Record(o)
+    o.SetColorTexture = function(t, r, g, b) t._rgb = { r, g, b } end
+    o.SetSize = function(t, w, h) t._w, t._h = w, h end
+    o.SetPoint = function(t, ...) t._pt = { ... } end
+    o.ClearAllPoints = function(t) t._pt = nil end
+    return o
+end
+local realCreate = CreateFrame
+CreateFrame = function(...)
+    local f = Record(realCreate(...))
+    local ct = f.CreateTexture
+    f.CreateTexture = function(self, ...) return Record(ct(self, ...)) end
+    return f
+end
+function GetPhysicalScreenSize() return 1920, 1080 end
+
+-- The game's state, as the fakes report it.
+MONEY = 50000
+LEVEL, XP, XPMAX, RESTED = 20, 1000, 4000, 2500
+MAIL = false
+DURABILITY = { [1] = { 40, 50 }, [5] = { 90, 100 }, [16] = { 10, 80 } }
+HEARTH_COUNT, HEARTH_START, HEARTH_DUR = 1, 0, 0
+FPS, NET_HOME, NET_WORLD = 59.6, 48, 61
+FRIENDS, GUILD = 3, 7
+COMBAT = false
+BINDS = {}
+function GetMoney() return MONEY end
+function UnitLevel() return LEVEL end
+function UnitXP() return XP end
+function UnitXPMax() return XPMAX end
+function GetXPExhaustion() return RESTED end
+function HasNewMail() return MAIL end
+function GetInventoryItemDurability(slot) local d = DURABILITY[slot]; if d then return d[1], d[2] end end
+function GetItemCount(id) if id == 6948 then return HEARTH_COUNT end return 0 end
+function GetItemCooldown(id) return HEARTH_START, HEARTH_DUR, 1 end
+function GetBindLocation() return "Goldshire" end
+function GetFramerate() return FPS end
+function GetNetStats() return 0, 0, NET_HOME, NET_WORLD end
+C_FriendList = { GetNumOnlineFriends = function() return FRIENDS end }
+function IsInGuild() return GUILD > 0 end
+function GetNumGuildMembers() return 20, GUILD end
+function InCombatLockdown() return COMBAT end
+function SetOverrideBinding(owner, prio, key, action) BINDS[key] = action end
+function SetOverrideBindingClick(owner, prio, key, button) BINDS[key] = "CLICK " .. button end
+function ClearOverrideBindings() BINDS = {} end
+C_Container = { GetContainerNumSlots = function(b) return b == 0 and 16 or (b == 1 and 10 or 0) end,
+    GetContainerItemInfo = function(b, s) if b == 0 and s <= 4 then return { itemID = 117, stackCount = 1, quality = 1 } end end }
+function GetInventoryItemID() return nil end
+
+local Suite = LoadAddon()
+Fire("PLAYER_LOGIN"); RunTimers(); Fire("PLAYER_ENTERING_WORLD", true, false); Tick(0.1)
+check(#ERRORS == 0, "loads with no errors" .. (ERRORS[1] and (": " .. ERRORS[1]) or ""))
+
+-- A part like every other, its settings kept safe.
+local db = MilkSuite_DockDB or {}
+check(type(MilkSuite_DockDB) == "table", "MilkSuite_DockDB exists")
+check(db.on == false and db.corner == "TOPLEFT" and db.block == 3, "starts off, top left, 3-pixel dots")
+check(Suite.MODULE_ADDONS.dock and Suite.MODULE_ADDONS.dock.addon == "MilkSuite_Dock", "the core lists the part")
+local inOrder = false
+for _, k in ipairs(Suite.MODULE_ORDER) do if k == "dock" then inOrder = true end end
+check(inOrder, "Stream Dock has its own tab")
+local declared = false
+for _, d in ipairs(Suite.DATA) do if d.var == "MilkSuite_DockDB" and d.module == "dock" then declared = true end end
+check(declared, "the core keeps its settings safe (Suite.DATA)")
+local toc, core = ReadToc("MilkSuite_Dock"), ReadToc("MilkSuite")
+check(not toc.fields.SavedVariables and toc.fields.Dependencies == "MilkSuite", "the part declares no saved tables and needs only the core")
+check(core.fields.SavedVariables:find("MilkSuite_DockDB", 1, true) and core.fields["X-MilkSuite-Parts"]:find("MilkSuite_Dock", 1, true), "core TOC declares its table and lists it")
+check(toc.fields["X-MilkSuite-About"] == Suite.MODULE_ADDONS.dock.about, "About line matches the core")
+local hist = io.open(arg[2] .. "/../saved-variables-history.txt"):read("*a")
+check(hist:find("MilkSuite_DockDB", 1, true) ~= nil, "saved-variables-history lists it")
+
+local D = _G.MilkSuite_Dock
+local strip = _G.MilkSuite_DockStrip
+check(D and strip, "the part and its strip frame exist")
+check(not strip:IsShown(), "no strip while it's off")
+check(next(BINDS) == nil, "no key bindings while it's off")
+
+-- Turn it on.
+Suite.modules.dock.SetEnabled(true)
+Tick(0.3)
+check(strip:IsShown(), "turning it on shows the strip")
+local function Blocks() local t = {}; for i = 1, 192 do local c = D.tex[i]._rgb; t[i] = { math.floor(c[1] * 3 + 0.5), math.floor(c[2] * 3 + 0.5), math.floor(c[3] * 3 + 0.5) } end return t end
+local function Six(b) return b[1] * 16 + b[2] * 4 + b[3] end
+local b = Blocks()
+check(Six(b[1]) == 15 and Six(b[2]) == 48 and Six(b[3]) == 12 and Six(b[4]) == 51, "its own sync colours, not Mini Screen's")
+
+-- What it carries.
+local function U(t, i, n) local v = 0; for k = 0, n - 1 do v = v * 256 + t[i + k] end return v end
+local function Parse(bytes)
+    local r, i = {}, 1
+    while i <= #bytes do
+        local ty = bytes[i]
+        if ty == 1 then r.flags = bytes[i + 1]; i = i + 2
+        elseif ty == 2 then r.gold = U(bytes, i + 1, 4); i = i + 5
+        elseif ty == 3 then r.free, r.total = U(bytes, i + 1, 2), U(bytes, i + 3, 2); i = i + 5
+        elseif ty == 4 then r.level, r.xp, r.max, r.rested = bytes[i + 1], U(bytes, i + 2, 4), U(bytes, i + 6, 4), U(bytes, i + 10, 4); i = i + 14
+        elseif ty == 5 then r.secs, r.goldDelta, r.xpGained = U(bytes, i + 1, 3), U(bytes, i + 4, 4) - 2147483648, U(bytes, i + 8, 4); i = i + 12
+        elseif ty == 6 then r.hearth = U(bytes, i + 1, 2); i = i + 3
+        elseif ty == 7 then r.dur = bytes[i + 1]; i = i + 2
+        elseif ty == 8 then r.ms, r.fps = U(bytes, i + 1, 2), bytes[i + 3]; i = i + 4
+        elseif ty == 9 then r.friends, r.guild = bytes[i + 1], bytes[i + 2]; i = i + 3
+        elseif ty == 10 then local len = bytes[i + 2]; local s = {}; for k = 1, len do s[k] = string.char(bytes[i + 2 + k]) end; r["text" .. bytes[i + 1]] = table.concat(s); i = i + 3 + len
+        elseif ty == 11 then r.keys = bytes[i + 1]; i = i + 2
+        else r.bad = ty; break end
+    end
+    return r
+end
+local function Now() Tick(1.1); local seq, bytes, ok = Decode(Blocks()); return Parse(bytes), ok, seq end
+local r, ok = Now()
+check(ok and not r.bad, "a whole, readable frame")
+check(r.gold == 50000, "gold")
+check(r.free == 22 and r.total == 26, "free and total bag slots (not what's in them)")
+check(r.level == 20 and r.xp == 1000 and r.max == 4000 and r.rested == 2500, "level, XP, XP to level and rested XP")
+check(r.flags == 0, "no new mail")
+check(r.dur == 12, "lowest durability: 10 of 80 is 12% (rounded down)")
+check(r.hearth == 0 and r.text1 == "Goldshire", "hearthstone ready, bound to Goldshire")
+check(r.ms == 61 and r.fps == 60, "latency and FPS")
+check(r.friends == 3 and r.guild == 7, "friends and guild online")
+check(r.keys == 1, "keys are set up")
+
+MAIL = true; HEARTH_START, HEARTH_DUR = GetTime() - 600, 3600
+Fire("UPDATE_PENDING_MAIL")
+r = Now()
+check(r.flags % 2 == 1, "new mail lights up")
+check(r.hearth >= 2995 and r.hearth <= 3000, "hearthstone cooldown left, in seconds: " .. tostring(r.hearth))
+HEARTH_COUNT = 0
+r = Now()
+check(r.hearth == 65535, "no hearthstone in the bags")
+
+-- This session: gold and XP gained, XP counted across a level up.
+MONEY = 80000; XP = 3500
+Fire("PLAYER_MONEY"); Fire("PLAYER_XP_UPDATE", "player")
+r = Now()
+check(r.goldDelta == 30000 and r.xpGained == 2500, "gold and XP made this session")
+LEVEL, XP, XPMAX = 21, 300, 4500
+Fire("PLAYER_LEVEL_UP", 21); Fire("PLAYER_XP_UPDATE", "player")
+r = Now()
+check(r.xpGained == 2500 + 500 + 300, "a level up doesn't lose the XP: " .. tostring(r.xpGained))
+MONEY = 20000; Fire("PLAYER_MONEY")
+r = Now()
+check(r.goldDelta == -30000, "spending shows as a loss")
+check(r.secs >= 4, "session time counts up: " .. tostring(r.secs))
+
+-- Key bindings: spare combinations, the game's own actions, never set in combat.
+check(BINDS["CTRL-SHIFT-ALT-F1"] == "CLICK MilkSuite_DockHearth", "F1 uses the hearthstone through its own button")
+local hb = _G.MilkSuite_DockHearth
+check(hb and hb:GetAttribute("type") == "item" and hb:GetAttribute("item") == "item:6948", "that button uses the Hearthstone item")
+check(BINDS["CTRL-SHIFT-ALT-F2"] == "TOGGLECHARACTER0" and BINDS["CTRL-SHIFT-ALT-F3"] == "INTERACTTARGET", "F2 character info, F3 interact")
+check(BINDS["CTRL-SHIFT-ALT-F4"] == "TOGGLEWORLDMAP" and BINDS["CTRL-SHIFT-ALT-F5"] == "OPENALLBAGS" and BINDS["CTRL-SHIFT-ALT-F6"] == "SCREENSHOT", "F4 map, F5 bags, F6 screenshot")
+COMBAT = true
+Suite.modules.dock.SetEnabled(false)
+check(BINDS["CTRL-SHIFT-ALT-F1"] ~= nil, "in combat the bindings wait")
+COMBAT = false; Fire("PLAYER_REGEN_ENABLED")
+check(next(BINDS) == nil and not strip:IsShown(), "after combat, turning it off clears them and hides the strip")
+COMBAT = true
+Suite.modules.dock.SetEnabled(true); Tick(0.3)
+check(next(BINDS) == nil, "turning it on in combat waits too")
+r = Now()
+check(r.keys == 0, "and says the keys aren't ready yet")
+COMBAT = false; Fire("PLAYER_REGEN_ENABLED")
+check(BINDS["CTRL-SHIFT-ALT-F2"] == "TOGGLECHARACTER0", "after combat they're set")
+
+-- Place: beside the Mini Screen strip when both use the same corner.
+local px = 768 / 1080 / 1
+local function Y() return strip._pt and strip._pt[5] or 0 end
+check(strip._pt and strip._pt[1] == "TOPLEFT" and math.abs(Y()) < 1e-6, "top left on its own")
+MilkSuite_ScreenDB = { on = true, corner = "TOPLEFT", block = 4 }
+D.Layout()
+check(math.abs(Y() - -(4 * 4 + 3) * px) < 1e-6, "just below a Mini Screen strip in the same corner")
+MilkSuite_ScreenDB.corner = "BOTTOMLEFT"; db.corner = "BOTTOMLEFT"; D.Layout()
+check(math.abs(Y() - (4 * 4 + 3) * px) < 1e-6, "just above it in a bottom corner")
+MilkSuite_ScreenDB.on = false; D.Layout()
+check(math.abs(Y()) < 1e-6, "back in the corner when Mini Screen is off")
+
+-- Pacing: quick while things change, once a second when quiet.
+local function Seq() return select(1, Decode(Blocks())) end
+Tick(1.1); local s0 = Seq(); Tick(0.3); local s1 = Seq()
+check(s1 == s0, "quiet: no new frame within a third of a second")
+Tick(0.8); check(Seq() ~= s1, "quiet: a new frame every second")
+MONEY = 99999; Fire("PLAYER_MONEY"); local s2 = Seq(); Tick(0.3)
+check(Seq() ~= s2, "a change shows within a third of a second")
+
+-- Reload: the session carries on.
+local saved = MilkSuite_DockDB
+check(type(saved.sessions) == "table" and next(saved.sessions) ~= nil, "the session is kept for a /reload")
+
+out(fails == 0 and "ALL GOOD" or (fails .. " FAILED"))
+os.exit(fails == 0 and 0 or 1)

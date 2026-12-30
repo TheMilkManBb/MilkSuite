@@ -19,3 +19,4 @@ MilkSuite_ArcadeDB         account
 MilkSuite_FinderDB         account
 MilkSuite_EmotesDB         account
 MilkSuite_ScreenDB         account
+MilkSuite_DockDB           account

@@ -162,6 +162,8 @@ function GetSpellInfo() return nil end
 function ReloadUI() RELOADED = true end
 function ClearOverrideBindings() end
 function SetOverrideBindingClick() end
+function SetOverrideBinding() end
+function ClearOverrideBindings() end
 function ToggleWorldMap() if WorldMapFrame:IsShown() then WorldMapFrame:Hide() else WorldMapFrame:Show() end end
 function HideUIPanel(f) f:Hide() end
 function ShowUIPanel(f) f:Show() end
