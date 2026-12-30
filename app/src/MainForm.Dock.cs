@@ -51,9 +51,9 @@ namespace MilkSuiteLog
         void DockTick()
         {
             if (miniReader == null) return;
-            int key = DockLink.ReadRequest(DockRequestFile, ref dockLastRequest);
-            if (key > 0) DockLink.Press(key, miniReader.WowWindow);
-            if (key == 0 && ++dockTicks % 4 != 0) return;   // otherwise once a second
+            var keys = DockLink.ReadRequest(DockRequestFile, ref dockLastRequest);
+            if (keys != null) DockLink.Press(keys, miniReader.WowWindow);
+            if (keys == null && ++dockTicks % 4 != 0) return;   // otherwise once a second
             var now = DateTime.Now;
             var st = miniReader.Dock;
             long copper;

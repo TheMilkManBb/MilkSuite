@@ -16,6 +16,11 @@ Versions before 1.4.0 were not kept.
 - **Key buttons with the real game icons:** Hearthstone (with its cooldown and where it's set), Character
   info, Interact, World map, Open all bags, Screenshot. The part binds them to Ctrl+Shift+F1 to F6 while
   it's on (never in combat); the app presses them only while WoW is the window in front.
+- **Your own keybinds:** click a key button in VSD Craft and press your WoW key in its **Key in WoW** box (or
+  type it the way WoW's Key Bindings show it). Leave it empty to use MilkSuite's own key.
+- **Game key button:** presses any key you've bound in WoW, with a name and a game icon you pick (a short list,
+  or any icon by its Wowhead name).
+- Alt+F4, the Windows key and Windows' own shortcuts are refused everywhere, so no button can close WoW.
 - **Removed:** the Mini screen page button on the Stream Dock, and page picks from it. Reinstall the plugin
   from the app's Stream Dock page, then put the new buttons on your keys.
 - Nothing about combat, your target or what's in your bags is sent.

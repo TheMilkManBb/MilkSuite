@@ -28,7 +28,10 @@ for (const f of fs.readdirSync(bundle)) files[NAME + '/plugin/' + f] = fs.readFi
 const manifest = JSON.parse(files[NAME + '/manifest.json']);
 const version = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'))).version;
 if (manifest.Version !== version) throw new Error('manifest Version ' + manifest.Version + ' is not ' + version);
-for (const a of manifest.Actions) if (!files[NAME + '/' + a.Icon]) throw new Error('missing icon ' + a.Icon);
+for (const a of manifest.Actions) {
+    if (!files[NAME + '/' + a.Icon]) throw new Error('missing icon ' + a.Icon);
+    if (a.PropertyInspectorPath && !files[NAME + '/' + a.PropertyInspectorPath]) throw new Error('missing settings panel ' + a.PropertyInspectorPath);
+}
 if (!files[NAME + '/plugin/index.js']) throw new Error('no program');
 
 const zip = zipSync(files, { level: 6 });

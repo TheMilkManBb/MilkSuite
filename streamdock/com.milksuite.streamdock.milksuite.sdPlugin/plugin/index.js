@@ -6,20 +6,47 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { connect } = require('./sd');
+const K = require('../propertyInspector/keys.js');
 
 const DIR = process.env.MILKSUITE_DOCK_DIR || path.join(process.env.LOCALAPPDATA || '', 'MilkSuite Log');
 const DATA = path.join(DIR, 'dock.json');
 const REQUEST = path.join(DIR, 'dock-request.txt');
 const IMG = path.join(DIR, 'dock-img');
+const WANT = path.join(DIR, 'dock-want.txt');
 const STALE_MS = 10000;
 const PER_HOUR_AFTER = 120;   // seconds of play before per-hour figures mean much
 
 const INFO = ['gold', 'xp', 'bags', 'mail', 'durability', 'net', 'social'];
 const KEYS = { hearth: 1, character: 2, interact: 3, map: 4, allbags: 5, screenshot: 6 };
-const LABEL = { hearth: 'Hearthstone', character: 'Character', interact: 'Interact', map: 'World map', allbags: 'Bags', screenshot: 'Screenshot', mail: 'Mail' };
-const PICTURED = new Set([...Object.keys(KEYS), 'mail']);
+const LABEL = { gamekey: 'Game key', hearth: 'Hearthstone', character: 'Character', interact: 'Interact', map: 'World map', allbags: 'Bags', screenshot: 'Screenshot', mail: 'Mail' };
+const PICTURED = new Set([...Object.keys(KEYS), 'mail', 'gamekey']);
 
-const buttons = new Map();   // context -> { kind, controller, w, h, last }
+const buttons = new Map();   // context -> { kind, controller, w, h, last, settings }
+
+// A button's own key from its settings: { combo } if set and fine, { why } if refused, {} if not set.
+function ownKey(b) {
+    const raw = b.settings && b.settings.key;
+    if (!raw || !String(raw).trim()) return {};
+    const r = K.parse(raw);
+    return r.ok ? { combo: r.combo } : { why: r.why };
+}
+// What a Game key button shows: its icon, name and key, as the line the app draws it from.
+function gameLine(b) {
+    const s = b.settings || {};
+    const icon = K.iconOk(s.icon) ? s.icon : 'inv_misc_questionmark';
+    return icon + '|' + K.cleanLabel(s.label) + '|' + (ownKey(b).combo || '');
+}
+let wantWritten = null;
+function writeWants() {
+    const lines = [...new Set([...buttons.values()].filter(b => b.kind === 'gamekey').map(gameLine))].join('\n');
+    if (lines === wantWritten) return;
+    try {
+        fs.mkdirSync(DIR, { recursive: true });
+        fs.writeFileSync(WANT + '.tmp', lines);
+        fs.renameSync(WANT + '.tmp', WANT);
+        wantWritten = lines;
+    } catch { /* the app's folder isn't there */ }
+}
 let data = null, raw = null, requests = 0;
 
 function readData() {
@@ -99,7 +126,15 @@ function draw(b) {
             text(w / 2, h * 0.5, f, DIM, lines[0]) + text(w / 2, h * 0.5 + f * 1.25, f, DIM, lines[1]));
     }
     if (PICTURED.has(kind)) {
-        const p = picture(kind);
+        const own = ownKey(b);
+        if (own.why) return card(w, h, LABEL[kind], 'Key refused', DOWN, [['set another', DIM]]);
+        if (kind === 'gamekey') {
+            const line = gameLine(b), label = line.split('|')[1] || 'Game key';
+            const p = picture('g-' + K.hash(line));
+            if (p) return p;
+            return card(w, h, label, own.combo || 'Set a key', own.combo ? GOLD : DIM, []);
+        }
+        const p = picture(own.combo ? kind + '-own' : kind) || picture(kind);
         if (p) return p;
         // Before the app has drawn it: a plain button.
         if (kind === 'mail') return card(w, h, 'Mail', data.mail ? 'New mail' : 'No mail', data.mail ? GOLD : DIM, []);
@@ -146,17 +181,21 @@ function render(context, force) {
 }
 const renderAll = () => { for (const c of buttons.keys()) render(c); };
 
-function pressKey(n) {
+function request(what) {
     try {
         fs.mkdirSync(DIR, { recursive: true });
         const tmp = REQUEST + '.tmp';
-        fs.writeFileSync(tmp, 'key ' + n + ' ' + Date.now().toString(36) + '-' + (++requests));
+        fs.writeFileSync(tmp, what + ' ' + Date.now().toString(36) + '-' + (++requests));
         fs.renameSync(tmp, REQUEST);
     } catch { /* the app's folder isn't there: nothing to tell */ }
 }
 function press(context) {
     const b = buttons.get(context);
-    if (b && KEYS[b.kind]) pressKey(KEYS[b.kind]);
+    if (!b || !(KEYS[b.kind] || b.kind === 'gamekey')) return;
+    const own = ownKey(b);
+    if (own.why) return;                                   // refused: press nothing
+    if (own.combo) request('press ' + own.combo);
+    else if (KEYS[b.kind]) request('key ' + KEYS[b.kind]);  // MilkSuite's own key
 }
 
 sd = connect(m => {
@@ -164,14 +203,23 @@ sd = connect(m => {
     const ctx = m.context, p = m.payload || {};
     switch (m.event) {
         case 'willAppear': {
-            if (!INFO.includes(kind) && !KEYS[kind]) return;
+            if (!INFO.includes(kind) && !KEYS[kind] && kind !== 'gamekey') return;
             const w = p.width > 0 ? p.width : 144, h = p.height > 0 ? p.height : 144;
-            buttons.set(ctx, { kind, controller: p.controller || 'Keypad', w, h, last: null });
+            buttons.set(ctx, { kind, controller: p.controller || 'Keypad', w, h, last: null, settings: p.settings || {} });
             readData();
+            writeWants();
             render(ctx, true);
             break;
         }
-        case 'willDisappear': buttons.delete(ctx); break;
+        case 'didReceiveSettings': {
+            const b = buttons.get(ctx);
+            if (!b) return;
+            b.settings = p.settings || {};
+            writeWants();
+            render(ctx, true);
+            break;
+        }
+        case 'willDisappear': buttons.delete(ctx); writeWants(); break;
         case 'keyUp': case 'dialUp': case 'touchTap': press(ctx); break;
     }
 });

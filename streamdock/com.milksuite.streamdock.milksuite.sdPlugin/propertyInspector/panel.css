@@ -1,0 +1,10 @@
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; background: #2a2a2a; color: #eee; margin: 0; padding: 10px 12px; }
+label { display: block; margin: 10px 0 4px; color: #ccc; }
+input, select { width: 100%; box-sizing: border-box; background: #1c1c1c; color: #fff; border: 1px solid #555; border-radius: 4px; padding: 6px 8px; font-size: 13px; }
+#record { cursor: pointer; font-weight: bold; color: #ffd100; }
+#record:focus { border-color: #ffd100; outline: none; }
+.row { display: flex; gap: 6px; align-items: center; }
+button { background: #3a3a3a; color: #eee; border: 1px solid #666; border-radius: 4px; padding: 6px 10px; cursor: pointer; white-space: nowrap; }
+#note { margin-top: 10px; color: #b8a888; line-height: 1.4; }
+#note.bad { color: #ff7a6a; }
+.small { color: #999; font-size: 12px; margin-top: 8px; line-height: 1.4; }

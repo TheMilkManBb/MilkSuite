@@ -1,0 +1,48 @@
+# Key combinations a Stream Dock button may press: what's typed or recorded, then how both the plugin and
+# the app must read it (or ! and a word from the reason it's refused). Checked by streamdock/test/keys.test.js
+# and MilkSuiteLog.exe --docktest.
+M	M
+m	M
+Shift+M	Shift+M
+shift-m	Shift+M
+SHIFT-M	Shift+M
+alt+ctrl+1	Ctrl+Alt+1
+Control+Shift+F12	Ctrl+Shift+F12
+CTRL-SHIFT-ALT-Z	Ctrl+Shift+Alt+Z
+F	F
+F1	F1
+f24	F24
+Ctrl+-	Ctrl+-
+CTRL--	Ctrl+-
+=	=
+Shift+[	Shift+[
+\	\
+'	'
+`	`
+space	Space
+Esc	Escape
+return	Enter
+Up	Up
+PageDown	PageDown
+NUMPAD5	Numpad5
+NumpadPlus	NumpadPlus
+Alt+Enter	Alt+Enter
+  Shift + M  	Shift+M
+Alt+F4	!closes
+ALT-F4	!closes
+Ctrl+Shift+Alt+F4	!closes
+Ctrl+Alt+Delete	!Windows
+Alt+Tab	!Windows
+Alt+Escape	!Windows
+Ctrl+Escape	!Windows
+Ctrl+Shift+Escape	!Windows
+Alt+Space	!Windows
+Win+R	!Windows
+BUTTON4	!mouse
+MouseWheelUp	!mouse
+Shift	!key
+Ctrl+Shift	!key
+Hyper+M	!know
+Shift+M+K	!know
+MM	!know
+	!empty

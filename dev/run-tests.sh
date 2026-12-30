@@ -101,13 +101,13 @@ fi
 # Stream Dock (N4): the app's side, the plugin against a stand-in for VSD Craft (also on a file the
 # app wrote), and the app's settings for it. Needs mono + a built app, node, and npm install in streamdock/.
 if command -v mono >/dev/null && [ -f "$HERE/../app/build/MilkSuiteLog.exe" ] && [ -f "$TMP/dock_strip_sample.txt" ]; then
-    cp "$HERE/fixtures/strip_sample.txt" "$TMP/strip_sample.txt" 2>/dev/null
+    cp "$HERE/fixtures/strip_sample.txt" "$TMP/strip_sample.txt" 2>/dev/null; cp "$HERE/fixtures/key_cases.txt" "$TMP/key_cases.txt"
     if cmp -s "$TMP/dock_strip_sample.txt" "$HERE/fixtures/dock_strip_sample.txt" && (cd "$HERE/../app/build" && mono MilkSuiteLog.exe --docktest "$TMP/dock_strip_sample.txt" "$TMP/dock_sample.json" > "$TMP/dock.log" 2>&1)
     then pass=$((pass+1)); echo "PASS  Stream Dock: the app reads the game's strip; its link, pictures and keys"
     else fail=$((fail+1)); echo "FAIL  Stream Dock: the app's link"; grep FAIL "$TMP/dock.log"; fi
 fi
 if command -v node >/dev/null && [ -d "$HERE/../streamdock/node_modules/ws" ]; then
-    if (cd "$HERE/../streamdock" && DOCK_SAMPLE=$([ -f "$TMP/dock_sample.json" ] && echo "$TMP/dock_sample.json") node --test test/plugin.test.js > "$TMP/dockplugin.log" 2>&1)
+    if (cd "$HERE/../streamdock" && DOCK_SAMPLE=$([ -f "$TMP/dock_sample.json" ] && echo "$TMP/dock_sample.json") node --test test/plugin.test.js test/keys.test.js test/inspector.test.js > "$TMP/dockplugin.log" 2>&1)
     then pass=$((pass+1)); echo "PASS  Stream Dock: the plugin's buttons and knobs"
     else fail=$((fail+1)); echo "FAIL  Stream Dock: the plugin"; grep -E "^not ok|Error" "$TMP/dockplugin.log" | head -5; fi
 fi

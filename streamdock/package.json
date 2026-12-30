@@ -4,7 +4,7 @@
   "version": "2.5.9",
   "description": "Builds and tests the MilkSuite Stream Dock plugin (VSDinside / MiraBox N4).",
   "scripts": {
-    "test": "node --test test/plugin.test.js",
+    "test": "node --test test/plugin.test.js test/keys.test.js test/inspector.test.js",
     "build": "node build.js"
   },
   "dependencies": { "ws": "^8.18.0" },

@@ -32,26 +32,30 @@
   },
   "com.milksuite.streamdock.milksuite.hearth": {
     "Name": "Hearthstone",
-    "Tooltip": "Uses your Hearthstone (shows its cooldown and where it's set)"
+    "Tooltip": "Uses your Hearthstone (shows its cooldown and where it's set). Click it in VSD Craft to use your own WoW key for it"
   },
   "com.milksuite.streamdock.milksuite.character": {
     "Name": "Character info",
-    "Tooltip": "Opens your character window"
+    "Tooltip": "Opens your character window. Click it in VSD Craft to use your own WoW key for it"
   },
   "com.milksuite.streamdock.milksuite.interact": {
     "Name": "Interact",
-    "Tooltip": "Interacts with your target"
+    "Tooltip": "Interacts with your target. Click it in VSD Craft to use your own WoW key for it"
   },
   "com.milksuite.streamdock.milksuite.map": {
     "Name": "World map",
-    "Tooltip": "Opens the world map"
+    "Tooltip": "Opens the world map. Click it in VSD Craft to use your own WoW key for it"
   },
   "com.milksuite.streamdock.milksuite.allbags": {
     "Name": "Open all bags",
-    "Tooltip": "Opens all your bags"
+    "Tooltip": "Opens all your bags. Click it in VSD Craft to use your own WoW key for it"
   },
   "com.milksuite.streamdock.milksuite.screenshot": {
     "Name": "Screenshot",
-    "Tooltip": "Takes a screenshot"
+    "Tooltip": "Takes a screenshot. Click it in VSD Craft to use your own WoW key for it"
+  },
+  "com.milksuite.streamdock.milksuite.gamekey": {
+    "Name": "Game key",
+    "Tooltip": "Presses any key you've bound in WoW, with a name and game icon you pick"
   }
 }

@@ -63,8 +63,11 @@ function writeDock(dir, o) {
         durability: 13, ms: 61, fps: 60, friends: 3, guild: 7, updated: new Date().toISOString(), ...o };
     fs.writeFileSync(path.join(dir, 'dock.json'), JSON.stringify(d));
 }
-const appear = (action, ctx, controller = 'Keypad', w = 144, h = 144) =>
-    ({ event: 'willAppear', action: P + action, context: ctx, device: 'DEV', payload: { settings: {}, controller, width: w, height: h, coordinates: { column: 0, row: 0 } } });
+const appear = (action, ctx, controller = 'Keypad', w = 144, h = 144, settings = {}) =>
+    ({ event: 'willAppear', action: P + action, context: ctx, device: 'DEV', payload: { settings, controller, width: w, height: h, coordinates: { column: 0, row: 0 } } });
+const settingsFor = (action, ctx, settings) => ({ event: 'didReceiveSettings', action: P + action, context: ctx, device: 'DEV', payload: { settings, coordinates: { column: 0, row: 0 } } });
+const K = require('../com.milksuite.streamdock.milksuite.sdPlugin/propertyInspector/keys.js');
+const readWant = dir => { try { return fs.readFileSync(path.join(dir, 'dock-want.txt'), 'utf8').split('\n').filter(Boolean); } catch { return []; } };
 const keyUp = (action, ctx) => ({ event: 'keyUp', action: P + action, context: ctx, payload: { settings: {}, coordinates: { column: 0, row: 0 } } });
 const readRequest = dir => { try { return fs.readFileSync(path.join(dir, 'dock-request.txt'), 'utf8'); } catch { return ''; } };
 const waitFor = async (fn, ms = 3000) => { const end = Date.now() + ms; while (Date.now() < end) { if (fn()) return true; await new Promise(r => setTimeout(r, 50)); } return false; };
@@ -142,6 +145,55 @@ test('the MilkSuite Stream Dock plugin', async (t) => {
         sd.send(keyUp('mail', 'M1'));
         await new Promise(r => setTimeout(r, 300));
         assert.strictEqual(readRequest(dir), before, 'info buttons press nothing');
+    });
+
+    await t.test('a key button set to your own WoW key presses that key', async () => {
+        sd.send(appear('character', 'OWN', 'Keypad', 144, 144, { key: 'shift-c' }));
+        await sd.raw('OWN');
+        let before = readRequest(dir);
+        sd.send(keyUp('character', 'OWN'));
+        assert.ok(await waitFor(() => readRequest(dir) !== before && readRequest(dir).startsWith('press Shift+C ')), 'asks for Shift+C');
+        fs.writeFileSync(path.join(dir, 'dock-img', 'character-own.png'), Buffer.concat([PNG, Buffer.from([0])]));
+        await sd.next(m => m.event === 'setImage' && m.context === 'OWN' && m.payload.image.endsWith(Buffer.concat([PNG, Buffer.from([0])]).toString('base64')), 3000);
+        sd.send(settingsFor('character', 'OWN', { key: 'C' }));
+        before = readRequest(dir);
+        await new Promise(r => setTimeout(r, 50));
+        sd.send(keyUp('character', 'OWN'));
+        assert.ok(await waitFor(() => readRequest(dir) !== before && readRequest(dir).startsWith('press C ')), 'a changed setting is used at once');
+        sd.send(settingsFor('character', 'OWN', { key: 'Alt+F4' }));
+        await sd.next(m => m.event === 'setImage' && m.context === 'OWN' && /can.t be used/i.test(text(m)) || false, 3000).catch(() => null);
+        before = readRequest(dir);
+        sd.send(keyUp('character', 'OWN'));
+        await new Promise(r => setTimeout(r, 300));
+        assert.strictEqual(readRequest(dir), before, 'a refused key presses nothing');
+        sd.send(settingsFor('character', 'OWN', { key: '' }));
+        before = readRequest(dir);
+        await new Promise(r => setTimeout(r, 50));
+        sd.send(keyUp('character', 'OWN'));
+        assert.ok(await waitFor(() => readRequest(dir) !== before && readRequest(dir).startsWith('key 2 ')), 'left empty, it uses MilkSuite\'s own key again');
+    });
+
+    await t.test('Game key: any key, with an icon and a name you pick', async () => {
+        const set = { key: 'Shift+M', icon: 'ability_mount_ridinghorse', label: 'Mount' };
+        sd.send(appear('gamekey', 'GK', 'Keypad', 144, 144, set));
+        const first = await sd.image('GK');
+        assert.match(first, /Mount/, 'a plain picture until the app draws it');
+        assert.ok(await waitFor(() => readWant(dir).includes('ability_mount_ridinghorse|Mount|Shift+M')), 'asks the app for its picture');
+        const file = 'g-' + K.hash('ability_mount_ridinghorse|Mount|Shift+M') + '.png';
+        fs.writeFileSync(path.join(dir, 'dock-img', file), PNG);
+        await sd.next(m => m.event === 'setImage' && m.context === 'GK' && !isSvg(m));
+        const before = readRequest(dir);
+        sd.send(keyUp('gamekey', 'GK'));
+        assert.ok(await waitFor(() => readRequest(dir) !== before && readRequest(dir).startsWith('press Shift+M ')));
+        sd.send(appear('gamekey', 'GK2', 'Keypad', 144, 144, { icon: '../../evil', label: 'x|y\nz' }));
+        assert.match(await sd.image('GK2'), /Set a key/, 'no key yet: says so');
+        assert.ok(await waitFor(() => readWant(dir).includes('inv_misc_questionmark|x y z|')), 'an odd icon name falls back; the name is cleaned');
+        const b2 = readRequest(dir);
+        sd.send(keyUp('gamekey', 'GK2'));
+        await new Promise(r => setTimeout(r, 300));
+        assert.strictEqual(readRequest(dir), b2, 'with no key, pressing does nothing');
+        sd.send({ event: 'willDisappear', action: P + 'gamekey', context: 'GK2', payload: { settings: {} } });
+        assert.ok(await waitFor(() => !readWant(dir).some(l => l.includes('x y z'))), 'a removed button\'s picture is no longer asked for');
     });
 
     await t.test('Mail: lit with new mail', async () => {

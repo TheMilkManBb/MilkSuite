@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>MilkSuite game key</title><link rel="stylesheet" href="../panel.css"></head>
+<body>
+  <label for="record">Key in WoW (click, then press it)</label>
+  <div class="row"><input id="record" readonly placeholder="No key yet"><button id="clear">Clear</button></div>
+  <label for="typed">Or type it, as WoW's key bindings show it</label>
+  <input id="typed" placeholder="e.g. SHIFT-M">
+  <label for="label">Name on the button</label>
+  <input id="label" maxlength="14" placeholder="e.g. Mount">
+  <label for="icon">Icon</label>
+  <select id="icon"></select>
+  <label for="iconName">Any game icon by name (from its Wowhead page)</label>
+  <input id="iconName" placeholder="e.g. spell_nature_swiftness">
+  <p id="note"></p>
+  <p class="small">Presses any key you've bound in WoW: a mount, a spell, an action bar slot. Alt+F4 and Windows keys can't be used.</p>
+  <script src="../keys.js"></script><script src="../panel.js"></script>
+</body></html>

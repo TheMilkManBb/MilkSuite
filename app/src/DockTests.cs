@@ -86,6 +86,27 @@ namespace MilkSuiteLog
                 Check(h <= MiniReader.CornerH + 8, "even with 5-pixel dots");
             }
 
+            // Keys the player sets on a button: read the same way as the plugin reads them.
+            int keyCases = 0;
+            foreach (var line in File.ReadAllLines(Path.Combine(Path.GetDirectoryName(fixture), "key_cases.txt")))
+            {
+                if (line.StartsWith("#") || !line.Contains("\t")) continue;
+                var parts = line.Split('\t');
+                string combo, why;
+                bool ok = DockKeys.Parse(parts[0], out combo, out why);
+                if (parts[1].StartsWith("!")) { if (ok || why.IndexOf(parts[1].Substring(1), StringComparison.OrdinalIgnoreCase) < 0) Check(false, "refuses " + parts[0] + " (" + why + ")"); }
+                else if (!ok || combo != parts[1]) Check(false, "reads " + parts[0] + " as " + parts[1] + " (got " + combo + why + ")");
+                keyCases++;
+            }
+            Check(keyCases > 40, "reads all " + keyCases + " key cases as the plugin does");
+            Check(DockKeys.Hash("") == "811c9dc5" && DockKeys.Hash("a") == "e40c292c", "picture names are worked out as the plugin does");
+            var vk = DockKeys.Keys("Ctrl+Shift+M");
+            Check(vk != null && vk.Select(k => k.Vk).SequenceEqual(new byte[] { 0x11, 0x10, 0x4D }), "Ctrl+Shift+M presses Ctrl, Shift, M");
+            vk = DockKeys.Keys("Up");
+            Check(vk != null && vk.Length == 1 && vk[0].Vk == 0x26 && vk[0].Extended, "arrow keys are pressed as the arrow keys, not the number pad");
+            Check(DockKeys.Keys("Alt+F4") == null && DockKeys.Keys("Win+R") == null && DockKeys.Keys("junk") == null, "a refused or unknown key presses nothing");
+            Check(DockKeys.Keys("Numpad5")[0].Vk == 0x65 && DockKeys.Keys("'")[0].Vk == 0xDE && DockKeys.Keys("F24")[0].Vk == 0x87, "number pad, punctuation, F24");
+
             // What it says.
             var st = new DockState();
             Check(st.Apply(payload), "reading it changes the state");
@@ -129,13 +150,17 @@ namespace MilkSuiteLog
                 // Key requests from the plugin.
                 string req = Path.Combine(dir, "dock-request.txt");
                 string last = null;
-                Check(DockLink.ReadRequest(req, ref last) == 0, "no request file: nothing to do");
-                File.WriteAllText(req, "key 1 a1"); Check(DockLink.ReadRequest(req, ref last) == 1, "a press of the Hearthstone button");
-                Check(DockLink.ReadRequest(req, ref last) == 0, "pressed once, done once");
-                File.WriteAllText(req, "key 6 a2"); Check(DockLink.ReadRequest(req, ref last) == 6, "Screenshot");
-                File.WriteAllText(req, "key 7 a3"); Check(DockLink.ReadRequest(req, ref last) == 0, "a key that isn't one of the six is ignored");
-                File.WriteAllText(req, "2 a4"); Check(DockLink.ReadRequest(req, ref last) == 0, "an old page request is ignored");
-                File.WriteAllText(req, "junk"); Check(DockLink.ReadRequest(req, ref last) == 0, "junk is ignored");
+                Func<DockKeys.Key[], string> keys = k => k == null ? "none" : string.Join(",", k.Select(x => x.Vk.ToString("X2")));
+                Check(DockLink.ReadRequest(req, ref last) == null, "no request file: nothing to do");
+                File.WriteAllText(req, "key 1 a1"); Check(keys(DockLink.ReadRequest(req, ref last)) == "11,10,70", "a press of the Hearthstone button: its own key");
+                Check(DockLink.ReadRequest(req, ref last) == null, "pressed once, done once");
+                File.WriteAllText(req, "key 6 a2"); Check(keys(DockLink.ReadRequest(req, ref last)) == "11,10,75", "Screenshot");
+                File.WriteAllText(req, "key 7 a3"); Check(DockLink.ReadRequest(req, ref last) == null, "a key that isn't one of the six is ignored");
+                File.WriteAllText(req, "press Shift+M a4"); Check(keys(DockLink.ReadRequest(req, ref last)) == "10,4D", "a button set to the player's own key presses that key");
+                File.WriteAllText(req, "press Alt+F4 a5"); Check(DockLink.ReadRequest(req, ref last) == null, "Alt+F4 is refused even if the plugin asks");
+                File.WriteAllText(req, "press Win+R a6"); Check(DockLink.ReadRequest(req, ref last) == null, "the Windows key is refused");
+                File.WriteAllText(req, "2 a7"); Check(DockLink.ReadRequest(req, ref last) == null, "an old page request is ignored");
+                File.WriteAllText(req, "junk"); Check(DockLink.ReadRequest(req, ref last) == null, "junk is ignored");
                 Check(DockLink.KeyCombo(1).SequenceEqual(new byte[] { 0x11, 0x10, 0x70 }) && DockLink.KeyCombo(6).Last() == 0x75, "Ctrl+Shift+F1 .. F6");
                 Check(Enumerable.Range(1, 6).All(n => !DockLink.KeyCombo(n).Contains((byte)0x12)), "no button ever holds Alt (Alt+F4 closes WoW)");
                 Check(DockLink.KeyCombo(0) == null && DockLink.KeyCombo(7) == null, "nothing else is ever pressed");
@@ -167,6 +192,16 @@ namespace MilkSuiteLog
                 Check(all.ContainsKey("hearth") && all.ContainsKey("mail") && all.ContainsKey("character") && all.ContainsKey("interact")
                     && all.ContainsKey("map") && all.ContainsKey("allbags") && all.ContainsKey("screenshot"), "pictures for every icon button");
                 Check(all["mail"].Lit && all["mail"].Sub == "New mail" && !all["hearth"].Lit, "mail lights up; no hearthstone is dimmed");
+                var notReady = new DockState(); notReady.Apply(new byte[] { 11, 0 }); notReady.Seen(DateTime.Now);
+                var nr = DockIcons.Buttons(notReady, true, DateTime.UtcNow);
+                Check(!nr["character"].Lit && nr["character"].Sub == "After combat", "MilkSuite's own keys wait for combat to end");
+                Check(nr["character-own"].Lit && nr["map-own"].Lit, "buttons set to the player's own keys don't wait for MilkSuite's");
+                Check(nr["hearth-own"].Sub != "After combat", "nor does a Hearthstone on the player's own key");
+                var gone = DockIcons.Buttons(new DockState(), false, DateTime.UtcNow);
+                Check(!gone["character-own"].Lit && gone["character-own"].Sub == "WoW not seen", "but they do say when WoW isn't there");
+                var wants = DockIcons.ReadWants(new[] { "ability_mount_ridinghorse|Mount|Shift+M", "../evil|x|y", "inv_potion_54|Potion|", "bad line" });
+                Check(wants.Count == 2 && wants[0].File == "g-" + DockKeys.Hash("ability_mount_ridinghorse|Mount|Shift+M") && wants[0].Face.Sub == "Shift+M", "game key buttons: each its own picture, odd lines refused");
+                Check(wants[1].Face.Sub == "Set a key", "a game key with no key yet says so");
 
                 // Installing the plugin.
                 string root = Path.Combine(dir, "plugins");

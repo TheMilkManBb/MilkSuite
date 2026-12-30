@@ -5,6 +5,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Drawing.Text;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -34,8 +35,9 @@ namespace MilkSuiteLog
             bool live, keys, mail; int? hearth; string place;
             lock (st.Lock) { live = st.Live; keys = st.KeysReady; mail = st.Mail; hearth = st.Hearth; place = st.HearthPlace ?? ""; }
             string wait = !wowFound ? "WoW not seen" : !live ? "No dots seen" : !keys ? "After combat" : null;
-            Func<string, string, string, Face> key = (icon, label, ready) =>
-                new Face { Icon = icon, Label = label, Sub = wait ?? ready, Lit = wait == null };
+            Func<string, string, string, Face> key = (icon, label, readyText) =>
+                new Face { Icon = icon, Label = label, Sub = wait ?? readyText, Lit = wait == null };
+            Func<string, string> ready = k => k == "allbags" ? "Open all" : k == "character" || k == "map" ? "Open" : k == "interact" ? "Target" : k == "hearth" ? place : "Take one";
             var d = new Dictionary<string, Face>();
             var h = key("inv_misc_rune_01", "Hearthstone", place);
             if (wait == null && hearth == null) { h.Sub = "Not in bags"; h.Lit = false; }
@@ -47,6 +49,19 @@ namespace MilkSuiteLog
             d["map"] = key("inv_misc_map_01", "World map", "Open");
             d["allbags"] = key("inv_misc_bag_08", "Bags", "Open all");
             d["screenshot"] = key("inv_misc_spyglass_03", "Screenshot", "Take one");
+            // The same buttons set to the player's own WoW keys: they need WoW, not MilkSuite's keys or the dots.
+            string gone = !wowFound ? "WoW not seen" : null;
+            foreach (var k in new[] { "hearth", "character", "interact", "map", "allbags", "screenshot" })
+            {
+                var f = d[k];
+                var own = new Face { Icon = f.Icon, Label = f.Label, Sub = gone ?? ready(k), Lit = gone == null };
+                if (k == "hearth" && gone == null)
+                {
+                    own.Sub = !live ? "" : hearth == null ? "Not in bags" : hearth > 0 ? Time(hearth.Value) : place;
+                    if (live && (hearth == null || hearth > 0)) own.Lit = false;
+                }
+                d[k + "-own"] = own;
+            }
             return d;
         }
 
@@ -89,6 +104,26 @@ namespace MilkSuiteLog
             }
         }
 
+        public sealed class Want { public string File; public Face Face; }
+
+        /// <summary>The Game key buttons' pictures the plugin asks for (dock-want.txt: "icon|label|key" a line).
+        /// Odd lines are refused; at most 40.</summary>
+        public static List<Want> ReadWants(IEnumerable<string> lines, bool wowFound = true)
+        {
+            var list = new List<Want>();
+            foreach (var line in lines.Take(40))
+            {
+                var p = (line ?? "").Split('|');
+                if (p.Length != 3 || Url(p[0]) == null || p[1].Length > 14 || p[2].Length > 40) continue;
+                string combo = "", why;
+                bool hasKey = p[2].Length > 0 && DockKeys.Parse(p[2], out combo, out why);
+                list.Add(new Want {
+                    File = "g-" + DockKeys.Hash(line),
+                    Face = new Face { Icon = p[0], Label = p[1], Sub = !hasKey ? "Set a key" : !wowFound ? "WoW not seen" : combo, Lit = hasKey && wowFound } });
+            }
+            return list;
+        }
+
         // ---- Fetching and keeping the game icons, and writing the pictures for the plugin.
         static readonly Dictionary<string, DateTime> tried = new Dictionary<string, DateTime>();
         static readonly Dictionary<string, string> written = new Dictionary<string, string>();
@@ -129,7 +164,14 @@ namespace MilkSuiteLog
         {
             string icons = Path.Combine(root, "dock-icons"), imgs = Path.Combine(root, "dock-img");
             Directory.CreateDirectory(imgs);
-            foreach (var kv in Buttons(st, wowFound, DateTime.UtcNow))
+            var faces = Buttons(st, wowFound, DateTime.UtcNow);
+            try
+            {
+                string want = Path.Combine(root, "dock-want.txt");
+                if (File.Exists(want)) foreach (var w in ReadWants(File.ReadAllLines(want), wowFound)) faces[w.File] = w.Face;
+            }
+            catch { }
+            foreach (var kv in faces)
             {
                 string sig = kv.Value.Sig + (File.Exists(Path.Combine(icons, kv.Value.Icon + ".jpg")) ? "+" : "-"), had;
                 lock (written) if (written.TryGetValue(kv.Key, out had) && had == sig) continue;
@@ -145,6 +187,13 @@ namespace MilkSuiteLog
                 catch { }
                 finally { if (img != null) img.Dispose(); }
             }
+            // Pictures of Game key buttons no longer on the Stream Dock.
+            try
+            {
+                foreach (var file in Directory.GetFiles(imgs, "g-*.png"))
+                    if (!faces.ContainsKey(Path.GetFileNameWithoutExtension(file))) { File.Delete(file); lock (written) written.Remove(Path.GetFileNameWithoutExtension(file)); }
+            }
+            catch { }
         }
     }
 }

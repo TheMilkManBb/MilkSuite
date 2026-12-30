@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -49,21 +50,25 @@ namespace MilkSuiteLog
             catch { }
         }
 
-        /// <summary>A new key press request ("key &lt;1-6&gt; &lt;id&gt;"), or 0. `last` remembers the request already done.</summary>
-        public static int ReadRequest(string path, ref string last)
+        /// <summary>The keys a new request asks for, or null. "key &lt;1-6&gt; &lt;id&gt;" is a button on MilkSuite's own key;
+        /// "press &lt;combo&gt; &lt;id&gt;" one the player set to their own WoW key. `last` remembers the request already done.</summary>
+        public static DockKeys.Key[] ReadRequest(string path, ref string last)
         {
             try
             {
-                if (!File.Exists(path)) return 0;
+                if (!File.Exists(path)) return null;
                 string text = File.ReadAllText(path).Trim();
-                if (text == last) return 0;
+                if (text == last) return null;
                 last = text;
                 var parts = text.Split(' ');
+                if (parts.Length != 3) return null;
+                if (parts[0] == "press") return DockKeys.Keys(parts[1]);
                 int n;
-                if (parts.Length != 3 || parts[0] != "key" || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out n)) return 0;
-                return KeyCombo(n) != null ? n : 0;
+                if (parts[0] != "key" || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out n)) return null;
+                var combo = KeyCombo(n);
+                return combo == null ? null : combo.Select(k => new DockKeys.Key { Vk = k }).ToArray();
             }
-            catch { return 0; }
+            catch { return null; }
         }
 
         /// <summary>The keys for button n: Ctrl+Shift+F1..F6, as the game part binds them. Null for anything else.
@@ -78,14 +83,14 @@ namespace MilkSuiteLog
         [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
         [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint type);
 
-        /// <summary>Presses button n's keys, only if WoW is the window in front. True if pressed.</summary>
-        public static bool Press(int n, IntPtr wow)
+        /// <summary>Presses these keys, only if WoW is the window in front. True if pressed.</summary>
+        public static bool Press(DockKeys.Key[] keys, IntPtr wow)
         {
-            var keys = KeyCombo(n);
-            if (keys == null || wow == IntPtr.Zero || GetForegroundWindow() != wow) return false;
-            foreach (var k in keys) keybd_event(k, (byte)MapVirtualKey(k, 0), 0, UIntPtr.Zero);
+            if (keys == null || keys.Length == 0 || wow == IntPtr.Zero || GetForegroundWindow() != wow) return false;
+            if (keys.Any(k => k.Vk == 0x5B || k.Vk == 0x5C) || (keys.Any(k => k.Vk == 0x12) && keys.Any(k => k.Vk == 0x73))) return false;   // never Windows or Alt+F4
+            foreach (var k in keys) keybd_event(k.Vk, (byte)MapVirtualKey(k.Vk, 0), k.Extended ? 1u : 0u, UIntPtr.Zero);
             System.Threading.Thread.Sleep(30);
-            for (int i = keys.Length - 1; i >= 0; i--) keybd_event(keys[i], (byte)MapVirtualKey(keys[i], 0), 2, UIntPtr.Zero);
+            for (int i = keys.Length - 1; i >= 0; i--) keybd_event(keys[i].Vk, (byte)MapVirtualKey(keys[i].Vk, 0), (keys[i].Extended ? 1u : 0u) | 2u, UIntPtr.Zero);
             return true;
         }
 
