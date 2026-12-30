@@ -39,7 +39,7 @@ function ns.BuildPage(page)
     W.Slider(page, "Dot size: %d pixels", "Bigger dots if the app can't read the strip (very large UI scale).", 3, 5, 1, 200,
         function() return D.db and D.db.block or 3 end, function(v) D.db.block = v; D.Layout() end, 0, y)
     y = y - 56
-    local keys = W.Label(page, "|cffaaaaaaGame keys the N4 can press (set up while this is on): Ctrl+Shift+Alt+F1 Hearthstone, F2 character info, F3 interact with target, F4 world map, F5 open all bags, F6 screenshot. They change only out of combat. Nothing about combat or your target is sent.|r", "GameFontHighlightSmall", 680)
+    local keys = W.Label(page, "|cffaaaaaaGame keys the N4 can press (set up while this is on): Ctrl+Shift+F1 Hearthstone, F2 character info, F3 interact with target, F4 world map, F5 open all bags, F6 screenshot. They change only out of combat. Nothing about combat or your target is sent.|r", "GameFontHighlightSmall", 680)
     keys:SetPoint("TOPLEFT", 4, y)
 end
 

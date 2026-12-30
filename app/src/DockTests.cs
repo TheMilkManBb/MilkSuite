@@ -136,7 +136,8 @@ namespace MilkSuiteLog
                 File.WriteAllText(req, "key 7 a3"); Check(DockLink.ReadRequest(req, ref last) == 0, "a key that isn't one of the six is ignored");
                 File.WriteAllText(req, "2 a4"); Check(DockLink.ReadRequest(req, ref last) == 0, "an old page request is ignored");
                 File.WriteAllText(req, "junk"); Check(DockLink.ReadRequest(req, ref last) == 0, "junk is ignored");
-                Check(DockLink.KeyCombo(1).SequenceEqual(new byte[] { 0x11, 0x10, 0x12, 0x70 }) && DockLink.KeyCombo(6).Last() == 0x75, "Ctrl+Shift+Alt+F1 .. F6");
+                Check(DockLink.KeyCombo(1).SequenceEqual(new byte[] { 0x11, 0x10, 0x70 }) && DockLink.KeyCombo(6).Last() == 0x75, "Ctrl+Shift+F1 .. F6");
+                Check(Enumerable.Range(1, 6).All(n => !DockLink.KeyCombo(n).Contains((byte)0x12)), "no button ever holds Alt (Alt+F4 closes WoW)");
                 Check(DockLink.KeyCombo(0) == null && DockLink.KeyCombo(7) == null, "nothing else is ever pressed");
 
                 // Pictures for the icon buttons.

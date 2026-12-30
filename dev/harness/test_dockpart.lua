@@ -167,14 +167,14 @@ check(r.goldDelta == -30000, "spending shows as a loss")
 check(r.secs >= 4, "session time counts up: " .. tostring(r.secs))
 
 -- Key bindings: spare combinations, the game's own actions, never set in combat.
-check(BINDS["CTRL-SHIFT-ALT-F1"] == "CLICK MilkSuite_DockHearth", "F1 uses the hearthstone through its own button")
+check(BINDS["CTRL-SHIFT-F1"] == "CLICK MilkSuite_DockHearth", "F1 uses the hearthstone through its own button")
 local hb = _G.MilkSuite_DockHearth
 check(hb and hb:GetAttribute("type") == "item" and hb:GetAttribute("item") == "item:6948", "that button uses the Hearthstone item")
-check(BINDS["CTRL-SHIFT-ALT-F2"] == "TOGGLECHARACTER0" and BINDS["CTRL-SHIFT-ALT-F3"] == "INTERACTTARGET", "F2 character info, F3 interact")
-check(BINDS["CTRL-SHIFT-ALT-F4"] == "TOGGLEWORLDMAP" and BINDS["CTRL-SHIFT-ALT-F5"] == "OPENALLBAGS" and BINDS["CTRL-SHIFT-ALT-F6"] == "SCREENSHOT", "F4 map, F5 bags, F6 screenshot")
+check(BINDS["CTRL-SHIFT-F2"] == "TOGGLECHARACTER0" and BINDS["CTRL-SHIFT-F3"] == "INTERACTTARGET", "F2 character info, F3 interact")
+check(BINDS["CTRL-SHIFT-F4"] == "TOGGLEWORLDMAP" and BINDS["CTRL-SHIFT-F5"] == "OPENALLBAGS" and BINDS["CTRL-SHIFT-F6"] == "SCREENSHOT", "F4 map, F5 bags, F6 screenshot")
 COMBAT = true
 Suite.modules.dock.SetEnabled(false)
-check(BINDS["CTRL-SHIFT-ALT-F1"] ~= nil, "in combat the bindings wait")
+check(BINDS["CTRL-SHIFT-F1"] ~= nil, "in combat the bindings wait")
 COMBAT = false; Fire("PLAYER_REGEN_ENABLED")
 check(next(BINDS) == nil and not strip:IsShown(), "after combat, turning it off clears them and hides the strip")
 COMBAT = true
@@ -183,7 +183,7 @@ check(next(BINDS) == nil, "turning it on in combat waits too")
 r = Now()
 check(r.keys == 0, "and says the keys aren't ready yet")
 COMBAT = false; Fire("PLAYER_REGEN_ENABLED")
-check(BINDS["CTRL-SHIFT-ALT-F2"] == "TOGGLECHARACTER0", "after combat they're set")
+check(BINDS["CTRL-SHIFT-F2"] == "TOGGLECHARACTER0", "after combat they're set")
 
 -- Place: beside the Mini Screen strip when both use the same corner.
 local px = 768 / 1080 / 1

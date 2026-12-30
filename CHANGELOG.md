@@ -14,7 +14,7 @@ Versions before 1.4.0 were not kept.
   worn item), Latency and FPS, Friends and guild online. Per-hour figures start after two minutes of play and
   carry over a /reload.
 - **Key buttons with the real game icons:** Hearthstone (with its cooldown and where it's set), Character
-  info, Interact, World map, Open all bags, Screenshot. The part binds them to Ctrl+Shift+Alt+F1 to F6 while
+  info, Interact, World map, Open all bags, Screenshot. The part binds them to Ctrl+Shift+F1 to F6 while
   it's on (never in combat); the app presses them only while WoW is the window in front.
 - **Removed:** the Mini screen page button on the Stream Dock, and page picks from it. Reinstall the plugin
   from the app's Stream Dock page, then put the new buttons on your keys.

@@ -66,11 +66,12 @@ namespace MilkSuiteLog
             catch { return 0; }
         }
 
-        /// <summary>The keys for button n: Ctrl+Shift+Alt+F1..F6, as the game part binds them. Null for anything else.</summary>
+        /// <summary>The keys for button n: Ctrl+Shift+F1..F6, as the game part binds them. Null for anything else.
+        /// Never Alt: Windows closes the window in front on Alt+F4, even with Ctrl and Shift held too.</summary>
         public static byte[] KeyCombo(int n)
         {
             if (n < 1 || n > 6) return null;
-            return new byte[] { 0x11, 0x10, 0x12, (byte)(0x70 + n - 1) };
+            return new byte[] { 0x11, 0x10, (byte)(0x70 + n - 1) };
         }
 
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();

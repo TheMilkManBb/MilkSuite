@@ -1,5 +1,5 @@
 -- Stream Dock: the game keys the N4's buttons press. Spare combinations
--- (Ctrl+Shift+Alt+F1..F6) are bound to the game's own actions while the part is on;
+-- (Ctrl+Shift+F1..F6; never Alt, since Alt+F4 closes WoW) are bound to the game's own actions while the part is on;
 -- the app presses one when you press its button and WoW is in front. Bindings can't
 -- change in combat, so a change waits for combat to end.
 local _, D = ...
@@ -7,12 +7,12 @@ local Keys = {}
 D.Keys = Keys
 
 Keys.LIST = {
-    { key = "CTRL-SHIFT-ALT-F1", click = "MilkSuite_DockHearth" },
-    { key = "CTRL-SHIFT-ALT-F2", action = "TOGGLECHARACTER0" },
-    { key = "CTRL-SHIFT-ALT-F3", action = "INTERACTTARGET" },
-    { key = "CTRL-SHIFT-ALT-F4", action = "TOGGLEWORLDMAP" },
-    { key = "CTRL-SHIFT-ALT-F5", action = "OPENALLBAGS" },
-    { key = "CTRL-SHIFT-ALT-F6", action = "SCREENSHOT" },
+    { key = "CTRL-SHIFT-F1", click = "MilkSuite_DockHearth" },
+    { key = "CTRL-SHIFT-F2", action = "TOGGLECHARACTER0" },
+    { key = "CTRL-SHIFT-F3", action = "INTERACTTARGET" },
+    { key = "CTRL-SHIFT-F4", action = "TOGGLEWORLDMAP" },
+    { key = "CTRL-SHIFT-F5", action = "OPENALLBAGS" },
+    { key = "CTRL-SHIFT-F6", action = "SCREENSHOT" },
 }
 
 local owner = CreateFrame("Frame", "MilkSuite_DockKeys")
