@@ -31,6 +31,8 @@ function AH.SearchBar:StartSearch() SEARCHED = self.SearchBox:GetText() end
 AuctionHouseFrameDisplayMode = { Buy = { "CategoriesList", "BrowseResultsFrame", "SearchBar" }, ItemSell = { "ItemSellFrame" }, Auctions = { "AuctionsFrame" } }
 MODE = "Buy"
 function AH:SetDisplayMode(mode)
+    if self.displayMode == mode then return end      -- the real one does nothing when it's already there
+    self.displayMode = mode
     for _, k in ipairs(CONTENT) do self[k]:Hide() end
     for _, k in ipairs(mode) do self[k]:Show() end
     for name, m in pairs(AuctionHouseFrameDisplayMode) do if m == mode then MODE = name end end
@@ -145,6 +147,38 @@ check(C.TabTemplate() == nil, "none known: no template")
 local plain = C.MakeTab(AH2, nil, AH2.AuctionsTab)
 check(plain:GetWidth() >= 80 and plain:GetText() == "Consumables" and plain._fs ~= nil, "a plain tab has a size and its word")
 C_XMLUtil = nil
+
+-- Blank page: on Buy, open Consumables, then back to Buy. The game thinks it's still on Buy and does
+-- nothing, so its parts we hid must be put back by us.
+AH:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy)
+tab:Click()
+check(not AH.BrowseResultsFrame:IsShown(), "(the Consumables tab hides the Buy page)")
+AH.Tabs[1]:Click()
+check(AH.BrowseResultsFrame:IsShown() and AH.SearchBar:IsShown() and not panel:IsShown(), "back to Buy: the Buy page shows again, not a blank page")
+-- A row click that ends on a blank page anyway (the item never opens): after a few seconds,
+-- back to the Consumables list.
+tab:Click()
+C_AuctionHouse.MakeItemKey = function(id) return { itemID = id } end
+function AH:SelectBrowseResult() for _, k in ipairs(CONTENT) do self[k]:Hide() end end   -- opens nothing
+panel.list.rows[1]:Click()
+check(not panel:IsShown(), "(a row click leaves the list)")
+TIMERS_AFTER = nil
+for _ = 1, 3 do RunTimers() end
+check(panel:IsShown(), "a blank page goes back to the Consumables list")
+AH.SelectBrowseResult = nil
+AH:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy)
+
+-- Blank for any other reason: a few seconds on, back to the last MilkSuite tab used.
+tab:Click()
+AH.Tabs[1]:Click()
+for _, k in ipairs(CONTENT) do AH[k]:Hide() end
+Tick(1)
+check(not panel:IsShown(), "a moment of blank page is left alone (pages load)")
+Tick(1); Tick(1); Tick(1)
+check(panel:IsShown(), "blank for a few seconds: back to the Consumables list")
+AH:SetDisplayMode(AuctionHouseFrameDisplayMode.Auctions); AH:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy)
+Tick(5)
+check(not panel:IsShown() and AH.BrowseResultsFrame:IsShown(), "a page that shows is never taken over")
 
 -- /consumables ah: what the game sees at the auction house, to send when the tab doesn't show.
 CHAT = {}

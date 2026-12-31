@@ -3,7 +3,7 @@
 ## Notes: A small button you can drag anywhere that opens your favourite emotes, as a bar or a wheel. Part of MilkSuite (/milk).
 ## X-MilkSuite-About: A small button with your favourite emotes, as a bar or a wheel.
 ## Author: MilkMan
-## Version: 2.5.13
+## Version: 2.5.14
 ## IconTexture: Interface\Icons\Spell_Holy_Silence
 ## Group: MilkSuite
 ## Dependencies: MilkSuite

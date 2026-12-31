@@ -210,7 +210,13 @@ local function HideNew() if newPanel then newPanel:Hide() end end
 local function SearchBuy(id)
     local name = C.ITEMS[id] and C.ITEMS[id].n
     if not name then return end
-    C.diag.search = name .. ": " .. tostring(T.GoBuy(id, name))
+    C.diag.search = name .. ": " .. tostring(T.GoBuy(id, name, function()
+        if C.tabEntry then
+            T.Show(C.tabEntry)
+            Status("That item didn't open on Buy, so you're back here. Try the Buy tab's search for it.")
+            C.diag.search = C.diag.search .. ", came back from a blank page"
+        end
+    end))
 end
 function C.FindTabs(AH) return T.FindTabs(AH, newTab) end
 C.TabTemplate = function() return T.Template() end
@@ -235,7 +241,8 @@ function C.AddNewTab()
             panel.status:SetPoint("LEFT", panel.check, "RIGHT", 10, 0)
         end })
     if not e then return end
-    newTab, newPanel = e.tab, e.panel
+    newTab, newPanel, C.tabEntry = e.tab, e.panel, e
+    e.onBlank = function() Status("The auction house page came up blank, so you're back here.") end
     C.diag.template, C.diag.anchor = e.template, e.anchor
 end
 

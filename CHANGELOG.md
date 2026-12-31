@@ -4,6 +4,17 @@ From 2.0.0 the addons and the MilkSuite Log app share one version number and com
 Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
 
+## 2.5.14
+
+**Test build (unstable).** 3.0 will be the next stable release.
+
+- **Fixed: a blank auction house page after the Consumables or Price Check tab.** Going from our
+  tab back to the page you were on before (Buy, say), the game thought it was already there and
+  did nothing, so the page stayed empty. MilkSuite now puts that page back itself.
+- **Fail-safe:** if the auction house window stays blank for 3 seconds anyway (a row click that
+  never opens its item, or the game hanging up), it goes back to the MilkSuite tab you used last
+  and says so.
+
 ## 2.5.13
 
 **Test build (unstable).** 3.0 will be the next stable release.

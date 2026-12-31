@@ -2,7 +2,7 @@
 ## Title: |cffffffffMilk|r|cff40c0ffSuite|r
 ## Notes: The core of MilkSuite: one tabbed settings window (/milk) for Threat Callouts, MilkMans Buffer, MilkMan-ager, MilkMan's Journey, MemeBoard, GoldTrail, Whatsit4, FrameTune, OneBagSort, Quest Journal, Finder and Emote bar. Each of those is its own addon in this list and can be turned on or off.
 ## Author: MilkMan
-## Version: 2.5.13
+## Version: 2.5.14
 ## SavedVariables: MilkSuiteDB, MilkSuite_ThreatDB, MilkSuite_BufferDB, MilkSuite_BufferPlayers, MilkSuite_ManagerDB, MilkSuite_MemeDB, MilkSuite_GoldDB, MilkSuite_WhatsitDB, MilkSuite_Log, MilkSuite_FrameTuneDB, MilkSuite_BagSortDB, MilkSuite_JournalDB, MilkSuite_ArcadeDB, MilkSuite_FinderDB, MilkSuite_EmotesDB, MilkSuite_ScreenDB, MilkSuite_DockDB, MilkSuite_ConsumablesDB, MilkSuite_PricesDB
 ## SavedVariablesPerCharacter: MilkSuite_JourneyDB
 ## X-MilkSuite-Parts: MilkSuite_Threat, MilkSuite_Buffer, MilkSuite_Manager, MilkSuite_Journey, MilkSuite_MemeBoard, MilkSuite_GoldTrail, MilkSuite_Whatsit, MilkSuite_FrameTune, MilkSuite_BagSort, MilkSuite_Journal, MilkSuite_Finder, MilkSuite_Emotes, MilkSuite_MiniScreen, MilkSuite_Dock, MilkSuite_Consumables, MilkSuite_Prices, MilkSuite_Arcade

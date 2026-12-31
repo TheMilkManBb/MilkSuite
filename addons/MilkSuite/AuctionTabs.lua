@@ -64,7 +64,42 @@ function A.Make(AH, name, label, template, like)
     return b
 end
 
-function A.HideAll() for _, e in ipairs(A.ours) do if e.panel then e.panel:Hide() end end end
+-- The game's page parts, for every page it has (Buy, Sell, Auctions, an item's buy page...).
+local function EachPart(fn)
+    local AH = AuctionHouseFrame
+    for _, mode in pairs(AuctionHouseFrameDisplayMode or {}) do
+        for _, k in ipairs(type(mode) == "table" and mode or {}) do
+            local f = AH and AH[k]
+            if type(f) == "table" and f.Hide then fn(f) end
+        end
+    end
+end
+
+-- Leaving our panel for one of the game's pages. When the game thinks it's already on that page it
+-- does nothing, and the parts we hid would stay hidden (a blank page): so put them back ourselves.
+function A.HideAll()
+    local AH = AuctionHouseFrame
+    local wasOurs = false
+    for _, e in ipairs(A.ours) do if e.panel and e.panel:IsShown() then wasOurs = true; e.panel:Hide() end end
+    if not wasOurs or not AH then return end
+    local mode = rawget(AH, "displayMode")
+    if type(mode) == "table" then
+        for _, k in ipairs(mode) do
+            local f = AH[k]
+            if type(f) == "table" and f.Show then f:Show() end
+        end
+    end
+end
+
+-- True when the window is open and shows nothing: none of our panels and none of the game's parts.
+function A.Blank()
+    local AH = AuctionHouseFrame
+    if not (AH and AH:IsShown()) then return false end
+    for _, e in ipairs(A.ours) do if e.panel and e.panel:IsShown() then return false end end
+    local any = false
+    EachPart(function(f) if f:IsShown() then any = true end end)
+    return not any
+end
 
 local hooked = {}
 function A.HookTabs()
@@ -77,13 +112,9 @@ end
 
 function A.Show(e)
     local AH = AuctionHouseFrame
-    for _, mode in pairs(AuctionHouseFrameDisplayMode or {}) do
-        for _, k in ipairs(type(mode) == "table" and mode or {}) do
-            local f = AH[k]
-            if type(f) == "table" and f.Hide then f:Hide() end
-        end
-    end
-    A.HideAll()
+    A.last = e
+    for _, o in ipairs(A.ours) do if o.panel then o.panel:Hide() end end
+    EachPart(function(f) f:Hide() end)
     A.HookTabs()
     if PanelTemplates_SetTab then pcall(PanelTemplates_SetTab, AH, e.tab.tabIndex) end
     e.panel:Show()
@@ -138,8 +169,13 @@ function A.Add(opts)
 end
 
 -- Go to an item on the Buy page, the way a player would: the Buy tab, then the item itself (or a
--- search for its name). Returns what it did, for /consumables ah.
-function A.GoBuy(id, name)
+-- search for its name). Returns what it did, for /consumables ah. back: called if, a few seconds on,
+-- the window is left blank (the item never opened), to go back where the player was.
+A.BLANK_WAIT = 3
+function A.GoBuy(id, name, back)
+    if back and C_Timer and C_Timer.After then
+        C_Timer.After(A.BLANK_WAIT, function() if A.Blank() then back() end end)
+    end
     local AH = AuctionHouseFrame
     if not AH then return "no auction house" end
     local did = {}
@@ -172,3 +208,22 @@ function A.GoBuy(id, name)
     end
     return table.concat(did, ", ")
 end
+
+-- The fail-safe: while the window is open, a page left blank for a few seconds (the game hung up
+-- somewhere) goes back to the MilkSuite tab used last.
+A.WATCH_AFTER = 3
+local watch = CreateFrame("Frame")
+local blankFor, every = 0, 0
+watch:SetScript("OnUpdate", function(_, elapsed)
+    every = every + (elapsed or 0)
+    if every < 0.5 then return end
+    local step = every
+    every = 0
+    if not (A.last and A.Blank()) then blankFor = 0; return end
+    blankFor = blankFor + step
+    if blankFor >= A.WATCH_AFTER then
+        blankFor = 0
+        local ok = pcall(A.Show, A.last)
+        if ok and A.last.onBlank then pcall(A.last.onBlank) end
+    end
+end)
