@@ -91,5 +91,37 @@ check(C.ITEMS[byLevel[1]].l >= C.ITEMS[byLevel[#byLevel]].l, "sorted by level, h
 GetItemInfo = function() return nil end
 check(#C.List(f { text = "mongoose", usable = false }, "name") == 1, "an item the game hasn't loaded still shows")
 
+-- Amounts from the game's own tooltip (WoW Forever changed some foods).
+TIPS = {}
+local tip = _G.MilkSuite_ConsumablesTip
+check(tip ~= nil, "a hidden tooltip for reading items")
+if tip then
+    local shown = {}
+    tip.SetHyperlink = function(self, link) shown = TIPS[tonumber(link:match("item:(%d+)"))] or {} end
+    tip.ClearLines = function() shown = {} end
+    tip.NumLines = function() return #shown end
+    for i = 1, 8 do
+        local fs = {}
+        fs.GetText = function() return shown[i] end
+        _G["MilkSuite_ConsumablesTipTextLeft" .. i] = fs
+    end
+end
+TIPS[13452] = { "Elixir of the Mongoose", "Requires Level 46", "Use: Increases Agility by 25 and chance to get a critical hit by 2% for 1 hour." }
+TIPS[20452] = { "Smoked Desert Dumplings", "Use: Restores 2148 health over 30 sec. If you spend at least 10 seconds eating you will become well fed and gain 20 Strength for 15 min." }
+check(C.Effect(13452):find("Increases Agility by 25", 1, true), "what it gives comes from the tooltip's Use: line")
+check(C.Amount(13452, "agi") == 25, "Mongoose: 25 Agility")
+check(C.Amount(20452, "str") == 20, "Dumplings: the game's own 20 Strength, not the built-in placeholder")
+check(C.Effect(9187):find("Agility", 1, true) ~= nil, "no tooltip yet: built from the list (" .. tostring(C.Effect(9187)) .. ")")
+check(C.Amount(9187, "agi") == 25, "and the list's amount")
+TIPS[9187] = { "Elixir of Greater Agility", "Use: Increases Agility by 30 for 1 hour." }
+check(C.Amount(9187, "agi") == 30, "once the game has the item, its tooltip wins")
+TIPS[13452] = { "Elixir of the Mongoose", "Use: changed" }
+check(C.Effect(13452):find("by 25", 1, true), "a read tooltip is remembered (no rereading every row)")
+TIPS[999002] = { "Thing", "Use: Increases your ranged attack power by 50 and attack power by 30 for 1 hour." }
+C.ITEMS[999002] = { n = "Thing", t = "e", l = 1, fx = { { "rap", 50 }, { "ap", 30 } } }
+check(C.Amount(999002, "ap") == 30 and C.Amount(999002, "rap") == 50, "attack power and ranged attack power told apart")
+local agiFood = C.List(f { stats = { str = true }, text = "smoked desert", usable = false }, "stat")
+check(agiFood[1] == 20452, "a scaled food sorts by its tooltip amount")
+
 out(fails == 0 and "ALL GOOD" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)
