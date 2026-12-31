@@ -46,9 +46,13 @@ function GetItemCooldown(id) return HEARTH_START, HEARTH_DUR, 1 end
 function GetBindLocation() return "Goldshire" end
 function GetFramerate() return FPS end
 function GetNetStats() return 0, 0, NET_HOME, NET_WORLD end
-C_FriendList = { GetNumOnlineFriends = function() return FRIENDS end }
+-- Like the real game: friend and guild counts read 0 until something asks the server for the lists.
+ASKED_F, ASKED_G, BN_ON = false, false, 2
+C_FriendList = { GetNumOnlineFriends = function() return ASKED_F and FRIENDS or 0 end, ShowFriends = function() ASKED_F = true end }
+function BNGetNumFriends() return 6, BN_ON end
 function IsInGuild() return GUILD > 0 end
-function GetNumGuildMembers() return 20, GUILD end
+function GetNumGuildMembers() if not ASKED_G then return 0, 0 end return 20, GUILD end
+C_GuildInfo = { GuildRoster = function() ASKED_G = true end }
 function InCombatLockdown() return COMBAT end
 function SetOverrideBinding(owner, prio, key, action) BINDS[key] = action end
 function SetOverrideBindingClick(owner, prio, key, button) BINDS[key] = "CLICK " .. button end
@@ -140,8 +144,14 @@ check(r.flags == 0, "no new mail")
 check(r.dur == 12, "lowest durability: 10 of 80 is 12% (rounded down)")
 check(r.hearth == 0 and r.text1 == "Goldshire", "hearthstone ready, bound to Goldshire")
 check(r.ms == 61 and r.fps == 60, "latency and FPS")
-check(r.friends == 3 and r.guild == 7, "friends and guild online")
+check(r.friends == 3 + 2 and r.guild == 7, "friends (game and Battle.net) and guild online, after asking the server: " .. tostring(r.friends) .. " " .. tostring(r.guild))
 check(r.keys == 1, "keys are set up")
+
+-- The counts change as people log on and off: it asks again now and then.
+ASKED_F, ASKED_G, FRIENDS, GUILD = false, false, 4, 9
+Tick(31); Tick(0.3)
+r = Now()
+check(r.friends == 4 + 2 and r.guild == 9, "it asks for the lists again every half minute: " .. tostring(r.friends) .. " " .. tostring(r.guild))
 
 MAIL = true; HEARTH_START, HEARTH_DUR = GetTime() - 600, 3600
 Fire("UPDATE_PENDING_MAIL")

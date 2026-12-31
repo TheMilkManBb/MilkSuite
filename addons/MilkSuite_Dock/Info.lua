@@ -57,12 +57,31 @@ local function Hearth()
     if not start or start == 0 or not dur then return 0 end
     return math.max(0, math.ceil(start + dur - GetTime()))
 end
+-- The game only fills in the friend and guild lists after someone asks the server (opening the
+-- Social window does), so ask now and every half minute. Battle.net friends online count too.
+local lastAsk
+local function AskLists()
+    local t = GetTime and GetTime() or 0
+    if lastAsk and t - lastAsk < 30 then return end
+    lastAsk = t
+    if C_FriendList and C_FriendList.ShowFriends then pcall(C_FriendList.ShowFriends)
+    elseif ShowFriends then pcall(ShowFriends) end
+    if IsInGuild and IsInGuild() then
+        if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster)
+        elseif GuildRoster then pcall(GuildRoster) end
+    end
+end
 local function Online()
+    AskLists()
     local friends = C_FriendList and C_FriendList.GetNumOnlineFriends and C_FriendList.GetNumOnlineFriends()
         or (GetNumFriends and select(2, GetNumFriends())) or 0
+    if BNGetNumFriends then
+        local ok, _, bn = pcall(BNGetNumFriends)
+        if ok and type(bn) == "number" then friends = (friends or 0) + bn end
+    end
     local guild = 0
     if IsInGuild and IsInGuild() and GetNumGuildMembers then guild = select(2, GetNumGuildMembers()) or 0 end
-    return friends or 0, guild
+    return math.min(255, friends or 0), math.min(255, guild)
 end
 
 -- This session's start, per character, kept in the saved table for a /reload.
