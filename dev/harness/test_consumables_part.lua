@@ -123,5 +123,52 @@ check(C.Amount(999002, "ap") == 30 and C.Amount(999002, "rap") == 50, "attack po
 local agiFood = C.List(f { stats = { str = true }, text = "smoked desert", usable = false }, "stat")
 check(agiFood[1] == 20452, "a scaled food sorts by its tooltip amount")
 
+-- The window.
+C.db.filter.stats, C.db.filter.types, C.db.filter.text, C.db.filter.best, C.db.filter.usable = {}, {}, "", false, true
+check(not (_G.MilkSuite_ConsumablesWindow and _G.MilkSuite_ConsumablesWindow:IsShown()), "the window starts closed")
+C.Toggle()
+local win = _G.MilkSuite_ConsumablesWindow
+check(win and win:IsShown(), "/consumables opens it")
+local L = win and win.list
+check(L and L.rows and #L.rows >= 8, "it has a list of rows")
+L.statButtons.agi:Click()
+check(C.db.filter.stats.agi == true, "the Agility button picks Agility")
+local ok = #L.ids > 0
+for _, id in ipairs(L.ids) do if not C.Matches(id, f { stats = { agi = true }, usable = true }) then ok = false end end
+check(ok, "only usable Agility items show (" .. #L.ids .. ")")
+check(L.rows[1].name:GetText() == C.ITEMS[L.ids[1]].n and L.rows[1]:IsShown(), "row 1 shows the first item's name")
+check(L.rows[1].effect:GetText() ~= "", "and what it gives")
+L.typeButtons.e:Click()
+local allElixirs = true
+for _, id in ipairs(L.ids) do if C.ITEMS[id].t ~= "e" then allElixirs = false end end
+check(allElixirs and #L.ids > 0, "the Elixir button shows only elixirs")
+L.typeButtons.e:Click()
+check(not C.db.filter.types.e, "clicking it again turns it off")
+local rows = #L.rows
+local second = L.ids[4]
+L.Scroll(3)
+check(#L.rows == rows and L.rows[1].id == second, "scrolling reuses the rows")
+L.search:SetText("mongoose"); L.search._scripts.OnTextChanged(L.search, true)
+check(#L.ids == 1 and L.ids[1] == 13452 and C.db.filter.text == "mongoose", "the search box finds Mongoose")
+L.search:SetText(""); L.search._scripts.OnTextChanged(L.search, true)
+L.statButtons.agi:Click()
+C.db.filter.best = true; C.Refresh()
+local bestOk = #L.ids > 0
+for _, id in ipairs(L.ids) do if not C.Matches(id, f { stats = { agi = true, rap = true, crit = true, int = true }, usable = true }) then bestOk = false end end
+check(bestOk, "Best for me shows the Hunter's stats")
+L.statButtons.str:Click()
+check(not C.db.filter.best and C.db.filter.stats.str, "picking a stat by hand turns Best for me off")
+L.sortButton:Click()
+check(C.db.sort ~= "stat", "the sort button changes the order (" .. C.db.sort .. ")")
+for i = 1, 6 do if C.db.sort ~= "stat" then L.sortButton:Click() end end
+check(C.db.sort == "stat", "and comes round again")
+local unshown = 0
+C.db.filter.stats = {}; C.db.filter.text = "mongoose"; C.Refresh()
+for i = 2, #L.rows do if L.rows[i]:IsShown() then unshown = unshown + 1 end end
+check(unshown == 0, "rows past the end are hidden")
+C.db.filter.text = ""
+C.Toggle()
+check(not win:IsShown(), "and /consumables again closes it")
+
 out(fails == 0 and "ALL GOOD" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)

@@ -13,4 +13,5 @@
 Data.lua
 Logic.lua
 Tip.lua
+Window.lua
 Suite.lua
