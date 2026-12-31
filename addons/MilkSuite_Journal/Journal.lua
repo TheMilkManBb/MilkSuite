@@ -6,7 +6,9 @@ _G.MilkSuite_Journal = J
 -- autoUntrack: let go of tracked quests to keep only keepTracked of them (off: never untrack anything)
 -- clickTracks: clicking a quest in the book tracks it (off: it only shows it; the Track button tracks)
 -- completedOnTop: quests ready to hand in go to the top of the on-screen tracker (2.5.5)
-local DEFAULTS = { showLoot = false, sortTracker = true, completedOnTop = false, autoUntrack = false, keepTracked = 10, trackerNewestFirst = true,
+-- keepTracked: 5, 10 or "max" (the most the game allows); keepCompleted: never let go of quests ready to hand in,
+-- and don't count them toward keepTracked (2.5.9)
+local DEFAULTS = { showLoot = false, sortTracker = true, completedOnTop = false, autoUntrack = false, keepTracked = 10, keepCompleted = false, trackerNewestFirst = true,
     clickTracks = false, trackerButton = true, locked = false, scale = 1,
     sort = "level", desc = false, hsort = "date", hdesc = true }
 
@@ -286,6 +288,18 @@ local function Unwatch(i, q)
     if RemoveQuestWatch then RemoveQuestWatch(i)
     elseif C_QuestLog and C_QuestLog.RemoveQuestWatch and q.id then C_QuestLog.RemoveQuestWatch(q.id) end
 end
+-- Finished quests stay tracked when that box is ticked.
+local function KeepAnyway(q) return DB and DB.settings.keepCompleted and q.complete end
+-- Untrack a quest to keep the number, remembering it for "Put back".
+local function LetGo(i, q)
+    Unwatch(i, q)
+    if not CHAR then return end
+    CHAR.untracked = CHAR.untracked or {}
+    local key = q.id or q.title
+    for n = #CHAR.untracked, 1, -1 do if CHAR.untracked[n] == key then table.remove(CHAR.untracked, n) end end
+    table.insert(CHAR.untracked, key)   -- the newest last
+    while #CHAR.untracked > 50 do table.remove(CHAR.untracked, 1) end
+end
 local function RefreshTracker()
     if QuestWatch_Update then pcall(QuestWatch_Update) end
     if ObjectiveTracker_Update then pcall(ObjectiveTracker_Update) end
@@ -310,11 +324,11 @@ function J.Track(q)
                 local watched = {}
                 for _, o in ipairs(J.ActiveOrder()) do
                     local oi = FindIndex(o)
-                    if oi and IsWatched(oi, o) then watched[#watched + 1] = o end
+                    if oi and IsWatched(oi, o) and not KeepAnyway(o) then watched[#watched + 1] = o end
                 end
                 for n = #watched, max, -1 do
                     local drop = watched[n]
-                    if drop then Unwatch(FindIndex(drop), drop) end
+                    if drop then LetGo(FindIndex(drop), drop) end
                 end
             end
             Watch(FindIndex(q), q)
@@ -328,9 +342,52 @@ end
 -- After you change the sort: put the tracked quests in the book's order. With "let go
 -- of extra quests" on, the top quests of the book (your number of them) become the tracked ones.
 -- How many quests to keep tracked when "let go of extra quests" is on
+local KEEPS = { 5, 10, "max" }
 function J.Keep()
-    local n = tonumber(DB and DB.settings.keepTracked) or 10
+    local v = DB and DB.settings.keepTracked
+    if v == "max" then return math.max(25, tonumber(MAX_WATCHABLE_QUESTS) or 0) end
+    local n = tonumber(v) or 10
     return math.max(1, math.min(25, math.floor(n)))
+end
+function J.KeepText()
+    return (DB and DB.settings.keepTracked == "max") and "Max" or tostring(J.Keep())
+end
+-- The button cycles 5, 10, Max.
+function J.NextKeep()
+    local v, nextv = DB.settings.keepTracked, nil
+    for i, k in ipairs(KEEPS) do if k == v then nextv = KEEPS[i % #KEEPS + 1] end end
+    if not nextv then   -- a number from an older version: the next choice up
+        local n = tonumber(v) or 10
+        nextv = n < 5 and 5 or n < 10 and 10 or "max"
+    end
+    DB.settings.keepTracked = nextv
+    return nextv
+end
+
+-- Quests let go of to keep the number, to put back with one click (kept for this character).
+function J.Untracked()
+    local list = {}
+    for _, key in ipairs(CHAR and CHAR.untracked or {}) do
+        for _, q in ipairs(J.quests) do
+            if (q.id or q.title) == key then list[#list + 1] = q; break end
+        end
+    end
+    return list
+end
+function J.Retrack()
+    if not CHAR or not CHAR.untracked or #CHAR.untracked == 0 then return 0 end
+    if InCombatLockdown and InCombatLockdown() then return 0 end
+    local list = J.Untracked()
+    WithExpanded(function()
+        for _, q in ipairs(list) do
+            local i = FindIndex(q)
+            if i and not IsWatched(i, q) then Watch(i, q) end
+        end
+    end)
+    CHAR.untracked = {}
+    J.SortTracker(true)
+    RefreshTracker()
+    return #list
 end
 
 local topQueued
@@ -340,10 +397,14 @@ function J.TrackTop()
     if InCombatLockdown and InCombatLockdown() then topQueued = true; return end
     local max = J.Keep()
     WithExpanded(function()
-        local order = J.ActiveOrder()
+        local order = {}
+        for _, q in ipairs(J.ActiveOrder()) do
+            local i = FindIndex(q)
+            if not (i and IsWatched(i, q) and KeepAnyway(q)) then order[#order + 1] = q end
+        end
         for n = #order, max + 1, -1 do
             local q = order[n]; local i = FindIndex(q)
-            if i and IsWatched(i, q) then Unwatch(i, q) end
+            if i and IsWatched(i, q) then LetGo(i, q) end
         end
         for n = 1, math.min(max, #order) do
             local q = order[n]; local i = FindIndex(q)

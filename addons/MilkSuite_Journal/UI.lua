@@ -665,21 +665,46 @@ local function Build()
     local keep = Check(ROW0 + ROWH * 2, "", "autoUntrack", function() J.TrackTop() end)
     keep.label:SetWidth(96 * 2)
     local upd = keep.Update
-    function keep.Update() upd(); keep.label:SetText("Keep only " .. J.Keep() .. " tracked") end
-    for i, d in ipairs({ { "-", -1 }, { "+", 1 } }) do
-        local b = TextButton(keep, d[1], 14, RED, 22, 22)
-        At(b, 128 + (i - 1) * 13, ROW0 + ROWH * 2 - 1)
-        b:SetScript("OnClick", function()
-            J.DB.settings.keepTracked = math.max(1, math.min(25, J.Keep() + d[2]))
-            if J.DB.settings.autoUntrack then J.TrackTop() end
-            Refresh()
-        end)
-    end
+    function keep.Update() upd(); keep.label:SetText("Keep only this many tracked:"); keep.count.label:SetText(J.KeepText()) end
+    -- one button: 5, 10, Max
+    keep.count = TextButton(keep, "10", 12, RED, 30, 18)
+    At(keep.count, 124, ROW0 + ROWH * 2 - 0.5)
+    keep.count:SetScript("OnClick", function()
+        J.NextKeep()
+        if J.DB.settings.autoUntrack then J.TrackTop() end
+        Refresh()
+    end)
+    keep.count:SetScript("OnEnter", function(b)
+        GameTooltip:SetOwner(b, "ANCHOR_RIGHT"); GameTooltip:SetText("Click: 5, 10 or Max (as many as the game allows)"); GameTooltip:Show()
+    end)
+    keep.count:SetScript("OnLeave", function() GameTooltip:Hide() end)
     Check(ROW0 + ROWH * 3, "Tracker order upside down? Flip it", "trackerNewestFirst", function() J.SortTracker(true) end)
     Check(ROW0 + ROWH * 4, "Clicking a quest tracks it", "clickTracks")
     Check(ROW0 + ROWH * 5, "Button beside the quest tracker", "trackerButton", function() if J.PlaceTrackerButton then J.PlaceTrackerButton() end end)
     Check(ROW0 + ROWH * 6, "Lock the book in place", "locked")
     Check(ROW0 + ROWH * 8, "Completed quests on top of the tracker", "completedOnTop", function() J.SortTracker(true) end)
+    local keepDone = Check(ROW0 + ROWH * 9, "Never untrack completed", "keepCompleted", function() J.TrackTop() end)
+    keepDone.label:SetWidth(72 * 2)
+    -- put back the quests let go of to keep the number
+    local putBack = TextButton(keepDone, "Put back", 11, RED, 70, 16)
+    At(putBack, 112, ROW0 + ROWH * 9)
+    putBack:SetScript("OnClick", function() J.Retrack(); Refresh() end)
+    putBack:SetScript("OnEnter", function(b)
+        local n = #J.Untracked()
+        GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+        GameTooltip:SetText(n > 0 and ("Track again the " .. n .. " quest" .. (n == 1 and "" or "s") .. " let go of to keep your number") or "No quests to put back")
+        GameTooltip:Show()
+    end)
+    putBack:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    win.putBack = putBack
+    local upd2 = keepDone.Update
+    function keepDone.Update()
+        upd2()
+        local n = #J.Untracked()
+        putBack.label:SetText(n > 0 and ("Put back (" .. n .. ")") or "Put back")
+        local c = n > 0 and RED or INK
+        putBack.label:SetTextColor(c[1], c[2], c[3])
+    end
     local sizeRow = CreateFrame("Frame", nil, win); sizeRow:SetSize(1, 1); At(sizeRow, 0, 0)
     local sizeLabel = Text(sizeRow, 11, INK); At(sizeLabel, 24, ROW0 + ROWH * 7 + 2)
     sizeLabel:SetText("Book size:")

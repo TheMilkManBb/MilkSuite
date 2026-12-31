@@ -204,6 +204,64 @@ check(#WATCH == 5 and has103 and not has107, "a full tracker drops the quest tha
 check(LOG[4].collapsed == true, "Ashenvale is folded back up after tracking a quest inside it")
 db.settings.autoUntrack = false
 
+-- how many to keep: 5, 10 or the most the game allows, one click each
+do
+  db.settings.keepTracked = 10
+  J.NextKeep(); check(db.settings.keepTracked == "max" and J.Keep() >= 25, "10, then Max (" .. J.Keep() .. ")")
+  J.NextKeep(); check(db.settings.keepTracked == 5 and J.Keep() == 5, "then 5")
+  J.NextKeep(); check(db.settings.keepTracked == 10 and J.Keep() == 10, "then back to 10")
+  db.settings.keepTracked = 7
+  J.NextKeep(); check(db.settings.keepTracked == 10, "a number from before goes on to 10")
+  check(J.KeepText() == "10", "the button says 10")
+  db.settings.keepTracked = "max"; check(J.KeepText() == "Max", "or Max")
+end
+-- never untrack completed quests: they stay, and don't count toward the number
+do
+  db.settings.autoUntrack, db.settings.keepTracked, db.settings.keepCompleted = true, 5, true
+  local wasDone = {}
+  for _, q in ipairs(J.quests) do wasDone[q] = q.complete; q.complete = (q.id == 104) end   -- only Wolves at the Old Mill is finished
+  db.settings.sort, db.settings.desc = "level", true   -- the finished quest (level 11) is last in the book
+  WATCH = { 104, 109, 105, 101, 107, 106 }
+  local base = #J.Untracked()   -- the quest let go of just above is remembered too
+  J.Track({ id = 103, title = "Into the Blackfathom" })
+  local has = {}; for _, w in ipairs(WATCH) do has[w] = true end
+  check(has[104] and has[103] and #WATCH == 6, "a finished quest last in the book is kept; one in progress makes room (" .. table.concat(WATCH, ",") .. ")")
+  local dropped = J.Untracked()
+  check(#dropped >= base and #dropped <= base + 1 and dropped[#dropped] and not has[dropped[#dropped].id], "the one let go is remembered, newest last")
+  WATCH = { 104 }
+  db.settings.keepTracked = 3
+  J.TrackTop()
+  has = {}; for _, w in ipairs(WATCH) do has[w] = true end
+  check(has[104] and #WATCH == 4, "re-sorting: the top 3 in progress, plus the finished one (" .. table.concat(WATCH, ",") .. ")")
+  db.settings.keepCompleted = false
+  WATCH = { 104 }
+  J.TrackTop()
+  has = {}; for _, w in ipairs(WATCH) do has[w] = true end
+  check(not has[104] and #WATCH == 3, "with the box unticked, a finished quest is let go like any other")
+  -- put back what was let go
+  local before = #J.Untracked()
+  check(before >= 2, "everything let go is remembered (" .. before .. ")")
+  WATCH = {}
+  J.Retrack()
+  check(#WATCH == before and #J.Untracked() == 0, "Put back tracks them again (" .. table.concat(WATCH, ",") .. ")")
+  J.Retrack()
+  check(#WATCH == before, "and pressing it again does nothing more")
+  -- the book's page: the button, the tick box and Put back
+  db.settings.keepCompleted = false
+  WATCH = { 104, 109, 105, 101, 107, 106, 102 }
+  db.settings.keepTracked = 5
+  J.TrackTop()
+  local gone = J.Untracked()
+  check(#gone > 0 and J.win.putBack, "the book has a Put back button")
+  J.win.putBack:Click()
+  local back = {}; for _, w in ipairs(WATCH) do back[w] = true end
+  local all = true; for _, q in ipairs(gone) do if not back[q.id] then all = false end end
+  check(all and #J.Untracked() == 0, "and it puts them back (" .. table.concat(WATCH, ",") .. ")")
+  db.settings.autoUntrack, db.settings.keepTracked = false, 10
+  db.settings.sort, db.settings.desc = "level", false
+  for q, v in pairs(wasDone) do q.complete = v end
+end
+
 -- the button beside the quest tracker
 J.PlaceTrackerButton()
 local tb = _G.MilkSuite_JournalTrackerButton

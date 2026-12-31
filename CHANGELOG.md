@@ -39,6 +39,9 @@ Versions before 1.4.0 were not kept.
 - **More detailed gold graph:** gold amounts up the side, days or hours along the bottom, the high and low
   marked, gold per hour today, and the change over 24 hours, 3 days or 7 days (click to pick). The line now
   steps, the way your gold really changes.
+- **Quest Journal, keep only so many tracked:** one button picks 5, 10 or Max (as many as the game allows).
+  New tick box **Never untrack completed**: quests ready to hand in stay tracked and don't count toward your
+  number. New **Put back** button: tracks again the quests that were let go of to keep your number.
 - Alt+F4, the Windows key and Windows' own shortcuts are refused everywhere, so no button can close WoW.
 - **Removed:** the Mini screen page button on the Stream Dock, and page picks from it. Reinstall the plugin
   from the app's Stream Dock page, then put the new buttons on your keys.
