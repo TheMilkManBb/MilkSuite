@@ -145,12 +145,12 @@ function P.AddButton()
     local AH = AuctionHouseFrame
     if button or not AH then return end
     local W = Suite.W
-    button = W.Button(AH, "Scan prices", 100, 22, function() P.StartScan() end)
-    button:SetPoint("TOPRIGHT", AH, "TOPRIGHT", -30, -26)
+    button = W.Button(AH, "Scan prices", 90, 18, function() P.StartScan() end)
+    button:SetPoint("TOPRIGHT", AH, "TOPRIGHT", -28, -2)
     if button.SetFrameLevel and AH.GetFrameLevel then pcall(button.SetFrameLevel, button, (AH:GetFrameLevel() or 1) + 20) end
     W.Tooltip(button, "Price Check", "Scans the whole auction house (a few seconds, or a few minutes when it has to go page by page). Then every item's tooltip shows what it sells for. Press again to stop.")
     _G.MilkSuite_PricesScan = button
-    label = W.Label(AH, status, "GameFontHighlightSmall", 260)
+    label = W.Label(AH, "", "GameFontHighlightSmall", 200)   -- empty until a scan starts
     label:SetPoint("RIGHT", button, "LEFT", -8, 0)
     if label.SetJustifyH then label:SetJustifyH("RIGHT") end
 end
