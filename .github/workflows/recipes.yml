@@ -27,7 +27,7 @@ jobs:
     if: contains(github.event.issue.labels.*.name, 'recipes') || startsWith(github.event.issue.title, '[Recipes]')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Read the shared recipes
         env:
