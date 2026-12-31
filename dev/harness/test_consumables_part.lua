@@ -108,12 +108,19 @@ if tip then
 end
 TIPS[13452] = { "Elixir of the Mongoose", "Requires Level 46", "Use: Increases Agility by 25 and chance to get a critical hit by 2% for 1 hour." }
 TIPS[20452] = { "Smoked Desert Dumplings", "Use: Restores 2148 health over 30 sec. If you spend at least 10 seconds eating you will become well fed and gain 20 Strength for 15 min." }
+Fire("GET_ITEM_INFO_RECEIVED", 13452, true); Fire("GET_ITEM_INFO_RECEIVED", 20452, true)
 check(C.Effect(13452):find("Increases Agility by 25", 1, true), "what it gives comes from the tooltip's Use: line")
 check(C.Amount(13452, "agi") == 25, "Mongoose: 25 Agility")
 check(C.Amount(20452, "str") == 20, "Dumplings: the game's own 20 Strength, not the built-in placeholder")
 check(C.Effect(9187):find("Agility", 1, true) ~= nil, "no tooltip yet: built from the list (" .. tostring(C.Effect(9187)) .. ")")
 check(C.Amount(9187, "agi") == 25, "and the list's amount")
+local reads = 0
+local realSet = tip.SetHyperlink
+tip.SetHyperlink = function(...) reads = reads + 1; return realSet(...) end
+for _ = 1, 5 do C.Amount(9187, "agi") end
+check(reads <= 1, "an item the game hasn't loaded isn't reread on every refresh (" .. reads .. " reads)")
 TIPS[9187] = { "Elixir of Greater Agility", "Use: Increases Agility by 30 for 1 hour." }
+Tick(31)
 check(C.Amount(9187, "agi") == 30, "once the game has the item, its tooltip wins")
 TIPS[13452] = { "Elixir of the Mongoose", "Use: changed" }
 check(C.Effect(13452):find("by 25", 1, true), "a read tooltip is remembered (no rereading every row)")

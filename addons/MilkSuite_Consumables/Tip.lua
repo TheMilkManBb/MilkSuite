@@ -3,7 +3,8 @@
 local _, C = ...
 
 local tip = CreateFrame("GameTooltip", "MilkSuite_ConsumablesTip", nil, "GameTooltipTemplate")
-local cache = {}
+local cache, missed = {}, {}
+local RETRY = 30  -- seconds before asking the game again about an item it hadn't loaded
 
 C.STAT_NAMES = {
     str = "Strength", agi = "Agility", sta = "Stamina", int = "Intellect", spi = "Spirit", all = "all stats",
@@ -57,11 +58,13 @@ end
 -- The "Use:" line (or a buff line) from the tooltip, remembered once read; else from the list.
 function C.Effect(id)
     if cache[id] then return cache[id] end
+    if missed[id] and GetTime() - missed[id] < RETRY then return FromList(id) end
     local use
     for _, line in ipairs(TipLines(id)) do
         if line:find("^Use:") or line:find("Well Fed") then use = line; break end
     end
-    if use then cache[id] = use; return use end
+    if use then cache[id] = use; missed[id] = nil; return use end
+    missed[id] = GetTime()
     return FromList(id)
 end
 
@@ -93,4 +96,9 @@ function C.Amount(id, stat)
     return nil
 end
 
-function C.ForgetTips() cache = {} end
+function C.ForgetTips() cache, missed = {}, {} end
+
+-- The game has loaded an item: read it again next time.
+local ev = CreateFrame("Frame")
+ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+ev:SetScript("OnEvent", function(_, _, id) id = tonumber(id); if id then missed[id] = nil end end)
