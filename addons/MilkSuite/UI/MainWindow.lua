@@ -47,7 +47,7 @@ local MODULE_INFO = {
 
 local TAB_ALIASES = {
     general = "general", gen = "general", main = "general",
-    screen = "screen", miniscreen = "screen", dock = "dock", streamdock = "dock", n4 = "dock",
+    screen = "screen", miniscreen = "screen", dock = "dock", streamdock = "dock", n4 = "dock", consumables = "consumables", food = "consumables", elixirs = "consumables",
     threat = "threat", tc = "threat", threatcallouts = "threat", threats = "threat",
     buffer = "buffer", buff = "buffer", buffs = "buffer", mmb = "buffer",
     manager = "manager", mmgr = "manager", milkman = "manager", cooldowns = "manager", cd = "manager",
