@@ -16,7 +16,7 @@ _G.MilkSuite = Suite
 
 Suite.NAME    = ADDON_NAME
 Suite.TITLE   = "MilkSuite"
-Suite.VERSION = "2.5.10"
+Suite.VERSION = "2.5.11"
 
 Suite.modules = {}   -- [key] = the module's private namespace table
 Suite.log     = {}   -- debug log lines, oldest first
@@ -394,6 +394,29 @@ function Suite:InstalledParts()
         if self.modules[key] or self:ModuleAddonState(key).installed then list[#list + 1] = key end
     end
     return list
+end
+
+-- A part the game hasn't found (a folder added while WoW was running: WoW only looks for new
+-- addons when it starts, not on a /reload) still answers its commands, saying what to do.
+function Suite:AddMissingModuleCommands()
+    for _, key in ipairs(self.MODULE_ORDER) do
+        local info = self.MODULE_ADDONS[key]
+        if info and info.slash and not self.modules[key] and not self:ModuleAddonState(key).installed then
+            local id = "MILKSUITE_MISSING_" .. key:upper()
+            local taken = false
+            for _, cmd in ipairs(info.slash) do
+                for k in pairs(SlashCmdList) do
+                    for i = 1, 5 do if _G["SLASH_" .. k .. i] == cmd then taken = true end end
+                end
+            end
+            if not taken and not SlashCmdList[id] then
+                for i, cmd in ipairs(info.slash) do _G["SLASH_" .. id .. i] = cmd end
+                SlashCmdList[id] = function()
+                    self:Print(info.title .. " isn't in the game's AddOn list yet. If you just installed it, quit WoW completely and start it again (a /reload doesn't find new addons), then check it's ticked in the AddOn list.")
+                end
+            end
+        end
+    end
 end
 
 -- A module that's installed but turned off still answers its chat commands with a hint.
@@ -791,6 +814,7 @@ function Suite:OnLogin()
     if not ok then imported = {} end
     self:ApplyModuleButtons()
     self:SafeCall("Suite", self.AddOffModuleCommands, self)
+    self:SafeCall("Suite", self.AddMissingModuleCommands, self)
     if self.InitUI then self:SafeCall("Window", self.InitUI) end
 
     local msg = ("v%s loaded. Type |cffffff00/milk|r to open the settings."):format(self.VERSION)

@@ -4,7 +4,7 @@ From 2.0.0 the addons and the MilkSuite Log app share one version number and com
 Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
 
-## 2.5.10
+## 2.5.11
 
 **Test build (unstable).** 3.0 will be the next stable release.
 
@@ -12,6 +12,8 @@ Versions before 1.4.0 were not kept.
   every item's tooltip shows what it usually sells for there, how many were up, its vendor price
   and whether to vendor or auction it. Scan again to update. No login and nothing sent anywhere.
   Consumables uses its prices.
+- A part the game hasn't found yet (just installed while WoW was running) now answers its
+  command with a reminder to quit WoW and start it again: a /reload doesn't find new addons.
 - `/consumables ah` at the auction house says whether the Consumables tab was made, where it is
   and what's next to it, to help find why it doesn't show for some players.
 

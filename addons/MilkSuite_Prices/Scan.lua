@@ -63,7 +63,7 @@ end
 
 function P.StartScan()
     if scan then Finish(false, "Scan stopped."); return end
-    if not AHOpen() then Say("Open the auction house first, then press Scan."); return end
+    if not AHOpen() then Say("Open the auction house first, then press Scan prices (top right of its window)."); Suite:Print(status); return end
     local A = C_AuctionHouse
     local r = P.Realm()
     if A.ReplicateItems and time() - (tonumber(r.lastReplicate) or 0) >= P.REPLICATE_EVERY then

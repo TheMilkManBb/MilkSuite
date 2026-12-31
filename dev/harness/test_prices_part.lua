@@ -51,6 +51,9 @@ check(u2 == 950 and a2 >= 20 * 86400 - 3700, "older than two weeks: the last pri
 local items = 0; for _ in pairs(MilkSuite_PricesDB.realms["Forever-Horde"].items) do items = items + 1 end
 check(declared.count(MilkSuite_PricesDB) == items, "the safeguard counts the items priced")
 
+CHAT = {}
+SlashCmdList.MILKSUITE_PRICES("scan")
+check(table.concat(CHAT, " "):find("Open the auction house", 1, true), "/prices scan away from the auction house says so in chat")
 -- The scan. A stand-in for the newer auction house.
 NOW = 1767200000 + 30 * 86400
 local AH = CreateFrame("Frame", "AuctionHouseFrame", UIParent)
