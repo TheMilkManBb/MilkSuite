@@ -28,6 +28,17 @@ Versions before 1.4.0 were not kept.
   that once after changing them. A name or icon you set yourself is never replaced.
 - **Friends and guild online** now count for real: the game reports 0 until something asks the server for the
   lists, so the part asks every half minute. Battle.net friends online count too.
+- **Game key fill-in now finds more keys:** keys bound through bar addons (Bartender, ElvUI, Dominos and
+  the like) and keys set to a spell, item or macro by name. A button set before your bindings reached the
+  plugin fills in as soon as they do. The app's Stream Dock page says how many bindings it read from WoW.
+- **Mini screen in a window:** on the app's Mini screen page, choose to fill the monitor or show it in a
+  window you can move and size. The window opens where you left it.
+- **One bag at a time:** show all bags together, or one bag at a time, big, with dots saying which. Click it
+  for the next bag, or let it change by itself every 5, 10 or 30 seconds.
+- **Reagent bag** shows on the mini screen, in games that have one.
+- **More detailed gold graph:** gold amounts up the side, days or hours along the bottom, the high and low
+  marked, gold per hour today, and the change over 24 hours, 3 days or 7 days (click to pick). The line now
+  steps, the way your gold really changes.
 - Alt+F4, the Windows key and Windows' own shortcuts are refused everywhere, so no button can close WoW.
 - **Removed:** the Mini screen page button on the Stream Dock, and page picks from it. Reinstall the plugin
   from the app's Stream Dock page, then put the new buttons on your keys.

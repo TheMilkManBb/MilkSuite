@@ -32,13 +32,27 @@ namespace MilkSuiteLog
                 EnsureMiniReader();
                 if (miniIcons == null) { miniIcons = new IconCache(Path.Combine(Embedded.Root, "icon-names.json")); miniIcons.Start(); }
                 var screen = ScreenNamed(screenName);
+                bool windowed = settings.MiniShow == "window";
+                if (miniForm != null && !miniForm.IsDisposed && miniForm.Windowed != windowed) { var old = miniForm; miniForm = null; old.Close(); }
                 if (miniForm == null || miniForm.IsDisposed)
                 {
-                    miniForm = new MiniForm(miniReader, miniIcons, screen);
-                    miniForm.GoldFile = NewestSavedData;
+                    var f = new MiniForm(miniReader, miniIcons, screen, windowed, settings.MiniPlace);
+                    f.GoldFile = NewestSavedData;
+                    f.Placed = r => { settings.MiniPlace = new[] { r.X, r.Y, r.Width, r.Height }; settings.Save(settingsFile); };
+                    // Closing the window turns the mini screen off (as the switch on the app's page would).
+                    f.FormClosed += (s, e) =>
+                    {
+                        if (miniForm != f || e.CloseReason != CloseReason.UserClosing) return;
+                        if (f.WindowState == FormWindowState.Normal) settings.MiniPlace = new[] { f.Left, f.Top, f.Width, f.Height };
+                        miniForm = null; settings.MiniOn = false; settings.Save(settingsFile);
+                        if (miniReader != null) { miniReader.MapWanted = false; if (!settings.DockOn) miniReader.Stop(); }
+                        WebMini();
+                    };
+                    miniForm = f;
                     miniForm.Show();
                 }
                 else miniForm.MoveTo(screen);
+                miniForm.SetView(settings.MiniBags, settings.MiniEvery);
                 miniReader.MapWanted = true;
                 miniReader.Start();
             }
@@ -87,13 +101,17 @@ namespace MilkSuiteLog
             miniLiveShown = miniReader != null && settings.MiniOn && miniReader.State.Live;
             miniWowShown = miniReader != null && miniReader.WowFound;
             WebPost("mini", new Dictionary<string, object> {
-                { "on", settings.MiniOn }, { "live", miniLiveShown }, { "screen", chosen }, { "screens", screens }, { "map", settings.MiniMap != null }, { "wow", miniWowShown } });
+                { "on", settings.MiniOn }, { "live", miniLiveShown }, { "screen", chosen }, { "screens", screens }, { "map", settings.MiniMap != null }, { "wow", miniWowShown },
+                { "show", settings.MiniShow == "window" ? "window" : "full" }, { "bags", settings.MiniBags == "one" ? "one" : "all" }, { "every", settings.MiniEvery } });
         }
 
         void MiniSet(Dictionary<string, object> m)
         {
             if (m.ContainsKey("on")) settings.MiniOn = WebUi.Bool(m, "on");
             if (m.ContainsKey("screen") && WebUi.Str(m, "screen") != null) settings.MiniScreen = WebUi.Str(m, "screen");
+            if (m.ContainsKey("show")) settings.MiniShow = WebUi.Str(m, "show") == "window" ? "window" : "full";
+            if (m.ContainsKey("bags")) settings.MiniBags = WebUi.Str(m, "bags") == "one" ? "one" : "all";
+            if (m.ContainsKey("every")) { int ev; int.TryParse(Convert.ToString(m["every"], System.Globalization.CultureInfo.InvariantCulture), out ev); settings.MiniEvery = Math.Max(0, Math.Min(3600, ev)); }
             if (m.ContainsKey("map"))
             {
                 var list = m["map"] as IEnumerable;

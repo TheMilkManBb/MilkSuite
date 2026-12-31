@@ -25,16 +25,50 @@ namespace MilkSuiteLog
         public Func<string> GoldFile;
         string goldFile; DateTime goldWritten, goldSent;
 
-        public MiniForm(MiniReader reader, IconCache icons, Screen screen)
+        readonly bool windowed;
+        string viewBags = "all"; int viewEvery;
+        /// <summary>Told the window's place and size when the player moves or sizes it (windowed only).</summary>
+        public Action<Rectangle> Placed;
+
+        /// <summary>Where the windowed mini screen opens: where it was left, if that's still on a monitor; else small, in the middle of the chosen one.</summary>
+        public static Rectangle WindowPlace(int[] saved, Rectangle[] screens, Rectangle chosen)
+        {
+            if (saved != null && saved.Length == 4 && saved[2] >= 200 && saved[3] >= 150)
+            {
+                var r = new Rectangle(saved[0], saved[1], saved[2], saved[3]);
+                foreach (var sc in screens)
+                {
+                    var both = Rectangle.Intersect(sc, r);
+                    if (both.Width >= 120 && both.Height >= 60) return r;
+                }
+            }
+            int w = Math.Min(480, chosen.Width), h = Math.Min(320, chosen.Height);
+            return new Rectangle(chosen.X + (chosen.Width - w) / 2, chosen.Y + (chosen.Height - h) / 2, w, h);
+        }
+
+        public MiniForm(MiniReader reader, IconCache icons, Screen screen, bool windowed = false, int[] savedPlace = null)
         {
             this.reader = reader;
             this.icons = icons;
+            this.windowed = windowed;
             Text = "MilkSuite mini screen";
-            FormBorderStyle = FormBorderStyle.None;
-            ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
             BackColor = Color.FromArgb(8, 8, 10);
-            Bounds = screen.Bounds;
+            if (windowed)
+            {
+                FormBorderStyle = FormBorderStyle.Sizable;
+                ShowInTaskbar = true;
+                MinimumSize = new Size(240, 170);
+                Bounds = WindowPlace(savedPlace, Screen.AllScreens.Select(sc => sc.WorkingArea).ToArray(), screen.WorkingArea);
+                try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+                ResizeEnd += (s, e) => { var p = Placed; if (p != null && WindowState == FormWindowState.Normal) p(Bounds); };
+            }
+            else
+            {
+                FormBorderStyle = FormBorderStyle.None;
+                ShowInTaskbar = false;
+                Bounds = screen.Bounds;
+            }
             Controls.Add(view);
             reader.Changed += OnChanged;
             icons.Found += OnIcon;
@@ -61,7 +95,7 @@ namespace MilkSuiteLog
                         try
                         {
                             var m = json.Deserialize<Dictionary<string, object>>(ne.WebMessageAsJson);
-                            if (WebUi.Str(m, "cmd") == "ready") { ready = true; SendState(); }
+                            if (WebUi.Str(m, "cmd") == "ready") { ready = true; SendView(); SendState(); }
                         }
                         catch { }
                     };
@@ -71,8 +105,17 @@ namespace MilkSuiteLog
             };
         }
 
-        /// <summary>Moves the window to another monitor.</summary>
-        public void MoveTo(Screen screen) { Bounds = screen.Bounds; }
+        /// <summary>Moves the window to another monitor (the windowed one: into its middle).</summary>
+        public void MoveTo(Screen screen)
+        {
+            if (!windowed) { Bounds = screen.Bounds; return; }
+            if (!screen.WorkingArea.IntersectsWith(Bounds)) Bounds = WindowPlace(null, new[] { screen.WorkingArea }, screen.WorkingArea);
+        }
+        public bool Windowed { get { return windowed; } }
+
+        /// <summary>All bags together, or one at a time (changing by itself every so many seconds, 0 = only on a click).</summary>
+        public void SetView(string bags, int every) { viewBags = bags == "one" ? "one" : "all"; viewEvery = every; SendView(); }
+        void SendView() { Post(new Dictionary<string, object> { { "type", "view" }, { "bags", viewBags }, { "every", viewEvery } }); }
 
         void Post(object o)
         {
@@ -126,11 +169,11 @@ namespace MilkSuiteLog
             try { BeginInvoke(a); } catch { }
         }
 
-        // Never takes the focus away from the game.
+        // Never takes the focus away from the game (a window can still be moved and sized; a click on it doesn't take the keyboard either way).
         protected override bool ShowWithoutActivation { get { return true; } }
         protected override CreateParams CreateParams
         {
-            get { var cp = base.CreateParams; cp.ExStyle |= 0x08000000 | 0x80; return cp; }   // WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW
+            get { var cp = base.CreateParams; if (!windowed) cp.ExStyle |= 0x08000000 | 0x80; return cp; }   // WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)

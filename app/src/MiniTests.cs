@@ -206,6 +206,17 @@ namespace MilkSuiteLog
             File.WriteAllText(tmp, "MilkSuite_GoldDB = { broken");
             Check(MiniGold.Read(tmp, 1, now) == null, "a broken file: nothing, no crash");
             File.Delete(tmp);
+
+            // The mini screen as a window: where it opens.
+            var screens = new[] { new System.Drawing.Rectangle(0, 0, 1920, 1080), new System.Drawing.Rectangle(1920, 0, 800, 480) };
+            var r = MiniForm.WindowPlace(null, screens, screens[1]);
+            Check(r.Width == 480 && r.Height == 320 && screens[1].Contains(r), "first time: a small window in the middle of the chosen monitor " + r);
+            r = MiniForm.WindowPlace(new[] { 100, 200, 600, 400 }, screens, screens[1]);
+            Check(r == new System.Drawing.Rectangle(100, 200, 600, 400), "after that: where and how big it was left");
+            r = MiniForm.WindowPlace(new[] { 5000, 200, 600, 400 }, screens, screens[1]);
+            Check(screens[1].Contains(r), "left on a monitor that's gone: back on the chosen one");
+            r = MiniForm.WindowPlace(new[] { 100, 100, 20, 10 }, screens, screens[1]);
+            Check(r.Width == 480, "a size too small to use: the usual size");
             Console.WriteLine(fails == 0 ? "ALL GOOD" : fails + " FAILED");
             return fails == 0 ? 0 : 1;
         }

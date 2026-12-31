@@ -24,6 +24,10 @@ namespace MilkSuiteLog
         [DataMember] public bool MiniOn;                                       // the mini screen is showing (and starts with the app)
         [DataMember] public string MiniScreen;                                 // its monitor's device name
         [DataMember] public float[] MiniMap;
+        [DataMember] public string MiniShow;                                   // "window": a window to move and size; else it fills the monitor
+        [DataMember] public int[] MiniPlace;                                   // the window's place and size, as left
+        [DataMember] public string MiniBags;                                   // "one": one bag at a time; else all together
+        [DataMember] public int MiniEvery;                                     // one bag at a time: next bag by itself every so many seconds (0: only on a click)
         [DataMember] public bool DockOn;                                       // share gold, free slots and the page with the Stream Dock plugin                                   // where the minimap is in the WoW window (parts of it), null = usual place
 
         public static Settings Load(string file)

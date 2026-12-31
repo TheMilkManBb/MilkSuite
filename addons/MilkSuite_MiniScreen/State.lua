@@ -60,8 +60,19 @@ function St.Scan()
     local newOrder = { "G" }
     local gold = GetMoney and GetMoney() or 0
     if gold ~= cur.gold then cur.gold = gold; Push("G") end
-    for b = 0, last do
-        local slots, id = NumSlots(b), BagItem(b)
+    local list = {}
+    for b = 0, last do list[#list + 1] = b end
+    -- The reagent bag, in games that have one (asked safely: older games don't know it).
+    local reagent = (Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag) or 5
+    if reagent > last then
+        local ok, n = pcall(NumSlots, reagent)
+        if ok and (n or 0) > 0 then list[#list + 1] = reagent end
+    end
+    for _, b in ipairs(list) do
+        local okSlots, slots = pcall(NumSlots, b)
+        slots = okSlots and slots or 0
+        local okId, id = pcall(BagItem, b)
+        id = okId and id or 0
         local was = cur.bags[b]
         local bagChanged = not was or was.slots ~= slots or was.id ~= id
         if bagChanged then

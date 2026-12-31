@@ -220,7 +220,12 @@ option shows what it does. Some quick starts:
   (Fullscreen)**. The small page button, or `/miniscreen bags`, `gold` or `map`, switches
   pages. If it says **Not live**, check WoW isn't minimised and nothing covers the corner;
   **Test pattern** on the tab makes the app say **Strip found** when it can see it. If
-  another addon moved your minimap, use **Adjust...** on the app's page.
+  another addon moved your minimap, use **Adjust...** on the app's page. Under **How it shows**:
+  fill the monitor, or a window you can move and size (it opens where you left it; closing it
+  turns the mini screen off); all bags together, or one bag at a time (click it for the next, or
+  let it change every 5, 10 or 30 seconds). The reagent bag shows too, in games that have one.
+  The Gold page has gold per hour today, the high and low, and a graph with amounts and days;
+  click **24 hours**, **3 days** or **7 days** to change it.
 - **Stream Dock** (`/milk dock`): puts your gold (with today's change and gold per hour), XP
   (to level up, per hour, rested), free bag slots, mail, durability, latency and friends or
   guild online on a VSDinside / MiraBox N4, plus buttons with the real game icons for your

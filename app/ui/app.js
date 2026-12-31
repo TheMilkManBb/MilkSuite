@@ -390,6 +390,10 @@ function renderMini(msg) {
     : msg.wow === true ? "Not live: the app found WoW, but not the dots. In WoW, tick Send to the mini screen (/milk screen), use Windowed or Windowed (Fullscreen), and keep that corner uncovered."
     : "Not live: the strip isn't showing in WoW right now.";
   $("#miniMapNote").textContent = msg.map ? "Using the place you chose." : "Using the usual place (top right).";
+  $("#miniShow").value = msg.show === "window" ? "window" : "full";
+  $("#miniBags").value = msg.bags === "one" ? "one" : "all";
+  $("#miniEvery").value = String([0, 5, 10, 30].includes(+msg.every) ? +msg.every : 0);
+  $("#miniEvery").disabled = $("#miniBags").value !== "one";
 }
 function renderDock(dock) {
   $("#dockOn").checked = !!dock.on;
@@ -405,6 +409,14 @@ $("#dockOn").addEventListener("change", () => send("dockSet", { on: $("#dockOn")
 $("#dockInstall").addEventListener("click", () => send("dockInstall"));
 $("#miniOn").addEventListener("change", () => send("miniSet", { on: $("#miniOn").checked, screen: mini.screen }));
 $("#miniIdentify").addEventListener("click", () => send("miniIdentify"));
+$("#miniShow").addEventListener("change", () => { mini.show = $("#miniShow").value; send("miniSet", { show: mini.show }); });
+function sendBags() {
+  $("#miniEvery").disabled = $("#miniBags").value !== "one";
+  mini.bags = $("#miniBags").value; mini.every = +$("#miniEvery").value;
+  send("miniSet", { bags: mini.bags, every: mini.every });
+}
+$("#miniBags").addEventListener("change", sendBags);
+$("#miniEvery").addEventListener("change", sendBags);
 $("#miniMapAdjust").addEventListener("click", () => send("miniShot"));
 $("#miniMapCancel").addEventListener("click", () => { $("#miniShotWrap").hidden = true; });
 $("#miniMapReset").addEventListener("click", () => { send("miniSet", { map: null }); $("#miniShotWrap").hidden = true; });

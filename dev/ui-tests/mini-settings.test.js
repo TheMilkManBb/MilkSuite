@@ -48,6 +48,25 @@ const check = (ok, what) => { console.log((ok ? 'ok:   ' : 'FAIL: ') + what); if
   await page.click('#miniMapReset');
   log = await page.evaluate(() => window.demoLog);
   check(log.filter(m => m.cmd === 'miniSet').pop().map === null, 'Reset goes back to the usual place');
+  // How it shows: the whole monitor or a window, and all bags or one at a time.
+  await page.evaluate(() => window.onMessage({ type: 'mini', on: true, live: true, wow: true, screen: 'A', screens: [{ name: 'A', w: 1, h: 1, primary: true }], map: false,
+    show: 'window', bags: 'one', every: 10 }));
+  check(await page.locator('#miniShow').inputValue() === 'window', 'shows that it is in a window');
+  check(await page.locator('#miniBags').inputValue() === 'one' && await page.locator('#miniEvery').inputValue() === '10', 'and one bag at a time, every 10 seconds');
+  check(await page.locator('#miniEvery').isEnabled(), 'the seconds can be picked for one bag at a time');
+  await page.selectOption('#miniShow', 'full');
+  log = await page.evaluate(() => window.demoLog);
+  check(log.filter(m => m.cmd === 'miniSet').pop().show === 'full', 'picking the whole monitor tells the app');
+  await page.selectOption('#miniBags', 'all');
+  log = await page.evaluate(() => window.demoLog);
+  set = log.filter(m => m.cmd === 'miniSet').pop();
+  check(set.bags === 'all' && set.every === 10, 'picking all bags tells the app');
+  check(await page.locator('#miniEvery').isDisabled(), 'seconds are only for one bag at a time');
+  await page.selectOption('#miniBags', 'one');
+  await page.selectOption('#miniEvery', '0');
+  log = await page.evaluate(() => window.demoLog);
+  set = log.filter(m => m.cmd === 'miniSet').pop();
+  check(set.bags === 'one' && set.every === 0, 'one bag, changed only by a click');
   if (process.argv[2]) await page.screenshot({ path: path.join(process.argv[2], 'mini-settings.png') });
   check(errors.length === 0, 'no page errors ' + errors.join('; '));
   await browser.close();

@@ -123,5 +123,12 @@ local ok, err = Take(20)
 check(ok ~= nil, "in combat only the four record kinds appear" .. (err and (": " .. err) or ""))
 check(seen.slots["0:1"].id == 0, "bags still update in combat")
 
+-- The reagent bag (bag 5 in games that have one) is sent too.
+BAGS[5] = { size = 12, id = 194019, [2] = { 2589, 40, 1 } }
+St.Scan()
+Take(60)
+check(seen.bags[5] and seen.bags[5].slots == 12 and seen.bags[5].id == 194019, "the reagent bag is sent")
+check(seen.slots["5:2"] and seen.slots["5:2"].id == 2589 and seen.slots["5:2"].count == 40, "and what's in it")
+
 out(fails == 0 and "ALL GOOD" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)

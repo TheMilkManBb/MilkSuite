@@ -62,6 +62,46 @@ function demoState(over) {
     check(errors.length === 0, 'no page errors ' + errors.join('; '));
     await page.close();
   }
+  // One bag at a time, and the reagent bag.
+  {
+    const page = await browser.newPage({ viewport: { width: 800, height: 480 } });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(page_url);
+    const st = demoState();
+    st.bags.push({ bag: 5, slots: 12, id: 0 }); st.slots['5:1'] = [2589, 40, 1];
+    await page.evaluate(s => window.MiniPage.receive({ type: 'state', state: s }), st);
+    check(await page.locator('.panel').count() === 4, 'all bags: the reagent bag is one of them');
+    check((await page.locator('.panel[data-bag="5"] .name').textContent()) === 'Reagent bag', 'it is called Reagent bag');
+    const small = (await page.locator('.slot[data-bag="0"][data-slot="1"]').boundingBox()).width;
+    await page.evaluate(() => window.MiniPage.receive({ type: 'view', bags: 'one', every: 0 }));
+    check(await page.locator('.panel').count() === 1 && await page.locator('.panel[data-bag="0"]').count() === 1, 'one bag at a time starts with the backpack');
+    const big = (await page.locator('.slot[data-bag="0"][data-slot="1"]').boundingBox()).width;
+    check(big > small * 1.3, `and shows it bigger (${Math.round(small)} -> ${Math.round(big)})`);
+    check(await page.locator('#bagdots i').count() === 4 && await page.locator('#bagdots i.on').count() === 1, 'dots say which bag of how many');
+    const box = await page.locator('.panel').boundingBox();
+    check(Math.abs(box.x + box.width / 2 - 400) < 2, 'the bag sits in the middle');
+    await page.click('#bags');
+    check(await page.locator('.panel[data-bag="1"]').count() === 1, 'a click shows the next bag');
+    await page.click('#bags'); await page.click('#bags');
+    check(await page.locator('.panel[data-bag="5"]').count() === 1, 'the reagent bag comes last');
+    await page.click('#bags');
+    check(await page.locator('.panel[data-bag="0"]').count() === 1, 'and then back to the backpack');
+    await page.evaluate(() => window.MiniPage.receive({ type: 'view', bags: 'one', every: 1 }));
+    await page.waitForTimeout(1300);
+    check(await page.locator('.panel[data-bag="1"]').count() === 1, 'it can change bags by itself');
+    await page.evaluate(() => window.MiniPage.receive({ type: 'view', bags: 'all', every: 0 }));
+    await page.waitForTimeout(1200);
+    check(await page.locator('.panel').count() === 4 && await page.locator('#bagdots i').count() === 0, 'back to all bags');
+    await page.click('#bags');
+    check(await page.locator('.panel').count() === 4, 'a click does nothing when all bags show');
+    if (shots) {
+      await page.evaluate(() => window.MiniPage.receive({ type: 'view', bags: 'one', every: 0 }));
+      await page.screenshot({ path: path.join(shots, 'mini-onebag-800x480.png') });
+    }
+    check(errors.length === 0, 'no page errors ' + errors.join('; '));
+    await page.close();
+  }
   // Gold and Minimap pages.
   {
     const page = await browser.newPage({ viewport: { width: 800, height: 480 } });
@@ -82,6 +122,25 @@ function demoState(over) {
     check(/Milkman/.test(await page.locator('#goldwho').textContent()), "the character's name");
     await page.evaluate(s => window.MiniPage.receive({ type: 'state', state: s }), demoState({ page: 2, copper: 1100000 }));
     check(/-10g 0s 0c/.test(await page.locator('#goldtoday').textContent()), 'a loss today shows with a minus');
+    await page.evaluate(s => window.MiniPage.receive({ type: 'state', state: s }), demoState({ page: 2 }));
+    const stats = (await page.locator('#goldstats').textContent()).replace(/\s+/g, ' ');
+    check(/per hour today/i.test(stats) && /28s 80c/.test(stats), 'gold per hour today: ' + stats);
+    check(/high/i.test(stats) && /123g 45s 56c/.test(stats) && /low/i.test(stats) && /100g 0s 0c/.test(stats), 'the high and low');
+    check(/7 days/i.test(stats) && /\+23g 45s 56c/.test(stats), 'the change over the range shown');
+    const ys = await page.locator('#goldgraph .ylabel').allTextContents();
+    check(ys.length >= 3 && ys.every(t => /\dg$/.test(t)), 'gold amounts up the side: ' + ys.join(', '));
+    const xs = await page.locator('#goldgraph .xlabel').allTextContents();
+    check(xs.length >= 3, 'days along the bottom: ' + xs.join(', '));
+    check(await page.locator('#goldgraph .grid').count() >= 3, 'with lines across');
+    check(await page.locator('#goldgraph .hi').count() === 1 && await page.locator('#goldgraph .lo').count() === 1, 'the high and low are marked');
+    check(await page.locator('#goldrange button').count() === 3, 'three ranges to pick from');
+    await page.click('#goldrange button:has-text("24 hours")');
+    check((await page.locator('#goldgraph path.line').getAttribute('data-n')) === '2', 'the last 24 hours: where it started, and now');
+    check(/24 hours/i.test(await page.locator('#goldstats').textContent()), 'the change says 24 hours');
+    await page.click('#goldrange button:has-text("7 days")');
+    check((await page.locator('#goldgraph path.line').getAttribute('data-n')) === '6', 'back to 7 days');
+    const fits = await page.evaluate(() => { const r = document.getElementById('goldgraph').getBoundingClientRect(); return r.height > 120 && r.bottom <= innerHeight; });
+    check(fits, 'the graph has room and fits');
     if (shots) await page.screenshot({ path: path.join(shots, 'mini-gold-800x480.png') });
 
     await page.evaluate(s => window.MiniPage.receive({ type: 'state', state: s }), demoState({ page: 3 }));
