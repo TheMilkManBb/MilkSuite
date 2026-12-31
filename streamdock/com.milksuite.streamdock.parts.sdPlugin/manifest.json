@@ -7,7 +7,7 @@
   "Icon": "static/milksuite.svg",
   "CategoryIcon": "static/milksuite.svg",
   "URL": "https://github.com/TheMilkManBb/MilkSuite",
-  "Version": "2.5.12",
+  "Version": "2.5.13",
   "CodePathWin": "plugin/index.js",
   "CodePathMac": "plugin/index.js",
   "OS": [

@@ -1,5 +1,6 @@
 -- Price Check: the prices each scan saw, per realm and faction, and the "usual" price from them.
---   MilkSuite_PricesDB.realms["Realm-Faction"] = { items = { [itemID] = "price,count,time;..." (newest last, at most 5),
+--   MilkSuite_PricesDB.realms["Realm-Faction"] = { items = { [itemID] = "price,count,time,cheapest;..." (newest last, at most 5;
+--       price is the going price from the cheaper listings, cheapest the lowest one; older entries have no cheapest),
 --       lastScan = time, scans = n }
 -- Items are never deleted (the core's safeguard counts them); each keeps its last 5 scans.
 local _, P = ...
@@ -36,12 +37,15 @@ end
 
 local function Entries(s)
     local list = {}
-    for p, q, t in tostring(s or ""):gmatch("(%d+),(%d+),(%d+)") do list[#list + 1] = { p = tonumber(p), q = tonumber(q), t = tonumber(t) } end
+    for entry in tostring(s or ""):gmatch("[^;]+") do
+        local p, q, t, lo = entry:match("^(%d+),(%d+),(%d+),?(%d*)$")
+        if p then list[#list + 1] = { p = tonumber(p), q = tonumber(q), t = tonumber(t), lo = tonumber(lo) or tonumber(p) } end
+    end
     return list
 end
 P.Entries = Entries
 
--- One finished scan: prices = { [itemID] = { p = cheapest for one, q = how many listed } }.
+-- One finished scan: prices = { [itemID] = { p = going price for one, q = how many listed, lo = cheapest (default p) } }.
 function P.Record(prices, at)
     local r = P.Realm()
     at = at or time()
@@ -50,10 +54,11 @@ function P.Record(prices, at)
         id = tonumber(id)
         if id and e and tonumber(e.p) and e.p > 0 then
             local list = Entries(r.items[id])
-            list[#list + 1] = { p = math.floor(e.p), q = math.floor(tonumber(e.q) or 0), t = at }
+            local lo = math.floor(tonumber(e.lo) or e.p)
+            list[#list + 1] = { p = math.floor(e.p), q = math.floor(tonumber(e.q) or 0), t = at, lo = lo }
             while #list > P.KEEP do table.remove(list, 1) end
             local parts = {}
-            for i, x in ipairs(list) do parts[i] = x.p .. "," .. x.q .. "," .. x.t end
+            for i, x in ipairs(list) do parts[i] = x.p .. "," .. x.q .. "," .. x.t .. (x.lo ~= x.p and ("," .. x.lo) or "") end
             r.items[id] = table.concat(parts, ";")
             n = n + 1
         end
@@ -63,7 +68,7 @@ function P.Record(prices, at)
 end
 
 -- The usual price for one: the middle of the scans in the last two weeks (else the latest, with its age).
--- Returns price, age in seconds of the latest scan, how many were listed then.
+-- Returns price, age in seconds of the latest scan, how many were listed then, the cheapest then.
 function P.Usual(id)
     local r = P.Realm()
     local list = Entries(r.items[tonumber(id) or -1])
@@ -77,7 +82,7 @@ function P.Usual(id)
         price = recent[math.floor((#recent + 1) / 2)]
         if #recent % 2 == 0 then price = math.floor((recent[#recent / 2] + recent[#recent / 2 + 1]) / 2) end
     end
-    return price, math.max(0, now - last.t), last.q
+    return price, math.max(0, now - last.t), last.q, last.lo
 end
 
 -- "listed" if the latest scan saw it, "gone" if a scan saw it before but not the latest, nil if never.

@@ -49,14 +49,17 @@ function P.AddToTooltip(tip, id)
     id = tonumber(id)
     if not db or not db.show.tip or not id or not tip then return end
     if Bound(tip) then return end
-    local vendor = select(11, GetItemInfo(id))
+    local info = GetItemInfo or (C_Item and C_Item.GetItemInfo)
+    local vendor = info and select(11, info(id))
     vendor = tonumber(vendor) or 0
     local usual, age, count = P.Usual(id)
     local seen = P.Seen(id)
     local gold, grey = 1, 0.82
     if usual then
         if seen == "listed" then
-            tip:AddDoubleLine("AH", P.Money(usual) .. " usual (" .. P.Age(age) .. ", " .. tostring(count or 0) .. " up)", gold, grey, 0, 1, 1, 1)
+            local lo = select(4, P.Usual(id))
+            local cheapest = (lo and lo < usual) and (", cheapest " .. P.Money(lo)) or ""
+            tip:AddDoubleLine("AH", P.Money(usual) .. " usual" .. cheapest .. " (" .. P.Age(age) .. ", " .. tostring(count or 0) .. " up)", gold, grey, 0, 1, 1, 1)
         else
             tip:AddDoubleLine("AH", "not listed in the last scan (went for " .. P.Money(usual) .. ")", gold, grey, 0, 0.7, 0.7, 0.7)
         end

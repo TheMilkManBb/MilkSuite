@@ -255,19 +255,23 @@ option shows what it does. Some quick starts:
   or tick **Best for me** for your class and talents. **Usable only** hides what you can't use yet.
   At the auction house, its **Consumables** tab is at the bottom (after Buy, Sell and Auctions, or
   Browse, Bids and Auctions, and any other addons' tabs): click **Check prices** for the
-  items on screen (one at a time, so it never floods the server) and click a row to search for it.
+  items on screen (one at a time, so it never floods the server) and click a row to go to it on Buy.
   Prices are remembered with how old they are. If `/consumables ah` at the auction house shows
   the tab wasn't made or is hidden, send what it prints.
-- **Price Check** (`/prices`): at the auction house press **Scan prices** (top right of its
-  window). It reads every listing once: a few seconds when the game hands over everything at
-  once (allowed about every 15 minutes), or a few minutes page by page otherwise. Then every
-  item's tooltip, anywhere, shows two short lines: **AH** with the usual price (the middle of
-  the last scans from the past two weeks, so one silly listing can't skew it), how old it is
-  and how many were up, and **Vendor** with the vendor price and **Auction it** or **Vendor it**
-  (the auction has to beat the vendor by a fifth after the auction house's 5% cut). Items the
-  last scan didn't see say "not listed". Prices are kept per realm and faction; scan again to
-  update them. Soulbound items get no lines. It only reads what the auction house shows you: no
-  login, no desktop program, nothing sent anywhere. Consumables uses these prices too.
+- **Price Check** (`/prices`): at the auction house open the **Price Check** tab at the bottom
+  of its window. **Full scan** reads every listing at every price in seconds (the game allows
+  it about every 15 minutes); the usual price comes from the cheaper listings (the average of
+  the cheapest 30% of what's up), so one low listing doesn't set it. **Cheapest prices** goes
+  page by page for the cheapest of each item and works any time. A bar shows how far it is
+  (by listings, so an item with thousands up makes a big jump), and the tab shows how many
+  listings and different items the auction house had. Then every item's tooltip, anywhere,
+  shows **AH** with the usual price (the middle of the last scans from the past two weeks), the
+  cheapest when lower, how old it is and how many were up, and **Vendor** with the vendor price
+  and **Auction it** or **Vendor it** (the auction has to beat the vendor by a fifth after the
+  auction house's 5% cut). Items the last scan didn't see say "not listed". Prices are kept per
+  realm and faction. Soulbound items get no lines. It only reads what the auction house shows
+  you: no login, no desktop program, nothing sent anywhere. Consumables uses these prices too.
+  `/prices scan` starts a scan at the auction house.
 - **Threat Callouts, Buffer, MilkMan-ager:** they work out of the box. Their tabs hold their
   options.
 

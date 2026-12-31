@@ -75,17 +75,31 @@ C_AuctionHouse = {
     RequestMoreBrowseResults = function() MORE = MORE + 1; SHOWN = math.min(#BROWSE, (SHOWN or 0) + 2) end,
 }
 Fire("ADDON_LOADED", "Blizzard_AuctionHouseUI"); Fire("AUCTION_HOUSE_SHOW"); Tick(0.1)
-local btn = _G.MilkSuite_PricesScan
-check(btn and btn:GetText():find("Scan"), "a Scan button on the auction house")
+local tab = _G.MilkSuite_PricesAHTab
+check(tab and tab:GetText() == "Price Check" and tab:IsShown(), "a Price Check tab along the bottom of the auction house")
+check(_G.MilkSuite_PricesScan == nil, "no button squeezed into the title bar")
+local pane = _G.MilkSuite_PricesAHPanel
+tab:Click()
+check(pane and pane:IsShown(), "clicking it opens Price Check in the window")
+_G.MilkSuite_ConsumablesAHTab:Click()
+check(not pane:IsShown() and _G.MilkSuite_ConsumablesNewAH:IsShown(), "the Consumables tab swaps it for its own panel")
+tab:Click()
+check(pane:IsShown() and not _G.MilkSuite_ConsumablesNewAH:IsShown(), "and back")
+local btn, cheap, bar = _G.MilkSuite_PricesFull, _G.MilkSuite_PricesCheapest, _G.MilkSuite_PricesBar
+check(btn and cheap and bar, "with a Full scan button, a Cheapest prices button and a progress bar")
+check(not bar:IsShown(), "the bar shows only while scanning")
 -- 1. The fast way: every listing at once.
 REPL = { { 2589, 10, 1000 }, { 2589, 5, 400 }, { 2589, 20, 0 }, { 4306, 1, 900 }, { 0, 1, 50 } }
 for i = 1, 900 do REPL[#REPL + 1] = { 30000 + i, 1, 100 + i } end
 REPL[#REPL + 1] = { 31000, 2, 600, late = true }        -- its details weren't loaded on the first read
+-- One item at many prices: the usual price comes from the cheaper listings, not just the cheapest one.
+for _, unit in ipairs({ 1000, 100, 100, 50, 100, 100, 100, 100, 100, 100 }) do REPL[#REPL + 1] = { 40000, 1, unit } end
 btn:Click()
 check(REPL_ASKED == 1 and P.Scanning(), "asks for every listing at once")
 Fire("REPLICATE_ITEM_LIST_UPDATE")
 Tick(0.05)
 check(P.Scanning(), "works through them a few hundred a frame, not all at once")
+check(bar:IsShown() and bar.text:GetText():find("of 916 listings", 1, true), "the bar shows how far through all the listings it is: " .. tostring(bar.text:GetText()))
 for _ = 1, 10 do Tick(0.05) end
 for _ = 1, 40 do Tick(0.1) end
 check(not P.Scanning(), "then finishes")
@@ -94,8 +108,19 @@ local u = P.Usual(2589)
 check(u == 80, "the cheapest for one (bid-only listings left out): " .. tostring(u))
 check(select(3, P.Usual(2589)) == 15, "and how many were up (with a buyout)")
 check(P.Usual(30900) == 1000 and P.Seen(30900) == "listed", "every item in the scan is priced")
-check(P.StatusText():find("903", 1, true), "says how many items it priced: " .. P.StatusText())
-check(P.StatusText():find("906 listings", 1, true) and P.StatusText():find("1 had no buyout", 1, true), "and how many listings it read and skipped: " .. P.StatusText())
+do
+    local tip = { added = {} }
+    function tip:AddDoubleLine(l, r) self.added[#self.added + 1] = l .. " | " .. r end
+    function tip:GetName() return nil end
+    function tip:Show() end
+    P.AddToTooltip(tip, 40000)
+    local spread = table.concat(tip.added, "\n")
+    check(spread:find("83|T", 1, true) and spread:find("cheapest 50|T", 1, true), "listed at many prices: usual, and the cheapest too: " .. spread)
+end
+check(P.Usual(40000) == 83 and select(4, P.Usual(40000)) == 50, "full scan: usual from the cheaper listings (83), cheapest 50: " .. tostring(P.Usual(40000)) .. " " .. tostring(select(4, P.Usual(40000))))
+check(not bar:IsShown() and pane.total:GetText():find("916 listings", 1, true) and pane.total:GetText():find("904 different items", 1, true), "then the auction house's totals: " .. tostring(pane.total:GetText()))
+check(P.StatusText():find("904", 1, true), "says how many items it priced: " .. P.StatusText())
+check(P.StatusText():find("916 listings", 1, true) and P.StatusText():find("1 had no buyout", 1, true), "and how many listings it read and skipped: " .. P.StatusText())
 -- 2. Again within 15 minutes: the fast way isn't allowed yet, so it browses page by page.
 NOW = NOW + 300
 BROWSE = {
@@ -105,7 +130,9 @@ BROWSE = {
 }
 REPL_ASKED = 0
 btn:Click()
-check(REPL_ASKED == 0 and BROWSE_ASKED == 1, "too soon for the fast way: browses instead")
+check(REPL_ASKED == 0 and not P.Scanning() and P.StatusText():find("10 min", 1, true), "a full scan again too soon: says when it can: " .. P.StatusText())
+cheap:Click()
+check(REPL_ASKED == 0 and BROWSE_ASKED == 1, "Cheapest prices goes page by page instead")
 SHOWN = 2; Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
 READY = false; Tick(0.3)
 check(MORE == 0, "waits while the auction house says wait")
@@ -116,7 +143,7 @@ check(P.Seen(2770) == "listed" and P.Usual(2770) == 15 and P.Seen(30900) == "gon
 -- 3. The auction house closes part way: what it had is kept, nothing is marked gone.
 NOW = NOW + 300
 BROWSE[#BROWSE + 1] = { itemKey = { itemID = 2771 }, minPrice = 30, totalQuantity = 3 }
-btn:Click(); SHOWN = 2; Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+cheap:Click(); SHOWN = 2; Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
 AH:Hide(); Fire("AUCTION_HOUSE_CLOSED"); Tick(0.3)
 check(not P.Scanning() and P.StatusText():find("closed", 1, true), "closing the auction house stops the scan and says so")
 check(P.Seen(2770) == "listed", "and a half scan marks nothing gone")
@@ -143,6 +170,7 @@ check(listed:find("AH", 1, true) and listed:find("15|TInterface\\MoneyFrame\\UI-
 check(listed:find("ago", 1, true), "and how old the price is")
 check(P.Money(12345):find("1|TInterface\\MoneyFrame\\UI-GoldIcon", 1, true) and P.Money(12345):find("23|TInterface\\MoneyFrame\\UI-SilverIcon", 1, true)
     and P.Money(12345):find("45|TInterface\\MoneyFrame\\UI-CopperIcon", 1, true) and not P.Money(12345):find("g ", 1, true), "money shows gold, silver and copper coins, not letters: " .. P.Money(12345))
+check(not listed:find("cheapest", 1, true), "only one price: just the one")
 local cloth = Tip(2589)
 check(cloth:find("Vendor", 1, true) and cloth:find("Auction it", 1, true), "worth more on the AH: Auction it: " .. cloth)
 VENDOR[30900] = 50

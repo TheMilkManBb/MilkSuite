@@ -3,7 +3,7 @@
 ## Notes: A pixel-art quest journal: sort your quests by level, zone, XP or gold, see their rewards, keep a history. /journal. Part of MilkSuite (/milk).
 ## X-MilkSuite-About: A pixel-art quest book: sort quests, see rewards, history.
 ## Author: MilkMan
-## Version: 2.5.12
+## Version: 2.5.13
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## Group: MilkSuite
 ## Dependencies: MilkSuite

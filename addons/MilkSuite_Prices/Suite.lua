@@ -26,7 +26,7 @@ function ns.AfterImport() P.SetUpDB() end
 function ns.BuildPage(page)
     local y = 0
     W.Header(page, "Price Check", 0, y, 700)
-    local about = W.Label(page, "At the auction house, press Scan prices (top right of its window). It reads every listing once, which takes a few seconds, or a few minutes when the game makes it go page by page. After that, every item's tooltip shows what it usually sells for, how many were up, its vendor price and whether to vendor or auction it. Scan again whenever you like to bring the prices up to date. It only reads what the auction house shows you: no logins, nothing sent anywhere.", "GameFontHighlightSmall", 680)
+    local about = W.Label(page, "At the auction house, open the Price Check tab at the bottom of its window. Full scan reads every listing at every price in seconds (the game allows it about every 15 minutes); Cheapest prices goes page by page for the cheapest of each item, any time. After that, every item's tooltip shows what it usually sells for, the cheapest, how many were up, its vendor price and whether to vendor or auction it. Scan again whenever you like. It only reads what the auction house shows you: no logins, nothing sent anywhere.", "GameFontHighlightSmall", 680)
     about:SetPoint("TOPLEFT", 4, y - 22)
     y = y - 100
     W.Check(page, "Prices on tooltips", "Add the AH and Vendor lines to item tooltips.",
@@ -49,6 +49,6 @@ end
 SLASH_MILKSUITE_PRICES1 = "/prices"
 SlashCmdList.MILKSUITE_PRICES = function(msg)
     msg = tostring(msg or ""):lower()
-    if msg:find("^%s*scan") then P.StartScan()
+    if msg:find("^%s*scan") then P.StartScan(msg:find("cheap") and "cheapest" or nil)
     elseif Suite.Open then Suite:Open("prices") end
 end

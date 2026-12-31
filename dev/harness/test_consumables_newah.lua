@@ -64,9 +64,9 @@ Fire("AUCTION_HOUSE_SHOW"); Tick(0.1); RunTimers()
 
 local tab = _G.MilkSuite_ConsumablesAHTab
 check(tab and tab:GetText() == "Consumables", "a Consumables tab on the newer auction house")
-check(AH.Tabs[5] == tab and AH.numTabs == 5, "after every tab already there, other addons' too")
+check(AH.Tabs[5] == tab and AH.Tabs[6] == _G.MilkSuite_PricesAHTab and AH.numTabs == 6, "after every tab already there, other addons' too, then Price Check's")
 Fire("AUCTION_HOUSE_SHOW"); Tick(0.1); RunTimers()
-check(#AH.Tabs == 5, "added only once")
+check(#AH.Tabs == 6, "added only once")
 local panel = _G.MilkSuite_ConsumablesNewAH
 check(panel and not panel:IsShown(), "our list waits until the tab is clicked")
 tab:Click()
@@ -106,6 +106,16 @@ check(not panel:IsShown(), "opening it again starts on the game's own page, not 
 tab:Click()
 L.rows[1]:Click()
 check(MODE == "Buy" and SEARCHED == C.ITEMS[L.ids[1]].n and not panel:IsShown(), "clicking a row searches for it on Buy")
+-- When the window can open an item directly (Blizzard's SelectBrowseResult), it goes straight to it.
+C_AuctionHouse.MakeItemKey = function(id) return { itemID = id } end
+function AH:SelectBrowseResult(r) OPENED = r and r.itemKey and r.itemKey.itemID end
+SEARCHED, OPENED = nil, nil
+T_SHOW = AH.Tabs[#AH.Tabs]
+_G.MilkSuite_ConsumablesAHTab:Click()
+panel.list.rows[1]:Click()
+check(OPENED == L.ids[1] and MODE == "Buy" and not panel:IsShown(), "clicking a row opens that item on Buy")
+check(AH.SearchBar.SearchBox:GetText() == C.ITEMS[L.ids[1]].n, "with its name in the search box")
+AH.SelectBrowseResult = nil
 check(#ERRORS == 0, "no errors" .. (ERRORS[1] and (": " .. ERRORS[1]) or ""))
 
 -- The buttons fit their words.
@@ -126,7 +136,7 @@ AuctionHouseFrameTab5 = CreateFrame("Button", "AuctionHouseFrameTab5", AH2)
 local tabs = C.FindTabs(AH2)
 check(#tabs == 5 and tabs[#tabs] == AuctionHouseFrameTab5, "finds the game's tabs and other addons' without a Tabs list: " .. #tabs)
 AuctionHouseFrameTab4, AuctionHouseFrameTab5 = nil, nil
-check(#C.FindTabs(AuctionHouseFrame) == 4, "and uses the Tabs list when there is one (our own tab left out)")
+check(#C.FindTabs(AuctionHouseFrame) == 5, "and uses the Tabs list when there is one (our own tab left out)")
 -- The tab's look: a template the game really has, else a plain tab that still shows.
 C_XMLUtil = { GetTemplateInfo = function(n) if n == "AuctionHouseFrameDisplayModeTabTemplate" then return { type = "Button" } end end }
 check(C.TabTemplate() == "AuctionHouseFrameDisplayModeTabTemplate", "picks a template the game has: " .. tostring(C.TabTemplate()))
@@ -144,10 +154,10 @@ check(said:find("Consumables " .. Suite.VERSION, 1, true), "says which version i
 check(said:find("AuctionHouseFrame: yes", 1, true) and said:find("AuctionFrame: no", 1, true), "which auction house the game has")
 check(said:find("Blizzard_AuctionHouseUI", 1, true) and said:find("AUCTION_HOUSE_SHOW", 1, true), "which auction house events came: " .. said)
 check(said:find("Our tab: made", 1, true) and said:find("shown", 1, true) and said:find("size ", 1, true) and said:find("next to ", 1, true), "where our tab is and how big")
-check(said:find("Tabs found: 4", 1, true), "how many other tabs it found")
+check(said:find("Tabs found: 5", 1, true), "how many other tabs it found")
 check(said:find("Errors: none", 1, true), "and any errors")
 check(said:find("Window: ", 1, true) and said:find("alpha ", 1, true) and said:find("scale ", 1, true), "where the auction house window itself is: " .. said)
-check(said:find("Scan button: ", 1, true), "and Price Check's Scan button")
+check(said:find("Price Check tab: ", 1, true), "and Price Check's tab")
 check(said:find("Under the mouse: ", 1, true), "and what's under the mouse")
 local before = #CHAT
 SlashCmdList.MILKSUITE_CONSUMABLES("")

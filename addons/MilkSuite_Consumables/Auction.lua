@@ -203,142 +203,40 @@ function C.AddTab()
     panel.status:SetPoint("LEFT", panel.check, "RIGHT", 10, 0)
 end
 
--- The newer auction house (Buy, Sell, Auctions, and other addons' tabs after them): a tab of its own.
+-- The newer auction house: a Consumables tab along the bottom (the core's shared tab code, Suite.AHTabs).
 local newTab, newPanel
-local hooked = {}
+local T = Suite.AHTabs
 local function HideNew() if newPanel then newPanel:Hide() end end
-local function HookTabs()
-    for _, t in ipairs(C.FindTabs(AuctionHouseFrame)) do
-        if t ~= newTab and not hooked[t] and t.HookScript then hooked[t] = true; t:HookScript("OnClick", HideNew) end
-    end
-end
-local function ShowNew()
-    local AH = AuctionHouseFrame
-    for _, mode in pairs(AuctionHouseFrameDisplayMode or {}) do
-        for _, k in ipairs(type(mode) == "table" and mode or {}) do
-            local f = AH[k]
-            if type(f) == "table" and f.Hide then f:Hide() end
-        end
-    end
-    HookTabs()
-    if PanelTemplates_SetTab then pcall(PanelTemplates_SetTab, AH, newTab.tabIndex) end
-    newPanel:Show(); newPanel.list.Refresh()
-end
 local function SearchBuy(id)
     local name = C.ITEMS[id] and C.ITEMS[id].n
-    local AH = AuctionHouseFrame
-    if not name or not AH then return end
-    if AH.SetDisplayMode and AuctionHouseFrameDisplayMode and AuctionHouseFrameDisplayMode.Buy then
-        pcall(AH.SetDisplayMode, AH, AuctionHouseFrameDisplayMode.Buy)
-    elseif AH.Tabs and AH.Tabs[1] then AH.Tabs[1]:Click() end
-    HideNew()
-    local bar = AH.SearchBar
-    if bar and bar.SearchBox then
-        bar.SearchBox:SetText(name)
-        if bar.StartSearch then pcall(bar.StartSearch, bar) end
-    end
+    if not name then return end
+    C.diag.search = name .. ": " .. tostring(T.GoBuy(id, name))
 end
--- Every tab along the bottom: the game's (a Tabs list, or BuyTab/SellTab/AuctionsTab) and other addons'
--- (TSM and the like, usually AuctionHouseFrameTab4, 5...).
-function C.FindTabs(AH)
-    local list, seen = {}, {}
-    local function Add(t)
-        if type(t) == "table" and t ~= newTab and not seen[t] and not (t.GetParent and t:GetParent() ~= AH) then seen[t] = true; list[#list + 1] = t end
-    end
-    for _, t in ipairs(type(AH.Tabs) == "table" and AH.Tabs or {}) do Add(t) end
-    Add(AH.BuyTab); Add(AH.SellTab); Add(AH.AuctionsTab)
-    for i = 1, 20 do Add(_G["AuctionHouseFrameTab" .. i]) end
-    -- With real positions, the rightmost one goes last (otherwise the order found stands).
-    pcall(function()
-        local right = {}
-        for _, t in ipairs(list) do right[t] = t.GetRight and t:GetRight() or nil; if not right[t] then error("no place") end end
-        table.sort(list, function(x, y) return right[x] < right[y] end)
-    end)
-    return list
-end
-
--- A tab template this game really has (asking first, since a missing one gives a bare, invisible button).
-local TEMPLATES = { "AuctionHouseFrameDisplayModeTabTemplate", "AuctionHouseFrameTabTemplate", "PanelTabButtonTemplate", "CharacterFrameTabButtonTemplate" }
-function C.TabTemplate()
-    local X = C_XMLUtil
-    if not (X and X.GetTemplateInfo) then return nil end
-    for _, t in ipairs(TEMPLATES) do
-        local ok, info = pcall(X.GetTemplateInfo, t)
-        if ok and info then return t end
-    end
-end
-
-function C.MakeTab(AH, template, like)
-    local b
-    if template then
-        local ok, made = pcall(CreateFrame, "Button", "MilkSuite_ConsumablesAHTab", AH, template)
-        if ok then b = made end
-    end
-    if not b then
-        -- A plain tab that still shows: sized like the others, with its word.
-        local okB, made = pcall(CreateFrame, "Button", "MilkSuite_ConsumablesAHTab", AH, BackdropTemplateMixin and "BackdropTemplate" or nil)
-        b = okB and made or CreateFrame("Button", "MilkSuite_ConsumablesAHTab", AH)
-        local w, h = 100, 32
-        if like and like.GetHeight then local ok, lh = pcall(like.GetHeight, like); if ok and lh and lh > 10 then h = lh end end
-        b:SetSize(w, h)
-        local fs = b:GetFontString() or b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        if b.SetFontString then b:SetFontString(fs) end
-        if b.SetNormalFontObject then b:SetNormalFontObject("GameFontNormalSmall") end
-        if b.SetBackdrop then
-            pcall(b.SetBackdrop, b, { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12,
-                insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-            pcall(b.SetBackdropColor, b, 0.15, 0.1, 0.05, 0.95)
-        end
-        b.plain = true
-    end
-    b:SetText("Consumables")
-    if not b.plain and PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, b, 0) end
-    if (b:GetWidth() or 0) < 40 then b:SetWidth(100) end
-    return b
-end
+function C.FindTabs(AH) return T.FindTabs(AH, newTab) end
+C.TabTemplate = function() return T.Template() end
+function C.MakeTab(AH, template, like) return T.Make(AH, "MilkSuite_ConsumablesAHTab", "Consumables", template, like) end
 
 function C.AddNewTab()
-    local AH = AuctionHouseFrame
-    if newTab or not AH then return end
-    local found = C.FindTabs(AH)
-    local last = found[#found]
-    local template = C.TabTemplate()
-    newTab = C.MakeTab(AH, template, last)
-    C.diag.template = template
-    C.diag.anchor = last and (last.GetName and last:GetName() or last.GetText and last:GetText()) or "the frame's corner"
-    if last then newTab:SetPoint("LEFT", last, "RIGHT", template and -15 or 2, 0)
-    else newTab:SetPoint("TOPLEFT", AH, "BOTTOMLEFT", 10, 2) end
-    newTab:Show()
-    AH.Tabs = AH.Tabs or {}
-    AH.Tabs[#AH.Tabs + 1] = newTab
-    newTab.tabIndex = #AH.Tabs
-    if newTab.SetID then newTab:SetID(newTab.tabIndex) end
-    if PanelTemplates_SetNumTabs then pcall(PanelTemplates_SetNumTabs, AH, #AH.Tabs) end
-    newTab:SetScript("OnClick", function() ShowNew() end)
-    if AH.SetDisplayMode then hooksecurefunc(AH, "SetDisplayMode", HideNew) end
-    if AH.HookScript then AH:HookScript("OnHide", HideNew) end
-    HookTabs()
-
-    newPanel = CreateFrame("Frame", "MilkSuite_ConsumablesNewAH", AH)
-    local w = math.max(700, ((AH.GetWidth and AH:GetWidth()) or 0) - 24)
-    local h = math.max(380, ((AH.GetHeight and AH:GetHeight()) or 0) - 100)
-    if w > 900 then w = 900 end
-    if h > 520 then h = 520 end
-    newPanel:SetPoint("TOPLEFT", 12, -64)
-    newPanel:SetSize(w, h)
-    newPanel:Hide()
-    newPanel.list = C.BuildList(newPanel, w, h - 28)
-    newPanel.list:SetPoint("TOPLEFT", 0, 0)
-    newPanel.list.onRowClick = SearchBuy
-    newPanel.check = W.Button(newPanel, "Check prices", 120, 22, function()
-        local L, ids = newPanel.list, {}
-        for i = 1, #L.rows do ids[#ids + 1] = L.ids[L.offset + i] end
-        C.CheckPrices(ids)
-    end)
-    newPanel.check:SetPoint("BOTTOMLEFT", 6, 2)
-    W.Tooltip(newPanel.check, "Check prices", "Looks up the items on screen, one at a time, as fast as the auction house allows. Click a row to search for it on Buy.")
-    newPanel.status = W.Label(newPanel, "Prices are the cheapest for one, remembered with when they were seen.", "GameFontHighlightSmall", w - 150)
-    newPanel.status:SetPoint("LEFT", newPanel.check, "RIGHT", 10, 0)
+    if newTab or not AuctionHouseFrame then return end
+    local e = T.Add({ name = "MilkSuite_ConsumablesAHTab", label = "Consumables", panelName = "MilkSuite_ConsumablesNewAH",
+        onShow = function(panel) panel.list.Refresh() end,
+        build = function(panel, w, h)
+            panel.list = C.BuildList(panel, w, h - 28)
+            panel.list:SetPoint("TOPLEFT", 0, 0)
+            panel.list.onRowClick = SearchBuy
+            panel.check = W.Button(panel, "Check prices", 120, 22, function()
+                local L, ids = panel.list, {}
+                for i = 1, #L.rows do ids[#ids + 1] = L.ids[L.offset + i] end
+                C.CheckPrices(ids)
+            end)
+            panel.check:SetPoint("BOTTOMLEFT", 6, 2)
+            W.Tooltip(panel.check, "Check prices", "Looks up the items on screen, one at a time, as fast as the auction house allows. Click a row to go to it on Buy.")
+            panel.status = W.Label(panel, "Prices are the cheapest for one, remembered with when they were seen. Click a row to go to it on Buy.", "GameFontHighlightSmall", w - 150)
+            panel.status:SetPoint("LEFT", panel.check, "RIGHT", 10, 0)
+        end })
+    if not e then return end
+    newTab, newPanel = e.tab, e.panel
+    C.diag.template, C.diag.anchor = e.template, e.anchor
 end
 
 -- What happened at the auction house, for /consumables ah (sent when the tab doesn't show).
@@ -385,7 +283,7 @@ function C.AHReport()
             N("GetFrameStrata"), N("GetFrameLevel"), tostring(pname))
     end
     Add("Window: " .. Describe(AH))
-    Add("Scan button: " .. Describe(_G.MilkSuite_PricesScan))
+    Add("Price Check tab: " .. Describe(_G.MilkSuite_PricesAHTab))
     local focus = GetMouseFoci and (GetMouseFoci() or {})[1] or (GetMouseFocus and GetMouseFocus())
     local chain, f = {}, focus
     while f and #chain < 5 do
@@ -395,6 +293,7 @@ function C.AHReport()
     Add("Under the mouse: " .. (#chain > 0 and table.concat(chain, " < ") or "nothing") .. (focus and (" (" .. Describe(focus) .. ")") or ""))
     local PC = _G.MilkSuite_Prices
     if PC and PC.diagErrors and #PC.diagErrors > 0 then Add("Price Check errors: " .. table.concat(PC.diagErrors, " | ")) end
+    Add("Last row click: " .. tostring(C.diag.search or "none yet"))
     Add("Errors: " .. (#C.diag.errors > 0 and table.concat(C.diag.errors, " | ") or "none"))
     for _, line in ipairs(L) do if Suite and Suite.Print then Suite:Print(line) else print(line) end end
     return L
