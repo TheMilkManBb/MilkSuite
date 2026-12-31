@@ -229,6 +229,7 @@ namespace MilkSuiteLog
             { "MilkSuite_EmotesDB", "Emote bar's chosen emotes" },
             { "MilkSuite_ArcadeDB", "Extras high scores" },
             { "MilkSuite_ConsumablesDB", "Consumables prices" },
+            { "MilkSuite_PricesDB", "Price Check's auction house prices" },
         };
 
         static string Describe(string key)
@@ -281,6 +282,13 @@ namespace MilkSuiteLog
                 var prices = ((LuaTable)v).Table("prices");
                 if (prices != null) foreach (var r in prices.Named.Values.Concat(prices.Indexed.Values)) n += Keys(r);
                 res["MilkSuite_ConsumablesDB"] = n;
+            }
+            if (vars.TryGetValue("MilkSuite_PricesDB", out v) && v is LuaTable)
+            {
+                long n = 0;
+                var realms = ((LuaTable)v).Table("realms");
+                if (realms != null) foreach (var r in realms.Named.Values.Concat(realms.Indexed.Values)) { var t = r as LuaTable; if (t != null) n += Keys(t.Get("items")); }
+                res["MilkSuite_PricesDB"] = n;
             }
             if (vars.TryGetValue("MilkSuite_FrameTuneDB", out v) && v is LuaTable)
             {

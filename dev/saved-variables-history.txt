@@ -21,3 +21,4 @@ MilkSuite_EmotesDB         account
 MilkSuite_ScreenDB         account
 MilkSuite_DockDB           account
 MilkSuite_ConsumablesDB    account
+MilkSuite_PricesDB         account

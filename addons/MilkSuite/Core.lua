@@ -23,7 +23,7 @@ Suite.log     = {}   -- debug log lines, oldest first
 Suite.errors  = {}   -- [source] = number of errors caught
 
 -- Order of the module tabs in the window.
-Suite.MODULE_ORDER = { "threat", "buffer", "manager", "journey", "meme", "gold", "whatsit", "frametune", "bagsort", "journal", "finder", "emotes", "screen", "dock", "consumables" }
+Suite.MODULE_ORDER = { "threat", "buffer", "manager", "journey", "meme", "gold", "whatsit", "frametune", "bagsort", "journal", "finder", "emotes", "screen", "dock", "consumables", "prices" }
 
 -- Pictures that ship with MilkSuite in Media\MemeBoard\Images: they pop up
 -- over a tab when you point at it, and MemeBoard gets them in its library.
@@ -46,6 +46,7 @@ Suite.MODULE_ADDONS = {
     finder  = { addon = "MilkSuite_Finder",    title = "Finder",            icon = "Interface\\Icons\\INV_Misc_Spyglass_03", slash = { "/find", "/finder" }, about = "Search every item in the game, with real tooltips." },
     emotes  = { addon = "MilkSuite_Emotes",    title = "Emote bar",         icon = "Interface\\Icons\\Spell_Holy_Silence", slash = { "/emotes", "/emotebar" }, about = "A small button with your favourite emotes, as a bar or a wheel." },
     dock    = { addon = "MilkSuite_Dock",       title = "Stream Dock",      icon = "Interface\\Icons\\INV_Misc_Gear_01", slash = { "/streamdock" }, about = "Your gold, XP, mail and game keys on a Stream Dock (N4), via the app." },
+    prices = { addon = "MilkSuite_Prices", title = "Price Check", icon = "Interface\\Icons\\INV_Misc_Coin_02", slash = { "/prices" }, about = "Scan the auction house once; every tooltip shows the going price and whether to vendor or auction it." },
     consumables = { addon = "MilkSuite_Consumables", title = "Consumables", icon = "Interface\\Icons\\INV_Potion_32", slash = { "/consumables" }, about = "Every food, elixir, flask, potion and scroll, filtered for your class, with auction house prices." },
     screen  = { addon = "MilkSuite_MiniScreen", title = "Mini Screen",      icon = "Interface\\Icons\\INV_Misc_Spyglass_02", slash = { "/miniscreen" }, about = "Shows your bags and gold live on a small second screen, via the app." },
     -- not in MODULE_ORDER on purpose: no tab, no list entry, no command (the Easter egg)
@@ -493,6 +494,8 @@ Suite.DATA = {
     { var = "MilkSuite_DockDB",        module = "dock",    what = "Stream Dock settings and this session" },
     { var = "MilkSuite_ConsumablesDB", module = "consumables", what = "Consumables prices and filters",
       count = function(t) local n = 0; if type(t.prices) == "table" then for _, r in pairs(t.prices) do n = n + Keys(r) end end return n end, paths = { "prices" } },
+    { var = "MilkSuite_PricesDB",      module = "prices",  what = "Price Check's auction house prices",
+      count = function(t) local n = 0; if type(t.realms) == "table" then for _, r in pairs(t.realms) do if type(r) == "table" then n = n + Keys(r.items) end end end return n end, paths = { "realms" } },
     { var = "MilkSuite_ArcadeDB",      module = "arcade",  what = "Extras high scores",
       count = function(t)
           local n = 0
