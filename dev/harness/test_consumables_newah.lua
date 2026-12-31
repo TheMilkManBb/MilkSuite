@@ -134,5 +134,19 @@ local plain = C.MakeTab(AH2, nil, AH2.AuctionsTab)
 check(plain:GetWidth() >= 80 and plain:GetText() == "Consumables" and plain._fs ~= nil, "a plain tab has a size and its word")
 C_XMLUtil = nil
 
+-- /consumables ah: what the game sees at the auction house, to send when the tab doesn't show.
+CHAT = {}
+SlashCmdList.MILKSUITE_CONSUMABLES("ah")
+local said = table.concat(CHAT, "\n")
+check(said:find("Consumables " .. Suite.VERSION, 1, true), "says which version is running")
+check(said:find("AuctionHouseFrame: yes", 1, true) and said:find("AuctionFrame: no", 1, true), "which auction house the game has")
+check(said:find("Blizzard_AuctionHouseUI", 1, true) and said:find("AUCTION_HOUSE_SHOW", 1, true), "which auction house events came: " .. said)
+check(said:find("Our tab: made", 1, true) and said:find("shown", 1, true) and said:find("size ", 1, true) and said:find("next to ", 1, true), "where our tab is and how big")
+check(said:find("Tabs found: 4", 1, true), "how many other tabs it found")
+check(said:find("Errors: none", 1, true), "and any errors")
+local before = #CHAT
+SlashCmdList.MILKSUITE_CONSUMABLES("")
+check(#CHAT == before, "plain /consumables still just opens the list")
+
 out(fails == 0 and "ALL GOOD" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)

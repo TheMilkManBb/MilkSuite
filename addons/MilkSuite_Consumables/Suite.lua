@@ -6,7 +6,10 @@ local ns = Suite:Module("consumables", { title = "Consumables", icon = "Interfac
 
 function ns.IsEnabled() return true end
 function ns.SetEnabled() end
-function ns.Slash(msg) if C.Toggle then C.Toggle() elseif Suite.Open then Suite:Open("consumables") end end
+function ns.Slash(msg)
+    if tostring(msg or ""):lower():find("^%s*ah") and C.AHReport then C.AHReport(); return end
+    if C.Toggle then C.Toggle() elseif Suite.Open then Suite:Open("consumables") end
+end
 function ns.GetStatusLines()
     local n, seen = 0, 0
     for _ in pairs(C.ITEMS or {}) do n = n + 1 end

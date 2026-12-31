@@ -296,6 +296,8 @@ function C.AddNewTab()
     local last = found[#found]
     local template = C.TabTemplate()
     newTab = C.MakeTab(AH, template, last)
+    C.diag.template = template
+    C.diag.anchor = last and (last.GetName and last:GetName() or last.GetText and last:GetText()) or "the frame's corner"
     if last then newTab:SetPoint("LEFT", last, "RIGHT", template and -15 or 2, 0)
     else newTab:SetPoint("TOPLEFT", AH, "BOTTOMLEFT", 10, 2) end
     newTab:Show()
@@ -331,14 +333,52 @@ function C.AddNewTab()
     newPanel.status:SetPoint("LEFT", newPanel.check, "RIGHT", 10, 0)
 end
 
+-- What happened at the auction house, for /consumables ah (sent when the tab doesn't show).
+C.diag = { events = {}, errors = {}, anchor = nil }
+local function Note(list, what) if #list < 12 then list[#list + 1] = what end end
+function C.AHReport()
+    local Suite = MilkSuite
+    local L = {}
+    local function Add(s) L[#L + 1] = s end
+    local AH = AuctionHouseFrame
+    Add("Consumables " .. tostring(Suite and Suite.VERSION or "?") .. " at the auction house:")
+    Add("AuctionHouseFrame: " .. (AH and "yes" or "no") .. (AH and AH.IsShown and (AH:IsShown() and " (open)" or " (closed)") or "")
+        .. ", AuctionFrame: " .. (AuctionFrame and "yes" or "no") .. ", C_AuctionHouse: " .. (C_AuctionHouse and "yes" or "no"))
+    Add("Events: " .. (#C.diag.events > 0 and table.concat(C.diag.events, ", ") or "none yet"))
+    if newTab then
+        local ok, w, h = pcall(function() return newTab:GetWidth(), newTab:GetHeight() end)
+        local shown = newTab.IsVisible and newTab:IsVisible()
+        local ok2, l, b = pcall(function() return newTab:GetLeft(), newTab:GetBottom() end)
+        Add(string.format("Our tab: made, %s, size %s x %s, at %s, %s, next to %s, look %s, level %s",
+            shown and "shown" or "NOT shown", ok and tostring(w and math.floor(w)) or "?", ok and tostring(h and math.floor(h)) or "?",
+            ok2 and tostring(l and math.floor(l)) or "?", ok2 and tostring(b and math.floor(b)) or "?",
+            tostring(C.diag.anchor), tostring(C.diag.template or "plain"), tostring(newTab.GetFrameLevel and newTab:GetFrameLevel() or "?")))
+    else
+        Add("Our tab: not made")
+    end
+    if AH then
+        local names = {}
+        for _, t in ipairs(C.FindTabs(AH)) do
+            local ok, r = pcall(function() return t:GetRight() end)
+            names[#names + 1] = (t.GetName and t:GetName() or t.GetText and t:GetText() or "?") .. "@" .. tostring(ok and r and math.floor(r) or "?")
+        end
+        Add("Tabs found: " .. #names .. (#names > 0 and (" (" .. table.concat(names, ", ") .. ")") or ""))
+    end
+    Add("Errors: " .. (#C.diag.errors > 0 and table.concat(C.diag.errors, " | ") or "none"))
+    for _, line in ipairs(L) do if Suite and Suite.Print then Suite:Print(line) else print(line) end end
+    return L
+end
+
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "ADDON_LOADED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "AUCTION_ITEM_LIST_UPDATE",
         "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED" }) do ev:RegisterEvent(e) end
 local function Setup()
-    if AuctionHouseFrame then local ok, err = pcall(C.AddNewTab); if not ok then Suite:Error("Consumables", "auction house tab: " .. tostring(err)) end end
-    if AuctionFrame then local ok, err = pcall(C.AddTab); if not ok then Suite:Error("Consumables", "auction house tab: " .. tostring(err)) end end
+    if AuctionHouseFrame then local ok, err = pcall(C.AddNewTab); if not ok then Note(C.diag.errors, tostring(err)); Suite:Error("Consumables", "auction house tab: " .. tostring(err)) end end
+    if AuctionFrame then local ok, err = pcall(C.AddTab); if not ok then Note(C.diag.errors, tostring(err)); Suite:Error("Consumables", "auction house tab: " .. tostring(err)) end end
 end
 ev:SetScript("OnEvent", function(_, event, arg1)
+    if event == "ADDON_LOADED" and type(arg1) == "string" and arg1:find("Auction") then Note(C.diag.events, "ADDON_LOADED " .. arg1)
+    elseif event == "AUCTION_HOUSE_SHOW" or event == "AUCTION_HOUSE_CLOSED" then Note(C.diag.events, event) end
     if event == "ADDON_LOADED" then
         if arg1 == "Blizzard_AuctionUI" or arg1 == "Blizzard_AuctionHouseUI" then Setup() end
     elseif event == "AUCTION_HOUSE_SHOW" then
