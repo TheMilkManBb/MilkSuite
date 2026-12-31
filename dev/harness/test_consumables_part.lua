@@ -170,5 +170,93 @@ C.db.filter.text = ""
 C.Toggle()
 check(not win:IsShown(), "and /consumables again closes it")
 
+-- The auction house (the older kind, with tabs along the bottom), as a stand-in.
+AH_TAB, AH_SEARCH, QUERIES, CAN_QUERY, AH_LIST = 1, nil, {}, true, {}
+AuctionFrame = CreateFrame("Frame", "AuctionFrame", UIParent)
+AuctionFrame.numTabs = 3
+AuctionFrameBrowse = CreateFrame("Frame", "AuctionFrameBrowse", AuctionFrame)
+AuctionFrameBid = CreateFrame("Frame", "AuctionFrameBid", AuctionFrame); AuctionFrameBid:Hide()
+AuctionFrameAuctions = CreateFrame("Frame", "AuctionFrameAuctions", AuctionFrame); AuctionFrameAuctions:Hide()
+local PANELS = { AuctionFrameBrowse, AuctionFrameBid, AuctionFrameAuctions }
+function AuctionFrameTab_OnClick(self)
+    AH_TAB = self:GetID()
+    for i, p in ipairs(PANELS) do if i == AH_TAB then p:Show() else p:Hide() end end
+    for _, h in ipairs(AH_HOOKS or {}) do h(self) end
+end
+AH_HOOKS = {}
+local realHook = hooksecurefunc
+hooksecurefunc = function(a, b, c)
+    if a == "AuctionFrameTab_OnClick" then AH_HOOKS[#AH_HOOKS + 1] = b else return realHook(a, b, c) end
+end
+for i = 1, 3 do
+    local t = CreateFrame("Button", "AuctionFrameTab" .. i, AuctionFrame)
+    t._id = i; t.GetID = function(self) return self._id end
+    t:SetScript("OnClick", AuctionFrameTab_OnClick)
+end
+function PanelTemplates_SetNumTabs(f, n) f.numTabs = n end
+function PanelTemplates_SetTab(f, id) f.selectedTab = id end
+function PanelTemplates_EnableTab() end
+function PanelTemplates_TabResize() end
+BrowseName = CreateFrame("EditBox", "BrowseName", AuctionFrameBrowse)
+function AuctionFrameBrowse_Search() AH_SEARCH = BrowseName:GetText() end
+function CanSendAuctionQuery() return CAN_QUERY end
+function QueryAuctionItems(name, ...) QUERIES[#QUERIES + 1] = name; CAN_QUERY = false end
+function GetNumAuctionItems() return #AH_LIST, #AH_LIST end
+function GetAuctionItemInfo(kind, i)
+    local a = AH_LIST[i]
+    return a.name, 1, a.count, 1, true, 1, "", 1, 1, a.buyout, 0, false, nil, "x", nil, 0, a.id
+end
+Fire("ADDON_LOADED", "Blizzard_AuctionUI")
+Fire("AUCTION_HOUSE_SHOW")
+local tab = _G["AuctionFrameTab4"]
+check(tab and tab:GetText() == "Consumables" and AuctionFrame.numTabs == 4, "a Consumables tab after the game's three")
+Fire("AUCTION_HOUSE_SHOW")
+check(_G["AuctionFrameTab5"] == nil, "added only once")
+tab:Click()
+local panel = _G.MilkSuite_ConsumablesAH
+check(panel and panel:IsShown() and not AuctionFrameBrowse:IsShown(), "clicking it shows the list and hides Browse")
+_G.AuctionFrameTab2:Click()
+check(not panel:IsShown() and AuctionFrameBid:IsShown(), "clicking a game tab hides ours, theirs works as before")
+tab:Click()
+local AL = panel.list
+C.db.filter.text = "agility"; C.db.filter.stats = {}; C.db.filter.types = {}; C.db.filter.usable = false; C.Refresh()
+check(#AL.ids >= 2, "the list shows at the auction house")
+QUERIES = {}; CAN_QUERY = false
+panel.check:Click()
+Tick(0.5)
+check(#QUERIES == 0, "no asking while the game says wait")
+CAN_QUERY = true; Tick(0.5)
+check(#QUERIES == 1 and QUERIES[1] == C.ITEMS[AL.ids[1]].n, "then one item, by its name")
+Tick(0.5); Tick(0.5)
+check(#QUERIES == 1, "never a second ask before the answer")
+local first = AL.ids[1]
+AH_LIST = { { name = C.ITEMS[first].n, count = 5, buyout = 5000, id = first }, { name = C.ITEMS[first].n, count = 1, buyout = 800, id = first },
+    { name = "Other", count = 1, buyout = 1, id = 1 } }
+Fire("AUCTION_ITEM_LIST_UPDATE")
+local p, age = C.Price(first)
+check(p == 800, "lowest buyout per item: 1000 a piece vs 800 -> 800 (" .. tostring(p) .. ")")
+check(age == 0, "with when it was seen")
+check(C.PriceText(first):find("8s", 1, true), "shown as money: " .. C.PriceText(first))
+CAN_QUERY = true; Tick(0.5)
+check(#QUERIES == 2, "then the next item")
+local second = AL.ids[2]
+AH_LIST = {}
+Fire("AUCTION_ITEM_LIST_UPDATE")
+local p2 = C.Price(second)
+check(p2 == false and C.PriceText(second):find("none", 1, true), "nobody selling: none seen, not 0 copper")
+NOW_OFFSET = 7200
+check(C.PriceText(first):find("2 h ago", 1, true), "the age reads plainly: " .. C.PriceText(first))
+NOW_OFFSET = 0
+CAN_QUERY = true
+AuctionFrame:Hide(); Fire("AUCTION_HOUSE_CLOSED")
+local before = #QUERIES
+Tick(0.5); Tick(0.5)
+check(#QUERIES == before and #ERRORS == 0, "closing the auction house stops the check, no errors")
+check(C.Price(first) == 800, "prices found are kept")
+AuctionFrame:Show()
+AL.rows[1]:Click()
+check(AH_TAB == 1 and AH_SEARCH == C.ITEMS[AL.ids[1]].n, "clicking a row searches for it on Browse")
+C.db.filter.text = ""; C.db.filter.usable = true
+
 out(fails == 0 and "ALL GOOD" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)
