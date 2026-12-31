@@ -19,3 +19,5 @@ html, body { width: 100%; max-width: 100vw; }
 #goldnow { font-size: min(11vw, 9vh); white-space: nowrap; }
 #goldtoday { font-size: 5.5vw; white-space: nowrap; }
 #goldnote { font-size: 4vw; text-align: center; }
+/* the keep-the-screen-on video: playing, never seen */
+#awake { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }

@@ -26,11 +26,18 @@
   }
   for (const b of document.querySelectorAll('#tabs button')) b.addEventListener('click', () => choose(b.dataset.tab));
 
+  // Every request gives up after 4 s: one lost while the phone's screen was off must never hold up the rest.
+  const pending = new Set();
   async function get(url, as) {
-    const r = await fetch(url, { cache: 'no-store', credentials: 'same-origin' });
-    if (r.status === 403) throw Object.assign(new Error('code'), { code: true });
-    if (!r.ok) throw new Error('http ' + r.status);
-    return r.status === 204 ? null : as === 'blob' ? r.blob() : r.json();
+    const ctl = new AbortController();
+    pending.add(ctl);
+    const timer = setTimeout(() => ctl.abort(), 4000);
+    try {
+      const r = await fetch(url, { cache: 'no-store', credentials: 'same-origin', signal: ctl.signal });
+      if (r.status === 403) throw Object.assign(new Error('code'), { code: true });
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.status === 204 ? null : as === 'blob' ? await r.blob() : await r.json();
+    } finally { clearTimeout(timer); pending.delete(ctl); }
   }
 
   let busy = false;
@@ -70,5 +77,26 @@
   choose(tab);
   setInterval(tick, 500);
   setInterval(mapTick, 1000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { goldAt = 0; tick(); } });
+  // Screen back on: drop whatever was waiting from before and catch up at once.
+  function wake() {
+    if (document.hidden) return;
+    for (const c of pending) c.abort();
+    busy = false; mapBusy = false; goldAt = 0;
+    tick(); mapTick(); stayAwake();
+  }
+  document.addEventListener('visibilitychange', wake);
+  addEventListener('pageshow', wake);
+  addEventListener('focus', wake);
+  addEventListener('online', wake);
+
+  // Keep the screen on while the page is open. Phones only allow that over home Wi-Fi (no https) by playing
+  // a blank, silent video, and only after a tap; where the proper way exists, use that too.
+  let tapped = false, lock = null;
+  async function stayAwake() {
+    if (!tapped || document.hidden) return;
+    const v = $('awake');
+    if (v && v.paused) v.play().catch(() => {});
+    try { if (navigator.wakeLock && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch { lock = null; }
+  }
+  for (const ev of ['pointerdown', 'click', 'touchend']) addEventListener(ev, () => { tapped = true; stayAwake(); }, { capture: true, passive: true });
 })();

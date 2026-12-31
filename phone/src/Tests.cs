@@ -58,7 +58,7 @@ namespace MilkSuitePhone
         {
             const string key = "TESTKEY1234567890abcdEF";
             int mapAsks = 0;
-            var srv = new PhoneServer(key, () => "{\"state\":1}", () => "{\"gold\":2}", () => new byte[] { 0xFF, 0xD8, 1, 2 }, name => name == "phone.html" ? Encoding.UTF8.GetBytes("<html>PHONE</html>") : name == "mini.js" ? Encoding.UTF8.GetBytes("//mini") : null);
+            var srv = new PhoneServer(key, () => "{\"state\":1}", () => "{\"gold\":2}", () => new byte[] { 0xFF, 0xD8, 1, 2 }, name => name == "phone.html" ? Encoding.UTF8.GetBytes("<html>PHONE</html>") : name == "mini.js" ? Encoding.UTF8.GetBytes("//mini") : name.StartsWith("awake.") ? new byte[] { 0, 0, 0, 1 } : null);
             srv.MapAsked += () => mapAsks++;
             int port = srv.Start(0, IPAddress.Loopback);
             try
@@ -79,6 +79,8 @@ namespace MilkSuitePhone
                 r = Get(port, "/api/map.jpg", "other=1; mk=" + key);
                 Check(r[0].Contains("200") && r[1].Contains("image/jpeg") && mapAsks == 1, "the minimap picture, which tells the reader the phone wants it");
                 Check(Get(port, "/mini.js")[2] == "//mini", "the page's own files need no code (nothing private in them)");
+                r = Get(port, "/awake.mp4");
+                Check(r[0].Contains("200") && r[1].Contains("video/mp4") && Get(port, "/awake.webm")[1].Contains("video/webm"), "the keep-the-screen-on video");
                 r = Get(port, "/manifest.webmanifest?k=" + key);
                 Check(r[0].Contains("200") && r[2].Contains("\"start_url\":\"/?k=" + key + "\""), "Add to Home Screen opens it with the code");
                 Check(Get(port, "/manifest.webmanifest")[0].Contains("403"), "but not without the code");
@@ -125,7 +127,7 @@ namespace MilkSuitePhone
             Check(WowFiles.Newest(exe) == Path.Combine(b, "MilkSuite.lua"), "finds the newest MilkSuite saved data next to WoW (or a folder up)");
             Check(WowFiles.Newest(null) == null && WowFiles.Newest(Path.Combine(dir, "nope", "x.exe")) == null, "no WoW: nothing, no error");
             string lan = PhoneSettings.LanAddress();
-            foreach (var name in new[] { "phone.html", "phone.js", "phone.css", "mini.js", "mini.css" })
+            foreach (var name in new[] { "phone.html", "phone.js", "phone.css", "mini.js", "mini.css", "awake.mp4", "awake.webm" })
                 Check(PhoneForm.Asset(name) != null && PhoneForm.Asset(name).Length > 100, "the page's " + name + " is inside the program");
             var icon = PhoneForm.Asset("icon.png");
             Check(icon != null && icon[1] == (byte)'P' && icon[2] == (byte)'N', "a home-screen icon");

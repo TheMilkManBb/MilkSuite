@@ -24,6 +24,8 @@ Tip: add it to your home screen so it opens like an app.
   iPhone: tap Share, then "Add to Home Screen".  Android: tap the menu (three dots), then "Add to Home screen".
 
 Keep the MilkSuite Phone window open while you play. Minimised is fine.
+Tap the phone page once and it keeps your phone's screen on while it's open. If the screen does go off,
+the page catches up as soon as it's back on.
 
 The top of the window says:
   Live                              all good

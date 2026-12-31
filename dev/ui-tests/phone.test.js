@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 let fails = 0;
 const check = (ok, what) => { console.log((ok ? 'ok:   ' : 'FAIL: ') + what); if (!ok) fails++; };
-const FILES = { '/phone.js': '../../phone/ui/phone.js', '/phone.css': '../../phone/ui/phone.css', '/mini.js': '../../app/ui/mini/mini.js', '/mini.css': '../../app/ui/mini/mini.css' };
+const FILES = { '/awake.webm': '../../phone/ui/awake.webm', '/awake.mp4': '../../phone/ui/awake.mp4', '/phone.js': '../../phone/ui/phone.js', '/phone.css': '../../phone/ui/phone.css', '/mini.js': '../../app/ui/mini/mini.js', '/mini.css': '../../app/ui/mini/mini.css' };
 
 function demoState(over) {
   const slots = {};
@@ -26,8 +26,9 @@ function demoState(over) {
     const u = new URL(route.request().url());
     asked.push(u.pathname);
     if (!api.up) return route.abort();
+    if (api.hang && u.pathname === '/api/state') { api.hang = false; return; }   // the phone slept mid-request: no answer, ever
     if (u.pathname === '/') return route.fulfill({ contentType: 'text/html', body: fs.readFileSync(path.join(__dirname, '../../phone/ui/phone.html')) });
-    if (FILES[u.pathname]) return route.fulfill({ contentType: u.pathname.endsWith('.js') ? 'text/javascript' : 'text/css', body: fs.readFileSync(path.join(__dirname, FILES[u.pathname])) });
+    if (FILES[u.pathname]) return route.fulfill({ contentType: u.pathname.endsWith('.js') ? 'text/javascript' : u.pathname.endsWith('.css') ? 'text/css' : u.pathname.endsWith('.webm') ? 'video/webm' : 'video/mp4', body: fs.readFileSync(path.join(__dirname, FILES[u.pathname])) });
     if (!api.allowed && u.pathname.startsWith('/api/')) return route.fulfill({ status: 403, body: 'Scan the code again' });
     if (u.pathname === '/api/state') return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ state: api.state, icons: { 4238: ['inv_misc_bag_10', 'Linen Bag'] }, wow: true }) });
     if (u.pathname === '/api/gold') return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ name: 'Milkman', now: 1767096000, dayStart: 1200000, points: [[1767000000, 1000000], [1767050000, 1100000], [1767090000, 1234556]] }) });
@@ -84,6 +85,28 @@ function demoState(over) {
   api.up = true; api.state = demoState();
   await page.waitForTimeout(1500);
   check(await page.locator('#banner').isHidden(), 'and recovers by itself');
+  // The phone's screen went off mid-request: that request never answers. The page mustn't wait on it forever.
+  api.hang = true;
+  await page.waitForTimeout(1200);
+  api.state = demoState({ copper: 5550000 });
+  await page.waitForTimeout(6500);
+  check(/555/.test(await page.locator('#money').textContent()), 'a request lost while the screen was off doesn\'t stop the updates');
+  // Screen back on: it catches up straight away, not on the next round.
+  api.state = demoState({ copper: 7770000 });
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  await page.waitForTimeout(150);
+  const t0 = Date.now();
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  await page.waitForFunction(() => /777/.test(document.getElementById('money').textContent), null, { timeout: 3000 }).catch(() => {});
+  check(/777/.test(await page.locator('#money').textContent()) && Date.now() - t0 < 1500, 'screen back on: up to date at once');
+  // Keep the screen on: phones only allow that over home Wi-Fi by playing a blank, silent video, started by a tap.
+  const v = page.locator('video#awake');
+  check(await v.count() === 1 && await v.evaluate(e => e.loop && e.muted && e.playsInline && e.querySelectorAll('source').length === 2), 'a blank, silent looping video for keeping the screen on');
+  await page.click('#tabs button[data-tab="bags"]');
+  await page.waitForTimeout(800);
+  check(await v.evaluate(e => !e.paused), 'a tap starts it, so the screen stays on while the page is open');
+  check(await v.evaluate(e => getComputedStyle(e).opacity === '0' || e.offsetWidth <= 1), 'and it can\'t be seen');
+
   api.allowed = false;
   await page.waitForTimeout(1200);
   check(/scan/i.test(await page.locator('#banner').textContent()), 'a new code on the PC: asks to scan again');

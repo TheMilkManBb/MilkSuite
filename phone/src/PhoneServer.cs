@@ -13,7 +13,7 @@ namespace MilkSuitePhone
     ///   /?k=CODE                  the page (the code is then kept in a cookie)
     ///   /manifest.webmanifest     for Add to Home Screen (needs the code)
     ///   /api/state, /api/gold, /api/map.jpg   the live data (needs the code)
-    ///   /mini.js, /mini.css, /phone.js, /phone.css, /icon.png   the page's files (nothing private)
+    ///   /mini.js, /mini.css, /phone.js, /phone.css, /icon.png, /awake.*   the page's files (nothing private)
     /// </summary>
     sealed class PhoneServer
     {
@@ -63,7 +63,7 @@ namespace MilkSuitePhone
             }
         }
 
-        static readonly string[] Files = { "mini.js", "mini.css", "phone.js", "phone.css", "icon.png" };
+        static readonly string[] Files = { "mini.js", "mini.css", "phone.js", "phone.css", "icon.png", "awake.mp4", "awake.webm" };
 
         void Serve(TcpClient c)
         {
@@ -131,7 +131,8 @@ namespace MilkSuitePhone
                 var bytes = asset(name);
                 if (bytes != null)
                 {
-                    string type = name.EndsWith(".js") ? "text/javascript; charset=utf-8" : name.EndsWith(".css") ? "text/css; charset=utf-8" : "image/png";
+                    string type = name.EndsWith(".js") ? "text/javascript; charset=utf-8" : name.EndsWith(".css") ? "text/css; charset=utf-8"
+                        : name.EndsWith(".mp4") ? "video/mp4" : name.EndsWith(".webm") ? "video/webm" : "image/png";
                     Send(st, "200 OK", type, bytes, null, headOnly); return;
                 }
             }
