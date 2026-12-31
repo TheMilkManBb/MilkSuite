@@ -6,6 +6,20 @@ Versions before 1.4.0 were not kept.
 
 ## 2.5.9
 
+**Test build (unstable).** Releases before 3.0 are test builds while everything gets ironed out; 3.0 will be
+the next stable release.
+
+- **New part: Consumables (`/consumables`).** Every food, elixir, flask, potion, scroll, bandage and weapon or
+  armor enhancement in the game, from the game's own data. Pick a stat (Strength, Agility, Stamina, Intellect,
+  Spirit, attack power, spell damage, healing, mana every 5 sec, crit, resistances) or a kind, or type part of
+  a name. **Best for me** picks the stats for your class and the talent tree with the most points. **Usable
+  only** hides what your level or class can't use yet. Sort by the stat, price, level or name. What each one
+  gives comes from its own tooltip in the game.
+- **Consumables at the auction house:** a **Consumables** tab after Browse, Bids and Auctions shows the same
+  list. **Check prices** looks up the items on screen one at a time, only as fast as the game allows, and
+  remembers the lowest buyout for one and when it was seen, so prices show away from the auction house too.
+  Click a row to search for it on Browse. It never buys, bids or posts, and never scans the whole auction
+  house. A Stream Dock **MilkSuite page** button can open it (Shift+F17).
 - **New part: Stream Dock (`/milk dock`).** The Stream Dock (VSDinside / MiraBox N4) now has its own part in
   the game and its own page in the MilkSuite Log app, apart from the mini screen. It no longer needs Mini
   Screen on, and the app copies the minimap only while the mini screen window is showing.

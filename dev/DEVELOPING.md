@@ -187,6 +187,15 @@ The app's **Share recipes** opens the `recipes.yml` issue form with lines like
 locally with `python3 -I .github/scripts/merge-recipes.py <file with R lines>` (and put the file back
 with `git checkout` afterwards). The app side: `MilkSuiteLog.exe --recipetest <out dir> <MilkSuite.lua>...`.
 
+## Consumables' built-in list
+
+`addons/MilkSuite_Consumables/Data.lua` is made from WoW Forever's own tables on wago.tools (product
+`wowf`). For a new game build, download `Item`, `ItemSparse`, `ItemXItemEffect`, `ItemEffect` and
+`SpellEffect` as csv (`https://wago.tools/db2/<Table>/csv?build=<build>`) into one folder, then:
+
+    python3 -I dev/consumables/make_data.py <csv folder> <build> addons/MilkSuite_Consumables/Data.lua
+    lua5.1 dev/consumables/test_data.lua addons/MilkSuite_Consumables
+
 ## MilkTable's pictures and screen previews
 
 - `python3 dev/art/milktable_art.py` draws MilkTable's pictures (all original) into

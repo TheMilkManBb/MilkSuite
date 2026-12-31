@@ -247,6 +247,12 @@ option shows what it does. Some quick starts:
   over a /reload. Mini Screen doesn't have to be on. To remove it, delete it in VSD Craft (or
   its folder `com.milksuite.streamdock.milksuite.sdPlugin` in
   `%APPDATA%\HotSpot\StreamDock\plugins`) and untick **Share with the Stream Dock**.
+- **Consumables** (`/consumables`): every food, elixir, flask, potion, scroll and enhancement in
+  the game. Click stat buttons (Agi, Int...) and kind buttons (Food, Elixir...) to narrow the list,
+  or tick **Best for me** for your class and talents. **Usable only** hides what you can't use yet.
+  At the auction house, its **Consumables** tab is at the bottom: click **Check prices** for the
+  items on screen (one at a time, so it never floods the server) and click a row to search for it.
+  Prices are remembered with how old they are.
 - **Threat Callouts, Buffer, MilkMan-ager:** they work out of the box. Their tabs hold their
   options.
 

@@ -29,6 +29,8 @@ parts that are each their own addon, so each one can be turned on or off in the 
   latency and who's online on a Stream Dock (N4), plus buttons with the real game icons for
   Hearthstone, character info, interact, world map, bags and screenshot. The MilkSuite Log app
   reads its own small strip of dots; nothing about combat, your target or your bags' contents.
+- **Consumables**: every food, elixir, flask, potion and scroll in the game, by stat and kind, with
+  Best for me (your class and talents), Usable only, and an auction house tab that checks prices gently.
 
 They share one settings window (`/milk`) with a tab for each:
 
@@ -49,6 +51,7 @@ They share one settings window (`/milk`) with a tab for each:
 | Emote bar | Show the emote button, its look (bar or wheel), and Open Edit |
 | Mini Screen | Send to the mini screen, the page button, test pattern, the strip's corner and dot size |
 | Stream Dock | Send to the Stream Dock, the strip's corner and dot size, the game keys it sets up |
+| Consumables | Open the list, Usable only, Best for me |
 | Debug | Debug logging, status of every module, a log you can copy, reload, reset all settings |
 
 ## Install
@@ -114,6 +117,7 @@ your gold history, journey, triggers and the rest are there when you turn it bac
 | `/find` or `/finder` | Open or close the Finder window. `/find copper` opens it searching for "copper". A key can open it too: Key Bindings, AddOns, Open Finder |
 | `/emotes` or `/emotebar` | Emote bar tab. `/emotes edit` chooses your emotes, their order, bar or wheel |
 | `/streamdock` | Stream Dock tab (also `/milk dock`) |
+| `/consumables` | The Consumables list (its tab: `/milk consumables`) |
 | `/miniscreen` | Mini Screen: the next page. `/miniscreen bags`, `gold` or `map` picks one (also `/milk screen gold`); `/milk screen` opens its tab |
 | `/whatsit` or `/wsit` | Whatsit4 tab. `/whatsit scan` scans the open profession window, `/whatsit clear` forgets scanned data (asks first) |
 

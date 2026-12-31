@@ -39,4 +39,10 @@ jobs:
           # what's new: that version's section of CHANGELOG.md
           awk -v v="## $newest" '$0 == v {on=1; next} on && /^## / {exit} on {print}' CHANGELOG.md > notes.md
           [ -s notes.md ] || echo "MilkSuite $newest" > notes.md
-          gh release create "$tag" "$zip" SHA256SUMS.txt --repo "$REPO" --title "MilkSuite $newest" --notes-file notes.md --target "$GITHUB_SHA"
+          # Versions before 3.0 are test builds (unstable): said in the title and at the top of the notes.
+          title="MilkSuite $newest"
+          if [ "${newest%%.*}" -lt 3 ]; then
+            title="MilkSuite $newest (test build, unstable)"
+            { echo "**Test build (unstable).** 3.0 will be the next stable release."; echo; cat notes.md; } > notes2.md && mv notes2.md notes.md
+          fi
+          gh release create "$tag" "$zip" SHA256SUMS.txt --repo "$REPO" --title "$title" --notes-file notes.md --target "$GITHUB_SHA"
