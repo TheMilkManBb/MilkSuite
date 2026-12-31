@@ -3,7 +3,7 @@
 ## Notes: Every food, elixir, flask, potion and scroll in the game: filter by stat, see what suits your class, and check auction house prices. Part of MilkSuite (/milk).
 ## X-MilkSuite-About: Every food, elixir, flask, potion and scroll, filtered for your class, with auction house prices.
 ## Author: MilkMan
-## Version: 2.5.17
+## Version: 2.5.18
 ## IconTexture: Interface\Icons\INV_Potion_32
 ## Group: MilkSuite
 ## Dependencies: MilkSuite

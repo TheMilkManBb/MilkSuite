@@ -4,6 +4,13 @@ From 2.0.0 the addons and the MilkSuite Log app share one version number and com
 Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
 
+## 2.5.18
+
+**Test build (unstable).** 3.0 will be the next stable release.
+
+- **Price Check: the crafting box fits.** It now takes the width of the panel it sits in, so the
+  money on the right is no longer cut off, and its text is a size smaller.
+
 ## 2.5.17
 
 **Test build (unstable).** 3.0 will be the next stable release.

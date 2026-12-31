@@ -69,8 +69,15 @@ for _, r in ipairs(rows) do
 end
 check(#rows >= 4 and not leftMoney, "words on the left, no money mixed in: " .. #rows .. " rows")
 local gap
-if rows[2] and rows[2].left._pts then local p = rows[2].left._pts[1]; gap = p and -(p[5] or 0) end
-check(gap and gap >= 18, "at least 18 points from one line to the next: " .. tostring(gap))
+if rows[2] and rows[1].left._pts and rows[2].left._pts then
+    local p2, p3 = rows[1].left._pts[#rows[1].left._pts], rows[2].left._pts[#rows[2].left._pts]
+    gap = (p2[5] or 0) - (p3[5] or 0)
+end
+check(gap and gap >= 16 and gap <= 18, "16 to 18 points from one line to the next, not cramped, not too tall: " .. tostring(gap))
+local bp = box._pts or {}
+local wide = false
+for _, q in ipairs(bp) do if q[1] == "BOTTOMRIGHT" and q[2] == form then wide = true end end
+check(wide, "the box reaches across the panel to its right edge, so the money isn't cut off")
 check(rows[2] and (rows[2].left:GetText() or ""):find("4 x Light Leather", 1, true) and (rows[2].right:GetText() or ""):find("40|TInterface", 1, true),
     "the first reagent on the left, its cost on the right: " .. tostring(rows[2] and rows[2].right:GetText()))
 local pp = profit._pts and profit._pts[#profit._pts]

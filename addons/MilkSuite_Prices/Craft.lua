@@ -91,7 +91,7 @@ local function Rows(r)
     return out
 end
 
-local ROW_H, PAD = 20, 10
+local ROW_H, PAD = 17, 10
 local function SetRows(box, list)
     box.rows = box.rows or {}
     local y = -PAD
@@ -113,14 +113,14 @@ local function SetRows(box, list)
             r.rule:Show()
             y = y - 4
         else r.rule:Hide() end
-        local font = big and "GameFontNormalLarge" or (row[3] == "head" and "GameFontNormal" or "GameFontHighlight")
+        local font = big and "GameFontNormal" or (row[3] == "head" and "GameFontNormalSmall" or "GameFontHighlightSmall")
         if r.left.SetFontObject and _G[font] then r.left:SetFontObject(_G[font]); r.right:SetFontObject(_G[font]) end
         r.left:ClearAllPoints(); r.right:ClearAllPoints()
         r.left:SetPoint("TOPLEFT", box, "TOPLEFT", PAD, y)
         r.right:SetPoint("TOPRIGHT", box, "TOPRIGHT", -PAD, y)
         r.left:SetText(row[1]); r.right:SetText(row[2])
         r.left:Show(); r.right:Show()
-        y = y - (big and ROW_H + 6 or ROW_H)
+        y = y - (big and ROW_H + 3 or ROW_H)
     end
     for i = #list + 1, #box.rows do box.rows[i].left:Hide(); box.rows[i].right:Hide(); box.rows[i].rule:Hide() end
     box.shown = #list
@@ -136,9 +136,9 @@ end
 local function MakeChoice(box, name, label, mode, x)
     local ok, b = pcall(CreateFrame, "CheckButton", name, box, "UICheckButtonTemplate")
     if not ok or not b then b = CreateFrame("CheckButton", name, box) end
-    b:SetSize(24, 24)
+    b:SetSize(20, 20)
     b:SetPoint("BOTTOMLEFT", x, 6)
-    local fs = box:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    local fs = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     fs:SetPoint("LEFT", b, "RIGHT", 4, 0)
     fs:SetText(label)
     b:SetScript("OnClick", function()
@@ -161,9 +161,12 @@ local function Build(kind, parent, nameAt)
     if ui[kind] then return ui[kind] end
     local pre = kind == "new" and "MilkSuite_PricesCraft" or "MilkSuite_PricesCraftOld"
     local box = CreateFrame("Frame", pre, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    box:SetSize(400, 200)
-    if kind == "new" then box:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 16, 36)
-    else box:SetPoint("TOPLEFT", parent, "TOPRIGHT", 2, -60) end
+    -- as wide as the panel it sits in (less a margin), so the money on the right is never cut off
+    box:SetHeight(200)
+    if kind == "new" then
+        box:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 12, 36)
+        box:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -12, 36)
+    else box:SetWidth(320); box:SetPoint("TOPLEFT", parent, "TOPRIGHT", 2, -60) end
     if box.SetBackdrop then
         pcall(box.SetBackdrop, box, { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12,
             insets = { left = 3, right = 3, top = 3, bottom = 3 } })
@@ -175,7 +178,7 @@ local function Build(kind, parent, nameAt)
     MakeChoice(box, pre .. "Vendor", "Vendor price", "vendor", 170)
     box:Hide()
     -- the profit, under the crafted item's name
-    local profit = parent:CreateFontString(pre .. "Profit", "OVERLAY", "GameFontNormalLarge")
+    local profit = parent:CreateFontString(pre .. "Profit", "OVERLAY", "GameFontNormal")
     if nameAt then profit:SetPoint("TOPLEFT", nameAt, "BOTTOMLEFT", 0, -6)
     else profit:SetPoint("TOPLEFT", parent, "TOPLEFT", 90, -50) end
     _G[pre .. "Profit"] = profit
