@@ -320,5 +320,15 @@ local n = 0; for _ in pairs(k) do n = n + 1 end
 check(n == 13, "only keys that are bound: " .. n)
 check(type(MilkSuite_DockDB.binds.n) == "number" and MilkSuite_DockDB.binds.n == 13, "and how many, for the app to show")
 
+-- Saved as you play too (in case anything goes wrong at logout), and on demand.
+MilkSuite_DockDB.binds = nil
+Fire("UPDATE_BINDINGS"); Tick(3); RunTimers()
+check(MilkSuite_DockDB.binds and MilkSuite_DockDB.binds.n == 13, "changing a key binding saves the list again")
+MilkSuite_DockDB.binds = nil
+CHAT = {}
+SlashCmdList.MILKSUITE_DOCK("binds")
+check(MilkSuite_DockDB.binds and MilkSuite_DockDB.binds.n == 13, "/streamdock binds saves them now")
+check((CHAT[#CHAT] or ""):find("13", 1, true) and (CHAT[#CHAT] or ""):find("/reload", 1, true), "and says how many, and to /reload so the app sees them: " .. tostring(CHAT[#CHAT]))
+
 out(fails == 0 and "ALL GOOD" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)

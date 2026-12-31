@@ -6,7 +6,10 @@ local ns = Suite:Module("dock", { title = "Stream Dock", icon = "Interface\\Icon
 
 function ns.IsEnabled() return D.db and D.db.on end
 function ns.SetEnabled(v) D.SetEnabled(v) end
-function ns.Slash() if Suite.Open then Suite:Open("dock") end end
+function ns.Slash(msg)
+    if type(msg) == "string" and msg:lower():match("^%s*binds") then D.Binds.Report(); return end
+    if Suite.Open then Suite:Open("dock") end
+end
 function ns.GetStatusLines()
     if not D.db then return {} end
     return { D.db.on and ("sending; game keys " .. (D.Keys.Ready() and "set" or "waiting for combat to end")) or "off" }

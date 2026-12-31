@@ -142,10 +142,33 @@ function Binds.Snapshot()
     return { who = (UnitName and UnitName("player") or "?"), at = time(), n = count, keys = keys }
 end
 
+-- Keep the list: at logout, a few seconds after you log in, and when a key binding changes. The game writes
+-- it to the saved file at logout or /reload, where the app reads it.
+function Binds.Save()
+    if not D.db then return nil end
+    local ok, b = pcall(Binds.Snapshot)
+    if ok and b then D.db.binds = b; return b end
+end
+local pending = false
+local function SaveSoon()
+    if pending then return end
+    pending = true
+    local function go() pending = false; if not (InCombatLockdown and InCombatLockdown()) then Binds.Save() end end
+    if C_Timer and C_Timer.After then C_Timer.After(2, go) else go() end
+end
 local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGOUT")
-f:SetScript("OnEvent", function()
-    if not D.db then return end
-    local ok, b = pcall(Binds.Snapshot)
-    if ok and b then D.db.binds = b end
+f:RegisterEvent("PLAYER_ENTERING_WORLD")
+f:RegisterEvent("UPDATE_BINDINGS")
+f:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_LOGOUT" then Binds.Save() else SaveSoon() end
 end)
+
+-- /streamdock binds: save them now and say how many.
+function Binds.Report()
+    local b = Binds.Save()
+    local Suite = MilkSuite
+    local msg = b and ("Stream Dock: saved " .. (b.n or 0) .. " key bindings. Type /reload so the MilkSuite Log app can read them.")
+        or "Stream Dock: couldn't read your key bindings."
+    if Suite and Suite.Print then Suite:Print(msg) else print(msg) end
+end

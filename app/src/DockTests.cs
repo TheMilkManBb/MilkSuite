@@ -254,6 +254,24 @@ namespace MilkSuiteLog
             var oddBinds = DockBinds.Read(lua.Replace("[\"F\"] = { [\"n\"] = \"Pull\", },", "[\"F\"] = 5,"), null, null);
             Check(oddBinds != null && ((Dictionary<string, object>)oddBinds["keys"]).Count == 4, "one odd entry is skipped, not the whole list");
 
+            // Several WoW accounts: the newest bindings win, and the page says why when there are none.
+            string older = lua.Replace("1767100000", "1767000000").Replace("Swift Brown Horse", "Old Horse");
+            string sum;
+            var best = DockBinds.Best(new[] { older, "MilkSuite_GoldDB = { }", lua }, null, null, out sum);
+            Check(best != null && (string)((Dictionary<string, object>)((Dictionary<string, object>)best["keys"])["Shift+M"])["label"] == "Swift Brown Horse",
+                "two accounts: the newest saved bindings are used");
+            Check(sum.StartsWith("5 key bindings"), "and counted: " + sum);
+            DockBinds.Best(new[] { "MilkSuite_GoldDB = { }" }, null, null, out sum);
+            Check(sum.Contains("/milk dock") && sum.Contains("Stream Dock settings"), "no Stream Dock settings saved yet: says to turn the part on: " + sum);
+            DockBinds.Best(new[] { "MilkSuite_DockDB = { [\"on\"] = true, }" }, null, null, out sum);
+            Check(sum.Contains("hasn't saved your key bindings") && sum.Contains("/reload"), "the part on but nothing saved yet: says /reload: " + sum);
+            DockBinds.Best(new[] { "junk {{" }, null, null, out sum);
+            Check(sum.Contains("Couldn't read"), "an unreadable file says so: " + sum);
+            DockBinds.Best(new string[0], null, null, out sum);
+            Check(sum.Contains("wasn't found"), "no saved file at all says so: " + sum);
+            DockBinds.Best(new[] { "MilkSuite_DockDB = { [\"binds\"] = { [\"at\"] = 5, [\"keys\"] = { [\"BUTTON4\"] = { [\"n\"] = \"x\", }, }, }, }" }, null, null, out sum);
+            Check(sum.Contains("none are on keys"), "bindings saved but none the N4 can press: " + sum);
+
             Console.WriteLine(fails == 0 ? "ALL GOOD" : fails + " FAILED");
             return fails == 0 ? 0 : 1;
         }

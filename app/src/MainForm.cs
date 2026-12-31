@@ -13,7 +13,7 @@ namespace MilkSuiteLog
     public sealed partial class MainForm : Form
     {
         public const string AppName = "MilkSuite Log";
-        public static readonly string AppVersion = "2.5.9";
+        public static readonly string AppVersion = "2.5.10";
         public static string OnlyWow;
 
         readonly string logsDir, dataDir, archiveDir, backupDir, settingsFile;

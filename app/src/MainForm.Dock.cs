@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.IO;
 using System.Windows.Forms;
@@ -72,7 +73,7 @@ namespace MilkSuiteLog
             DockLink.Write(DockFile, DockLink.Info(st, dockDayStart, miniReader.WowFound, DateTime.UtcNow));
             try { DockIcons.WriteAll(Embedded.Root, st, miniReader.WowFound); } catch { }
             // Your WoW key bindings, kept by the game at logout or /reload, for the Game key buttons' names and icons.
-            if (dockTicks % 20 == 0) { try { DockBinds.Update(Embedded.Root, NewestSavedData()); } catch { } }
+            if (dockTicks % 20 == 0) { try { DockBinds.Update(Embedded.Root, watched.Select(w => w.File).ToList()); } catch { } }
         }
 
         Dictionary<string, object> DockInfo()

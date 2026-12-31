@@ -4,6 +4,16 @@ From 2.0.0 the addons and the MilkSuite Log app share one version number and com
 Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
 
+## 2.5.10
+
+**Test build (unstable).** 3.0 will be the next stable release.
+
+- **Stream Dock game keys:** the app now reads the key bindings from every WoW account's saved file and uses
+  the newest, and its Stream Dock page says exactly what's missing when it has none.
+- **`/streamdock binds`** saves your key bindings straight away and says how many it found; then /reload so
+  the app can read them. They're also saved a few seconds after you log in and whenever a binding changes,
+  not only at logout.
+
 ## 2.5.9
 
 **Test build (unstable).** Releases before 3.0 are test builds while everything gets ironed out; 3.0 will be

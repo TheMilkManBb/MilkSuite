@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
@@ -64,26 +65,66 @@ namespace MilkSuiteLog
         }
         public static string LastSummary = Summary(null);
 
+        /// <summary>The newest saved bindings among several saved files (one per WoW account), and a line for the
+        /// app's page saying how many, or exactly why there are none.</summary>
+        public static Dictionary<string, object> Best(IList<string> texts, Func<int, string> spellIcon, Func<int, string> itemIcon, out string summary)
+        {
+            string bestText = null; long bestAt = -1;
+            bool any = false, unreadable = false, noDock = false, noBinds = false;
+            foreach (var text in texts ?? new string[0])
+            {
+                any = true;
+                Dictionary<string, object> vars;
+                try { vars = LuaReader.ReadFile(text ?? ""); } catch { unreadable = true; continue; }
+                object v;
+                if (!vars.TryGetValue("MilkSuite_DockDB", out v) || !(v is LuaTable)) { noDock = true; continue; }
+                var b = ((LuaTable)v).Table("binds");
+                if (b == null || b.Table("keys") == null) { noBinds = true; continue; }
+                long at = b.Long("at");
+                if (at > bestAt) { bestAt = at; bestText = text; }
+            }
+            if (bestText != null)
+            {
+                var d = Read(bestText, spellIcon, itemIcon);
+                var keys = d == null ? null : d["keys"] as Dictionary<string, object>;
+                summary = keys != null && keys.Count > 0 ? Summary(d)
+                    : "WoW saved your key bindings, but none are on keys the Stream Dock can press (mouse buttons and Alt+F4 can't be).";
+                return d;
+            }
+            if (noBinds) summary = "The Stream Dock part hasn't saved your key bindings yet. In WoW, type /streamdock binds and then /reload.";
+            else if (noDock) summary = "MilkSuite's saved file has no Stream Dock settings yet. In WoW, turn on the Stream Dock part (/milk dock), then /reload.";
+            else if (unreadable) summary = "Couldn't read MilkSuite's saved file. Log out of WoW once so the game writes it again.";
+            else if (!any) summary = "MilkSuite's saved file wasn't found. Check the WoW folder at the bottom left of the app.";
+            else summary = Summary(null);
+            return null;
+        }
+
         static string Ok(string icon) { icon = (icon ?? "").ToLowerInvariant(); return IconName.IsMatch(icon) ? icon : null; }
 
         // ---- In the app: read the saved file again when it changes, in the background ----
-        static string lastFile; static DateTime lastWrite; static int busy;
+        static string lastStamp = ""; static int busy;
         static readonly HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
 
-        /// <summary>Writes dock-binds.json in the folder from the saved file, if the file changed since last time.</summary>
-        public static void Update(string root, string savedFile)
+        /// <summary>Writes dock-binds.json from the newest bindings among the saved files (one per WoW account),
+        /// when any of them changed since last time. The page's line is set before icons are looked up.</summary>
+        public static void Update(string root, IList<string> savedFiles)
         {
             try
             {
-                if (savedFile == null || !File.Exists(savedFile)) return;
-                var w = File.GetLastWriteTimeUtc(savedFile);
-                if (savedFile == lastFile && w == lastWrite) return;
+                var files = (savedFiles ?? new string[0]).Where(f => f != null && File.Exists(f)).ToList();
+                string stamp = string.Join("|", files.Select(f => f + "@" + File.GetLastWriteTimeUtc(f).Ticks));
+                if (stamp == lastStamp && stamp.Length > 0) return;
                 if (Interlocked.Exchange(ref busy, 1) == 1) return;
-                lastFile = savedFile; lastWrite = w;
+                lastStamp = stamp;
                 ThreadPool.QueueUserWorkItem(_ =>
                 {
                     try
                     {
+                        var texts = new List<string>();
+                        foreach (var f in files) { try { texts.Add(File.ReadAllText(f)); } catch { texts.Add(null); } }
+                        string sum;
+                        if (Best(texts, null, null, out sum) == null) { LastSummary = sum; return; }
+                        LastSummary = sum;
                         var cache = LoadCache(root);
                         Func<string, int, string> look = (kind, id) =>
                         {
@@ -93,8 +134,8 @@ namespace MilkSuiteLog
                             lock (cache) cache[k] = icon ?? "";
                             return icon;
                         };
-                        var d = Read(File.ReadAllText(savedFile), id => look("spell", id), id => look("item", id));
-                        LastSummary = Summary(d);
+                        var d = Best(texts, id => look("spell", id), id => look("item", id), out sum);
+                        LastSummary = sum;
                         if (d == null) return;
                         SaveCache(root, cache);
                         string json = new JavaScriptSerializer().Serialize(d), file = Path.Combine(root, "dock-binds.json");
