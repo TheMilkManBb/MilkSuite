@@ -39,6 +39,8 @@ const check = (ok, what) => { console.log((ok ? 'ok:   ' : 'FAIL: ') + what); if
   check(/\/milk dock/.test(await page.locator('#dockLive').textContent()), 'WoW found but no dots: says to turn on the game part');
   await dock({ live: false, wow: false });
   check(/can't find WoW/.test(await page.locator('#dockLive').textContent()), 'says when WoW is not found');
+  await dock({ binds: '37 key bindings read from WoW (saved Dec 31, 1:02 AM).' });
+  check(/37 key bindings/.test(await page.locator('#dockBinds').textContent()), 'says how many WoW key bindings the Game key buttons can use');
   await dock({ on: false, installed: false, craft: false });
   check(/VSD Craft isn't installed/.test(await page.locator('#dockStatus').textContent()), 'says when VSD Craft is not found');
   check((await page.locator('#dockLive').textContent()) === '', 'nothing about WoW while it is off');

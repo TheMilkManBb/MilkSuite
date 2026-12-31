@@ -280,6 +280,25 @@ function GetSpellInfo(id) if id == 133 then return "Fireball" end end
 function GetItemInfo(id) if id == 6948 then return "Hearthstone" end end
 function GetActionText(slot) if slot == 41 then return "Pull" end end
 C_MountJournal = { GetMountInfoByID = function(id) if id == 7 then return "Swift Brown Horse", 458, 132261 end end }
+-- Keys bound another way: a bar addon's buttons (by click, often as override bindings), and keys set to a spell,
+-- item or macro by name. These never show in the game's list of bindings, so each key is asked about.
+local OTHER = { Q = "CLICK BT4Button1:LeftButton", ["SHIFT-G"] = "SPELL Fireball", ["ALT-H"] = "ITEM Hearthstone",
+    ["CTRL-Q"] = "MACRO Pull", ["CTRL-SHIFT-F1"] = "CLICK MilkSuite_DockHearth:LeftButton", ["ALT-CTRL-SHIFT-7"] = "CLICK ElvUI_Bar1Button7:LeftButton" }
+function GetBindingAction(key, override)
+    if OTHER[key] then return override and OTHER[key] or "" end
+    for _, b in ipairs(BINDINGS) do if b[2] == key or b[3] == key then return b[1] end end
+    return ""
+end
+BT4Button1 = { _state_type = "action", _state_action = 20 }
+ElvUI_Bar1Button7 = { GetAttribute = function(_, a) if a == "action" then return 21 end end }
+ACTIONS[20] = { "spell", 20572 }; ACTIONS[21] = { "item", 6948 }
+local realTex = GetActionTexture
+function GetActionTexture(slot) if slot == 20 then return 135726 end return realTex(slot) end
+local realSpell = GetSpellInfo
+function GetSpellInfo(id) if id == 20572 then return "Blood Fury" end if id == "Fireball" then return "Fireball", nil, 135812, nil, nil, nil, 133 end return realSpell(id) end
+function GetSpellTexture(id) if id == "Fireball" or id == 133 then return 135812 end end
+function GetItemInfoInstant(n) if n == "Hearthstone" then return 6948 end end
+function GetMacroInfo(n) if n == "Pull" then return "Pull", 134400 end end
 Fire("PLAYER_LOGOUT")
 local B = MilkSuite_DockDB.binds
 check(type(B) == "table" and type(B.keys) == "table" and B.who and B.at, "the key bindings are kept at logout")
@@ -291,8 +310,15 @@ check(k["F"] and k["F"].n == "Pull" and k["ALT-F"] and k["ALT-F"].n == "Pull", "
 check(k["M"] and k["M"].n == "Toggle World Map" and k["M"].i == "inv_misc_map_01", "a game action: its name and a fitting icon")
 check(k["SPACE"] and k["SPACE"].n == "Jump" and k["SPACE"].i == nil, "no icon of ours: just the name")
 check(k["4"] and k["4"].n == "Action Button 4", "an empty slot: the action's name")
+check(k["Q"] and k["Q"].n == "Blood Fury" and k["Q"].s == 20572, "a bar addon's button (Bartender and the like): what's on it: " .. tostring(k["Q"] and k["Q"].n))
+check(k["ALT-CTRL-SHIFT-7"] and k["ALT-CTRL-SHIFT-7"].n == "Hearthstone" and k["ALT-CTRL-SHIFT-7"].t == 6948, "another bar addon's button, by its action")
+check(k["SHIFT-G"] and k["SHIFT-G"].n == "Fireball" and k["SHIFT-G"].s == 133, "a key set to a spell by name")
+check(k["ALT-H"] and k["ALT-H"].n == "Hearthstone" and k["ALT-H"].t == 6948, "a key set to an item by name")
+check(k["CTRL-Q"] and k["CTRL-Q"].n == "Pull", "a key set to a macro by name")
+check(k["CTRL-SHIFT-F1"] == nil, "MilkSuite's own keys are left out")
 local n = 0; for _ in pairs(k) do n = n + 1 end
-check(n == 8, "only keys that are bound: " .. n)
+check(n == 13, "only keys that are bound: " .. n)
+check(type(MilkSuite_DockDB.binds.n) == "number" and MilkSuite_DockDB.binds.n == 13, "and how many, for the app to show")
 
 out(fails == 0 and "ALL GOOD" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)

@@ -399,6 +399,7 @@ function renderDock(dock) {
   $("#dockInstall").textContent = dock.installed ? "Reinstall the plugin" : "Install the plugin in VSD Craft";
   $("#dockStatus").textContent = dock.note || (!dock.craft ? "VSD Craft isn't installed on this PC (or hasn't been opened yet)."
     : !dock.installed ? "The plugin isn't installed yet." : dock.on ? "The plugin is installed." : "Installed. Turn on sharing to use it.");
+  $("#dockBinds").textContent = dock.on && dock.binds ? "Game key buttons: " + dock.binds : "";
 }
 $("#dockOn").addEventListener("change", () => send("dockSet", { on: $("#dockOn").checked }));
 $("#dockInstall").addEventListener("click", () => send("dockInstall"));

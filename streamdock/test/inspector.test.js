@@ -102,6 +102,19 @@ test('the settings panels', { skip: !chromium }, async (t) => {
         assert.deepStrictEqual(errors, []);
     });
 
+    await t.test('a Game key button set up before the bindings arrived fills in when they do', async () => {
+        const { page, errors, saved } = await open(browser, 'gamekey', 'com.milksuite.streamdock.milksuite.gamekey', { key: 'Q' });
+        await page.evaluate(() => window.lastWs.onmessage({ data: JSON.stringify({ event: 'sendToPropertyInspector', payload: { binds: {
+            'Q': { label: 'Blood Fury', icon: 'racial_orc_berserkerstrength' } } } }) }));
+        const last = (await saved()).pop();
+        assert.ok(last && last.key === 'Q' && last.label === 'Blood Fury' && last.icon === 'racial_orc_berserkerstrength', 'Q fills in as Blood Fury: ' + JSON.stringify(last));
+        assert.deepStrictEqual(errors, []);
+        const kept = await open(browser, 'gamekey', 'com.milksuite.streamdock.milksuite.gamekey', { key: 'Q', label: 'Rage', icon: 'inv_sword_04' });
+        await kept.page.evaluate(() => window.lastWs.onmessage({ data: JSON.stringify({ event: 'sendToPropertyInspector', payload: { binds: {
+            'Q': { label: 'Blood Fury', icon: 'racial_orc_berserkerstrength' } } } }) }));
+        assert.strictEqual((await kept.saved()).length, 0, 'but one you named yourself is left alone');
+    });
+
     await t.test('a Game key button: no bindings known yet says how to get them', async () => {
         const { page } = await open(browser, 'gamekey', 'com.milksuite.streamdock.milksuite.gamekey', {});
         await page.evaluate(() => window.lastWs.onmessage({ data: JSON.stringify({ event: 'sendToPropertyInspector', payload: { binds: null } }) }));

@@ -28,26 +28,42 @@ namespace MilkSuiteLog
                 if (!vars.TryGetValue("MilkSuite_DockDB", out v) || !(v is LuaTable)) return null;
                 var b = ((LuaTable)v).Table("binds");
                 var keys = b == null ? null : b.Table("keys");
-                if (keys == null) return null;
                 var outKeys = new Dictionary<string, object>();
-                foreach (var kv in keys.Named)
-                {
-                    var e = kv.Value as LuaTable;
-                    string combo, why;
-                    if (e == null || !DockKeys.Parse(kv.Key, out combo, out why) || combo == null) continue;
-                    string label = (e.Str("n") ?? "").Trim();
-                    string icon = (e.Str("i") ?? "").ToLowerInvariant();
-                    if (!IconName.IsMatch(icon)) icon = null;
-                    long s = e.Long("s"), t = e.Long("t");
-                    if (icon == null && s > 0 && spellIcon != null) icon = Ok(spellIcon((int)s));
-                    if (icon == null && t > 0 && itemIcon != null) icon = Ok(itemIcon((int)t));
-                    if (label.Length == 0 && icon == null) continue;
-                    outKeys[combo] = new Dictionary<string, object> { { "label", label }, { "icon", icon } };
-                }
-                return new Dictionary<string, object> { { "who", b.Str("who") ?? "" }, { "at", b.Long("at") }, { "keys", outKeys } };
+                if (keys != null)
+                    foreach (var kv in keys.Named)
+                    {
+                        try
+                        {
+                            var e = kv.Value as LuaTable;
+                            string combo, why;
+                            if (e == null || !DockKeys.Parse(kv.Key, out combo, out why) || combo == null) continue;
+                            string label = (e.Str("n") ?? "").Trim();
+                            string icon = (e.Str("i") ?? "").ToLowerInvariant();
+                            if (!IconName.IsMatch(icon)) icon = null;
+                            long s = e.Long("s"), t = e.Long("t");
+                            if (icon == null && s > 0 && spellIcon != null) icon = Ok(spellIcon((int)s));
+                            if (icon == null && t > 0 && itemIcon != null) icon = Ok(itemIcon((int)t));
+                            if (label.Length == 0 && icon == null) continue;
+                            outKeys[combo] = new Dictionary<string, object> { { "label", label }, { "icon", icon } };
+                        }
+                        catch { }   // one odd entry: skip it, keep the rest
+                    }
+                return new Dictionary<string, object> { { "who", b == null ? "" : b.Str("who") ?? "" }, { "at", b == null ? 0 : b.Long("at") }, { "keys", outKeys } };
             }
             catch { return null; }
         }
+        /// <summary>For the app's Stream Dock page: how many bindings it read from WoW, or how to get them.</summary>
+        public static string Summary(Dictionary<string, object> d)
+        {
+            var keys = d == null ? null : d["keys"] as Dictionary<string, object>;
+            if (keys == null || keys.Count == 0)
+                return "No WoW key bindings read yet. With the Stream Dock part on, /reload or log out in WoW once.";
+            long at = d["at"] is long ? (long)d["at"] : 0;
+            string when = at > 0 ? DateTimeOffset.FromUnixTimeSeconds(at).ToLocalTime().ToString("MMM d, h:mm tt") : "";
+            return keys.Count + " key bindings read from WoW" + (when.Length > 0 ? " (saved " + when + ")" : "") + ".";
+        }
+        public static string LastSummary = Summary(null);
+
         static string Ok(string icon) { icon = (icon ?? "").ToLowerInvariant(); return IconName.IsMatch(icon) ? icon : null; }
 
         // ---- In the app: read the saved file again when it changes, in the background ----
@@ -78,6 +94,7 @@ namespace MilkSuiteLog
                             return icon;
                         };
                         var d = Read(File.ReadAllText(savedFile), id => look("spell", id), id => look("item", id));
+                        LastSummary = Summary(d);
                         if (d == null) return;
                         SaveCache(root, cache);
                         string json = new JavaScriptSerializer().Serialize(d), file = Path.Combine(root, "dock-binds.json");

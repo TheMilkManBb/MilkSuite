@@ -82,7 +82,8 @@ namespace MilkSuiteLog
                 { "on", settings.DockOn },
                 { "craft", Directory.Exists(Path.GetDirectoryName(root)) },
                 { "installed", File.Exists(Path.Combine(root, DockLink.PluginFolder, "manifest.json")) },
-                { "note", dockNote } };
+                { "note", dockNote },
+                { "binds", DockBinds.LastSummary } };
         }
 
         void DockSet(Dictionary<string, object> m)

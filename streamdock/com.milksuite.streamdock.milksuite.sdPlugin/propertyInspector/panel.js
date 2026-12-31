@@ -110,7 +110,13 @@
         ws.onmessage = e => {
             let m; try { m = JSON.parse(e.data); } catch { return; }
             if (m.event === 'didReceiveSettings' && m.payload) { settings = Object.assign({}, m.payload.settings || {}); show(); }
-            if (m.event === 'sendToPropertyInspector' && m.payload) { binds = m.payload.binds || null; showBinds(); }
+            if (m.event === 'sendToPropertyInspector' && m.payload) {
+                binds = m.payload.binds || null;
+                showBinds();
+                // A key set before the bindings arrived: fill in now.
+                const filled = fill(settings.key);
+                if (filled) { save(); explain(); note($('note').textContent + ' Name and icon filled in from your WoW key bindings: ' + filled + '.', false); }
+            }
         };
         show();
     };

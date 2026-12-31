@@ -45,51 +45,101 @@ local function ItemName(id)
     if C_Item and C_Item.GetItemNameByID then local ok, n = pcall(C_Item.GetItemNameByID, id); if ok then return n end end
 end
 
--- What's on one binding: { n, i, s, t }.
-local function What(cmd)
-    local e = {}
-    local slot = Slot(cmd)
-    if slot and GetActionInfo then
-        local kind, id = GetActionInfo(slot)
-        if kind then
-            e.i = IconName(GetActionTexture and GetActionTexture(slot))
-            if kind == "spell" then e.n, e.s = SpellName(id), id
-            elseif kind == "item" then e.n, e.t = ItemName(id), id
-            elseif kind == "summonmount" and C_MountJournal and C_MountJournal.GetMountInfoByID then
-                local ok, n, spell = pcall(C_MountJournal.GetMountInfoByID, id)
-                if ok then e.n, e.s = n, spell end
-            elseif kind == "macro" then
-                e.n = GetActionText and GetActionText(slot)
-                if not e.n and GetMacroInfo then e.n = GetMacroInfo(id) end
-            end
-            if e.n then return e end
-        end
+-- What's in an action bar slot: { n, i, s, t } or nil.
+local function FromSlot(slot)
+    if not (slot and GetActionInfo) then return nil end
+    local kind, id = GetActionInfo(slot)
+    if not kind then return nil end
+    local e = { i = IconName(GetActionTexture and GetActionTexture(slot)) }
+    if kind == "spell" then e.n, e.s = SpellName(id), id
+    elseif kind == "item" then e.n, e.t = ItemName(id), id
+    elseif kind == "summonmount" and C_MountJournal and C_MountJournal.GetMountInfoByID then
+        local ok, n, spell = pcall(C_MountJournal.GetMountInfoByID, id)
+        if ok then e.n, e.s = n, spell end
+    elseif kind == "macro" then
+        e.n = GetActionText and GetActionText(slot)
+        if not e.n and GetMacroInfo then e.n = GetMacroInfo(id) end
     end
-    e.n = _G["BINDING_NAME_" .. cmd] or (GetBindingName and GetBindingName(cmd)) or nil
-    e.i = e.i or ICON[cmd]
-    if e.n and e.n ~= cmd then return e end
-    if e.i then e.n = nil; return e end
+    return e.n and e or nil
+end
+-- A button that a key clicks: the game's own bars, or a bar addon's (Bartender, ElvUI, Dominos...).
+local function FromButton(name)
+    local f = _G[name]
+    if type(f) ~= "table" then return nil end
+    local st, sa = f._state_type, f._state_action          -- LibActionButton (Bartender, ElvUI)
+    if st == "spell" and sa then return { n = SpellName(sa), s = sa } end
+    if st == "item" and sa then local id = tonumber(tostring(sa):match("%d+")); return { n = ItemName(id), t = id } end
+    local slot = (st == "action" and tonumber(sa)) or tonumber(f.action)
+        or (f.GetAttribute and tonumber(f:GetAttribute("action")))
+    return FromSlot(slot)
+end
+
+-- What's on one binding, from its action as the game gives it: { n, i, s, t }.
+local function What(cmd)
+    local rest = cmd:match("^CLICK (.+)$")
+    if rest then return FromButton(rest:match("^([^:]+)")) end
+    rest = cmd:match("^SPELL (.+)$")
+    if rest then
+        local e = { n = rest }
+        if C_Spell and C_Spell.GetSpellInfo then local ok, i = pcall(C_Spell.GetSpellInfo, rest); if ok and type(i) == "table" then e.s = i.spellID end end
+        if not e.s and GetSpellInfo then e.s = select(7, GetSpellInfo(rest)) end
+        e.i = IconName(GetSpellTexture and GetSpellTexture(e.s or rest))
+        return e
+    end
+    rest = cmd:match("^ITEM (.+)$")
+    if rest then return { n = rest, t = GetItemInfoInstant and GetItemInfoInstant(rest) or nil } end
+    rest = cmd:match("^MACRO (.+)$")
+    if rest then local _, tex = GetMacroInfo and GetMacroInfo(rest); return { n = rest, i = IconName(tex) } end
+    local e = FromSlot(Slot(cmd))
+    if e then return e end
+    e = { n = _G["BINDING_NAME_" .. cmd] or (GetBindingName and GetBindingName(cmd)) or nil, i = ICON[cmd] }
+    if e.n == cmd then e.n = nil end
+    if e.n or e.i then return e end
+end
+
+-- Every key MilkSuite can press, with each mix of Ctrl, Shift and Alt (WoW writes ALT-CTRL-SHIFT- in that order).
+local KEYS = {}
+do
+    local base = {}
+    for c in ("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"):gmatch(".") do base[#base + 1] = c end
+    for i = 1, 12 do base[#base + 1] = "F" .. i end
+    for i = 0, 9 do base[#base + 1] = "NUMPAD" .. i end
+    for _, k in ipairs({ "NUMPADPLUS", "NUMPADMINUS", "NUMPADMULTIPLY", "NUMPADDIVIDE", "NUMPADDECIMAL", "`", "-", "=", "[", "]", "\\",
+        ";", "'", ",", ".", "/", "SPACE", "TAB", "ENTER", "BACKSPACE", "INSERT", "DELETE", "HOME", "END", "PAGEUP", "PAGEDOWN",
+        "UP", "DOWN", "LEFT", "RIGHT" }) do base[#base + 1] = k end
+    for _, m in ipairs({ "", "SHIFT-", "CTRL-", "ALT-", "CTRL-SHIFT-", "ALT-SHIFT-", "ALT-CTRL-", "ALT-CTRL-SHIFT-" }) do
+        for _, k in ipairs(base) do KEYS[#KEYS + 1] = m .. k end
+    end
 end
 
 function Binds.Snapshot()
     local keys, count = {}, 0
-    if not (GetNumBindings and GetBinding) then return nil end
-    for i = 1, GetNumBindings() do
-        local cmd = GetBinding(i)
-        if type(cmd) == "string" and not cmd:find("^HEADER_") then
-            local k1, k2
-            if GetBindingKey then k1, k2 = GetBindingKey(cmd) end
-            if k1 or k2 then
-                local ok, e = pcall(What, cmd)
-                if ok and e then
-                    for _, k in ipairs({ k1, k2 }) do
-                        if k and count < 400 then keys[k] = e; count = count + 1 end
-                    end
+    local function Put(k, e) if k and e and not keys[k] and count < 400 then keys[k] = e; count = count + 1 end end
+    -- Each key, as it works right now (a bar addon's override bindings included).
+    if GetBindingAction then
+        for _, k in ipairs(KEYS) do
+            local ok, act = pcall(GetBindingAction, k, true)
+            if ok and type(act) == "string" and act ~= "" and not act:find("^CLICK MilkSuite_") then
+                local ok2, e = pcall(What, act)
+                if ok2 then Put(k, e) end
+            end
+        end
+    end
+    -- And the game's list of bindings, for keys not covered above.
+    if GetNumBindings and GetBinding then
+        for i = 1, GetNumBindings() do
+            local cmd = GetBinding(i)
+            if type(cmd) == "string" and not cmd:find("^HEADER_") then
+                local k1, k2
+                if GetBindingKey then k1, k2 = GetBindingKey(cmd) end
+                if (k1 and not keys[k1]) or (k2 and not keys[k2]) then
+                    local ok, e = pcall(What, cmd)
+                    if ok and e then Put(k1, e); Put(k2, e) end
                 end
             end
         end
     end
-    return { who = (UnitName and UnitName("player") or "?"), at = time(), keys = keys }
+    return { who = (UnitName and UnitName("player") or "?"), at = time(), n = count, keys = keys }
 end
 
 local f = CreateFrame("Frame")
