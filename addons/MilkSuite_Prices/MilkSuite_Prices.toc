@@ -3,7 +3,7 @@
 ## Notes: Scan the auction house once, then every item's tooltip shows what it sells for, its vendor price, and whether to vendor or auction it. Part of MilkSuite (/milk).
 ## X-MilkSuite-About: Scan the auction house once; every tooltip shows the going price and whether to vendor or auction it.
 ## Author: MilkMan
-## Version: 2.5.18
+## Version: 2.5.19
 ## IconTexture: Interface\Icons\INV_Misc_Coin_02
 ## Group: MilkSuite
 ## Dependencies: MilkSuite

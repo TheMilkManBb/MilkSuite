@@ -59,6 +59,9 @@ function Frame:CreateLine() return NewObj("Texture", nil, self) end
 function Frame:CreateFontString() return NewObj("FontString", nil, self) end
 function Frame:SetText(t) self._text = t end
 function Frame:GetText() return self._text end
+-- Like the real game: a picture with a mask on it can't be cropped (SetTexCoord errors).
+function Frame:SetMask(m) self._mask = (m ~= nil and m ~= "") and m or nil end
+function Frame:SetTexCoord(...) if self._mask then error("Texture:SetTexCoord(): Cannot set tex coords when texture has mask.", 2) end self._coords = { ... } end
 function Frame:SetChecked(v) self._checked = v end
 function Frame:GetChecked() return self._checked end
 function Frame:GetFontString() if not self._fs then self._fs = NewObj("FontString", nil, self) end return self._fs end

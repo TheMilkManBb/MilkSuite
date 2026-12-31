@@ -4,6 +4,15 @@ From 2.0.0 the addons and the MilkSuite Log app share one version number and com
 Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
 
+## 2.5.19
+
+**Test build (unstable).** 3.0 will be the next stable release.
+
+- **Fixed: MilkTable boards froze after the first draw.** The game won't crop a picture that has a
+  round mask, and redrawing a player's portrait did just that, so the error stopped the board
+  from drawing anything else. Moves were being made (yours and the computer's) but the board never
+  showed them. MilkTable 0.2.6 takes the mask off before cropping.
+
 ## 2.5.18
 
 **Test build (unstable).** 3.0 will be the next stable release.

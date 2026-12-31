@@ -121,8 +121,17 @@ function K.UnitFor(name)
     end
 end
 
+-- The game won't crop (SetTexCoord) a picture that has a mask, so the mask comes off first.
+local function Crop(tex, ...)
+    if tex.msMasked then
+        if tex.SetMask then pcall(tex.SetMask, tex, "") end
+        tex.msMasked = nil
+    end
+    pcall(tex.SetTexCoord, tex, ...)
+end
+K.Crop = Crop
 local function RoundOff(tex)
-    if tex.SetMask then pcall(tex.SetMask, tex, "Interface\\CharacterFrame\\TempPortraitAlphaMask") end
+    if tex.SetMask and pcall(tex.SetMask, tex, "Interface\\CharacterFrame\\TempPortraitAlphaMask") then tex.msMasked = true end
 end
 
 -- A nameplate: portrait in a ring, the name in class colours, and a line
@@ -173,7 +182,7 @@ function K.SetPlate(p, t, i)
     p:Show()
     local seatCol = K.SEAT[i] or K.SEAT[1]
     p.stripe:SetVertexColor(seatCol[1], seatCol[2], seatCol[3], 1)
-    p.face:SetTexCoord(0, 1, 0, 1)
+    Crop(p.face, 0, 1, 0, 1)
     local computer = MT.IsComputer(name) or (t.ai[i] and true)
     if MT.IsComputer(name) then
         local lv = t.level or "normal"
@@ -192,7 +201,7 @@ function K.SetPlate(p, t, i)
             RoundOff(p.face)
         elseif prof and CLASS_COORDS[prof.class] then
             p.face:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
-            p.face:SetTexCoord(unpack(CLASS_COORDS[prof.class]))
+            Crop(p.face, unpack(CLASS_COORDS[prof.class]))
         else
             p.face:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
             RoundOff(p.face)
