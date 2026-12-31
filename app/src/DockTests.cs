@@ -114,7 +114,7 @@ namespace MilkSuiteLog
             Check(st.Copper == 50000 && st.Free == 22 && st.Total == 26, "gold and bag slots");
             Check(st.Level == 20 && st.Xp == 1000 && st.XpMax == 4000 && st.Rested == 2500, "level, XP and rested");
             Check(!st.Mail && st.Durability == 12 && st.Hearth == 0 && st.HearthPlace == "Goldshire", "mail, durability, hearthstone");
-            Check(st.Ms == 61 && st.Fps == 60 && st.Friends == 3 && st.Guild == 7 && st.KeysReady, "latency, FPS, online, keys");
+            Check(st.Ms == 61 && st.Fps == 60 && st.Friends == 5 && st.Guild == 7 && st.KeysReady, "latency, FPS, online, keys");
             Check(st.SessionSecs == 1 && st.SessionGold == 0 && st.SessionXp == 0, "this session so far");
             var odd = new byte[] { 2, 0, 0, 0, 5, 99, 1, 2, 3 };
             st.Apply(odd);
@@ -132,7 +132,7 @@ namespace MilkSuiteLog
             Check((int)info["sessionSecs"] == 3600 && (long)info["sessionGold"] == 30000 && (long)info["sessionXp"] == 10000, "the session, for gold and XP per hour");
             Check((int)info["level"] == 20 && (long)info["xpLeft"] == 3000 && (long)info["rested"] == 2500, "XP to level and rested");
             Check((bool)info["mail"] && info["hearth"] == null && info["durability"] == null, "mail, hearthstone and durability");
-            Check((int)info["ms"] == 61 && (int)info["fps"] == 60 && (int)info["friends"] == 3 && (int)info["guild"] == 7, "latency, FPS and online");
+            Check((int)info["ms"] == 61 && (int)info["fps"] == 60 && (int)info["friends"] == 5 && (int)info["guild"] == 7, "latency, FPS and online");
             Check((bool)info["live"] && (bool)info["wow"] && (bool)info["keys"], "live, WoW found, keys ready");
             Check(!info.ContainsKey("page") && !info.ContainsKey("slots"), "no mini screen page, nothing of what's in the bags");
             var none = DockLink.Info(new DockState(), null, false, DateTime.UtcNow);
