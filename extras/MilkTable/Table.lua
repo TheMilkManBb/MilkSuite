@@ -37,6 +37,32 @@ function MT.IsMe(n)
 end
 function MT.IsComputer(name) return tostring(name):match("^Computer") ~= nil end
 
+-- troubleshooting: the last messages sent and heard, and errors caught ------
+MT.log, MT.errors = {}, {}
+local LOG_MAX, ERR_MAX = 80, 10
+local function Clock() return date and date("%H:%M:%S") or tostring(math.floor(GetTime())) end
+function MT.Log(line)
+    MT.log[#MT.log + 1] = Clock() .. " " .. line
+    while #MT.log > LOG_MAX do table.remove(MT.log, 1) end
+end
+function MT.Caught(where, err)
+    local e = where .. ": " .. tostring(err)
+    for _, x in ipairs(MT.errors) do if x:sub(10) == e then return false end end   -- said once
+    MT.errors[#MT.errors + 1] = Clock() .. " " .. e
+    while #MT.errors > ERR_MAX do table.remove(MT.errors, 1) end
+    MT.Log("ERROR " .. e)
+    return true
+end
+-- What the game said about a send: newer games answer with a code (0 = sent), older ones true/false.
+local function SendResult(ok, res)
+    if not ok then return false, "error: " .. tostring(res) end
+    if res == nil or res == true or res == 0 then return true end
+    if res == false then return false, "refused" end
+    local names = Enum and Enum.SendAddonMessageResult
+    if names then for k, v in pairs(names) do if v == res then return false, "refused: " .. k end end end
+    return false, "refused: code " .. tostring(res)
+end
+
 -- talking ------------------------------------------------------------------
 local queue, budget, budgetAt = {}, MAX_BUDGET, 0
 
@@ -47,15 +73,30 @@ local function Flush()
     while #queue > 0 and budget >= 1 do
         local m = table.remove(queue, 1)
         budget = budget - 1
+        local to = m[2] .. (m[3] and (" " .. m[3]) or "")
         if C_ChatInfo and C_ChatInfo.SendAddonMessage then
-            pcall(C_ChatInfo.SendAddonMessage, MT.PREFIX, m[1], m[2], m[3])
+            local sent, why = SendResult(pcall(C_ChatInfo.SendAddonMessage, MT.PREFIX, m[1], m[2], m[3]))
+            m.sent = sent
+            if sent then MT.Log("sent  " .. to .. ": " .. m[1])
+            else
+                MT.Log("NOT sent (" .. why .. ") " .. to .. ": " .. m[1])
+                local cmd = m[1]:match("^(%u+)")
+                if cmd == "INV" or cmd == "JOIN" or cmd == "START" then
+                    MT.Notice("The game wouldn't send that to " .. (m[3] and MT.Short(m[3]) or m[2]:lower()) .. " (" .. why .. "). /table debug shows more.")
+                end
+            end
+        else
+            MT.Log("NOT sent (this game has no addon messages) " .. to .. ": " .. m[1])
         end
     end
 end
 
+-- Returns false if the game refused it straight away (true if sent, nil if it waits its turn).
 local function Put(msg, chan, target)
-    queue[#queue + 1] = { msg, chan, target }
+    local m = { msg, chan, target }
+    queue[#queue + 1] = m
     Flush()
+    return m.sent
 end
 
 local function UnitArg(n) return (Ambiguate and Ambiguate(n, "none")) or n end
@@ -84,7 +125,7 @@ local function SendTo(names, ...)
     if all then Put(msg, GroupChannel())
     else for _, n in ipairs(list) do Put(msg, "WHISPER", n) end end
 end
-local function Whisper(name, ...) Put(table.concat({ ... }, "~"), "WHISPER", name) end
+local function Whisper(name, ...) return Put(table.concat({ ... }, "~"), "WHISPER", name) end
 
 local function Split(msg, n)
     local out, pos = {}, 1
@@ -276,8 +317,8 @@ function MT.Invite(name)
     if not (t and MT.IsHost() and t.status == "lobby") then return false end
     name = Norm(strtrim and strtrim(name) or name)
     if name == "" or MT.IsMe(name) then return false end
-    Whisper(name, "INV", t.id, t.game)
-    MT.Notice("Invited " .. MT.Short(name) .. " to " .. MT.Games[t.game].name .. ".")
+    if Whisper(name, "INV", t.id, t.game) == false then return false end   -- already said why
+    MT.Notice("Invited " .. MT.Short(name) .. " to " .. MT.Games[t.game].name .. ". No answer in a minute? They may not have MilkTable, or /table debug shows what happened.")
     return true
 end
 
@@ -429,7 +470,10 @@ local H = {}
 local AskFor
 
 function H.INV(sender, f)
-    if MT.Busy() and T().id ~= f[2] then Whisper(sender, "BUSY", f[2]) return end
+    -- only a game being played makes us busy: a table still waiting (or one we joined and walked away
+    -- from) doesn't, and accepting the invite leaves it
+    local t = T()
+    if t and t.id ~= f[2] and t.status == "playing" then Whisper(sender, "BUSY", f[2]) return end
     if not MT.Games[f[3]] then return end
     MT.invite = { id = f[2], game = f[3], host = sender }
     if MT.ShowInvite then MT.ShowInvite(MT.invite) end
@@ -598,12 +642,14 @@ end
 function MT.Receive(prefix, msg, channel, sender)
     if prefix ~= MT.PREFIX or type(msg) ~= "string" then return end
     if MT.IsMe(sender) then return end   -- our own message, heard back on the group channel
+    MT.Log("heard " .. tostring(channel) .. " " .. tostring(sender) .. ": " .. msg)
     sender = Norm(sender)
     local cmd = msg:match("^(%u+)~")
     local handler = cmd and H[cmd]
     if not handler then return end
     local n = (cmd == "PRO" and 7) or (cmd == "START" and 5) or ((cmd == "ACT" or cmd == "WANT" or cmd == "SEATS") and 4) or 3
-    handler(sender, Split(msg, n))
+    local ok, err = pcall(handler, sender, Split(msg, n))
+    if not ok and MT.Caught("message " .. cmd, err) then MT.Notice("Something went wrong with a message from " .. MT.Short(sender) .. ". /table debug shows it.") end
 end
 
 -- heartbeat, quiet players, computer turns ----------------------------------
@@ -636,8 +682,17 @@ local function Watch()
                 if not t.aiAt then t.aiAt = now + (G.PAUSE or AI_PAUSE)
                 elseif now >= t.aiAt then
                     t.aiAt = nil
-                    local move = G.AI(t.state, seat, t.level or "normal")
-                    if move and G.Legal(t.state, seat, move) then HostApply(t, move) end
+                    local ok, move = pcall(G.AI, t.state, seat, t.level or "normal")
+                    if not ok then
+                        t.aiAt = now + 2   -- try again in a bit rather than stopping for good
+                        if MT.Caught("computer (" .. t.game .. ")", move) then MT.Notice("The computer couldn't make its move. /table debug shows why.") end
+                    elseif move and G.Legal(t.state, seat, move) then HostApply(t, move)
+                    else
+                        t.aiAt = now + 2
+                        if MT.Caught("computer (" .. t.game .. ")", "chose a move the rules refuse: " .. tostring(move)) then
+                            MT.Notice("The computer couldn't make its move. /table debug shows why.")
+                        end
+                    end
                 end
             end
         end
@@ -649,14 +704,60 @@ local function Watch()
 end
 
 local driver = CreateFrame("Frame")
-driver:SetScript("OnUpdate", Watch)
+driver:SetScript("OnUpdate", function()
+    local ok, err = pcall(Watch)
+    if not ok and MT.Caught("timer", err) then MT.Notice("Something went wrong at the table. /table debug shows it.") end
+end)
 driver:RegisterEvent("CHAT_MSG_ADDON")
 driver:SetScript("OnEvent", function(_, event, prefix, msg, channel, sender)
     if event == "CHAT_MSG_ADDON" then MT.Receive(prefix, msg, channel, sender) end
 end)
 
+MT.prefixState = "not yet"
 local oldReady = MT.OnReady
 function MT.OnReady()
-    if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then C_ChatInfo.RegisterAddonMessagePrefix(MT.PREFIX) end
+    if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
+        local ok, res = pcall(C_ChatInfo.RegisterAddonMessagePrefix, MT.PREFIX)
+        -- true or 0 (success); some games say false/1 when it's already registered, which still works
+        MT.prefixState = (ok and (res == true or res == 0 or res == nil)) and "yes"
+            or (ok and ("game said " .. tostring(res))) or ("error: " .. tostring(res))
+        MT.Log("prefix " .. MT.PREFIX .. ": " .. MT.prefixState)
+    else
+        MT.prefixState = "no (this game has no addon messages)"
+    end
     if oldReady then oldReady() end
+end
+
+-- Everything above, as text to copy and send.
+function MT.DebugText()
+    local L = {}
+    local function A(s) L[#L + 1] = s end
+    local ver = (C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata)
+    ver = ver and ver("MilkTable", "Version") or "?"
+    local build = GetBuildInfo and table.concat({ GetBuildInfo() }, " ", 1, 2) or "?"
+    A("MilkTable " .. tostring(ver) .. ", game " .. build .. ", me: " .. MT.Me())
+    A("Prefix registered: " .. tostring(MT.prefixState))
+    A("In a group: " .. ((IsInGroup and IsInGroup()) and (GroupChannel()) or "no"))
+    local t = T()
+    if t then
+        local seats = {}
+        for i, n in ipairs(t.seats) do seats[#seats + 1] = i .. "=" .. n .. (t.ai[i] and "(cpu)" or "") end
+        A("Table: " .. t.game .. " #" .. t.id .. ", " .. t.status .. ", host " .. t.host .. (MT.IsHost() and " (me)" or ""))
+        A("Seats: " .. table.concat(seats, " "))
+        if t.state and t.status == "playing" then
+            local G = MT.Games[t.game]
+            local turn = G.Waiting and table.concat(G.Waiting(t.state), ",") or tostring(G.Turn(t.state))
+            A("Moves: " .. t.seq .. ", waiting on seat " .. turn .. (t.aiAt and " (computer thinking)" or "") .. (t.waiting and ", my move sent, no answer yet" or ""))
+        end
+        local now = GetTime()
+        for n, at in pairs(t.heard) do if not MT.IsMe(n) and not MT.IsComputer(n) then A("Last heard from " .. n .. ": " .. math.floor(now - at) .. "s ago") end end
+    else
+        A("Table: none")
+    end
+    if MT.invite then A("Invite waiting from " .. MT.invite.host .. " (" .. MT.invite.game .. ")") end
+    A("Errors: " .. (#MT.errors == 0 and "none" or ""))
+    for _, e in ipairs(MT.errors) do A("  " .. e) end
+    A("Messages (newest last):")
+    for _, l in ipairs(MT.log) do A("  " .. l) end
+    return table.concat(L, "\n")
 end

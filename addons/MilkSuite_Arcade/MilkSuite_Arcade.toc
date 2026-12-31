@@ -2,7 +2,7 @@
 ## Title: |cffffffffMilk|r|cff40c0ffSuite|r Extras
 ## Notes: A few small extras for MilkSuite.
 ## Author: MilkMan
-## Version: 2.5.16
+## Version: 2.5.17
 ## IconTexture: Interface\Icons\INV_Drink_Milk_01
 ## Group: MilkSuite
 ## Dependencies: MilkSuite

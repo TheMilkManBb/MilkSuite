@@ -3,7 +3,7 @@
 ## Notes: Sorts one bag at a time, with a sort button on each bag. Part of MilkSuite (/milk).
 ## X-MilkSuite-About: Sorts one bag at a time, with a button on each bag.
 ## Author: MilkMan
-## Version: 2.5.16
+## Version: 2.5.17
 ## IconTexture: Interface\Icons\INV_Misc_Bag_08
 ## Group: MilkSuite
 ## Dependencies: MilkSuite

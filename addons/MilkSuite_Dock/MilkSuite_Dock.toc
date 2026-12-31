@@ -3,7 +3,7 @@
 ## Notes: Sends your gold, XP, mail and more to a Stream Dock (N4) through the MilkSuite Log app, and sets up its game keys. Part of MilkSuite (/milk).
 ## X-MilkSuite-About: Your gold, XP, mail and game keys on a Stream Dock (N4), via the app.
 ## Author: MilkMan
-## Version: 2.5.16
+## Version: 2.5.17
 ## IconTexture: Interface\Icons\INV_Misc_Gear_01
 ## Group: MilkSuite
 ## Dependencies: MilkSuite

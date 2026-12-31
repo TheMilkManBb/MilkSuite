@@ -291,6 +291,8 @@ local hal = Player("Hal")
 dan.MT.Leave(); eve.MT.Leave(); fay.MT.Leave(); cat.MT.Leave(); Pump()
 cat.MT.Host("ttt"); cat.MT.InviteParty(); Pump(); eve.MT.AcceptInvite(); Pump()
 check(eve.MT.table and eve.MT.table.status == "lobby", "(Eve sits at Cat's new table)")
+cat.MT.Start(); Pump()
+check(eve.MT.table.status == "playing", "(and their game starts: only a game being played makes you busy)")
 eve.invite = nil
 hal.MT.Host("ttt")
 hal.MT.Invite("Eve")

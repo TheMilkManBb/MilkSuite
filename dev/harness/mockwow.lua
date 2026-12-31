@@ -63,6 +63,8 @@ function Frame:SetChecked(v) self._checked = v end
 function Frame:GetChecked() return self._checked end
 function Frame:GetFontString() if not self._fs then self._fs = NewObj("FontString", nil, self) end return self._fs end
 function Frame:SetFontString(fs) self._fs = fs end
+function Frame:SetPoint(...) self._pts = self._pts or {}; self._pts[#self._pts + 1] = { ... } end   -- tests read _pts
+function Frame:ClearAllPoints() self._pts = {} end
 function Frame:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
 function Frame:GetCenter() return 0, 0 end
 function Frame:GetRect() return 10, 10, 30, 30 end

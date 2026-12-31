@@ -488,6 +488,45 @@ local function BuildButton()
     button:SetShown(MT.db.shown ~= false)
 end
 
+-- /table debug: what MilkTable sent and heard, its errors and the table, in a box to copy (Ctrl+A, Ctrl+C).
+local dbg
+function U.ShowDebug()
+    if not dbg then
+        dbg = CreateFrame("Frame", "MilkTableDebug", UIParent, "BackdropTemplate")
+        dbg:SetSize(620, 420)
+        dbg:SetPoint("CENTER")
+        dbg:SetFrameStrata("DIALOG")
+        dbg:SetMovable(true); dbg:EnableMouse(true); dbg:RegisterForDrag("LeftButton")
+        dbg:SetScript("OnDragStart", dbg.StartMoving); dbg:SetScript("OnDragStop", dbg.StopMovingOrSizing)
+        if dbg.SetBackdrop then
+            dbg:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                edgeSize = 14, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
+        end
+        local title = dbg:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        title:SetPoint("TOPLEFT", 12, -10)
+        title:SetText("MilkTable troubleshooting: Ctrl+A then Ctrl+C to copy, and send it over")
+        local scroll = CreateFrame("ScrollFrame", "MilkTableDebugScroll", dbg, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", 12, -32)
+        scroll:SetPoint("BOTTOMRIGHT", -32, 44)
+        local edit = CreateFrame("EditBox", nil, scroll)
+        edit:SetMultiLine(true)
+        edit:SetFontObject(ChatFontNormal)
+        edit:SetWidth(560)
+        edit:SetAutoFocus(false)
+        edit:SetScript("OnEscapePressed", function() dbg:Hide() end)
+        scroll:SetScrollChild(edit)
+        dbg.edit = edit
+        local again = U.Btn(dbg, "Refresh", 100, 24, function() edit:SetText(MT.DebugText()); edit:HighlightText() end)
+        again:SetPoint("BOTTOMLEFT", 12, 12)
+        local close = U.Btn(dbg, "Close", 100, 24, function() dbg:Hide() end)
+        close:SetPoint("BOTTOMRIGHT", -12, 12)
+    end
+    dbg.edit:SetText(MT.DebugText())
+    dbg:Show()
+    dbg.edit:SetFocus()
+    dbg.edit:HighlightText()
+end
+
 SLASH_MILKTABLE1 = "/table"
 SLASH_MILKTABLE2 = "/milktable"
 SlashCmdList.MILKTABLE = function(msg)
@@ -497,6 +536,8 @@ SlashCmdList.MILKTABLE = function(msg)
         MT.Notice("Button hidden. /table show brings it back; /table still opens the games.")
     elseif msg == "show" then
         MT.db.shown = true; button:Show()
+    elseif msg == "debug" then
+        U.ShowDebug()
     else
         win:Show(); U.Refresh()
     end

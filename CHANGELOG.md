@@ -4,6 +4,23 @@ From 2.0.0 the addons and the MilkSuite Log app share one version number and com
 Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
 
+## 2.5.17
+
+**Test build (unstable).** 3.0 will be the next stable release.
+
+- **Price Check: profit in the recipe list.** Each recipe in the profession window's list shows its
+  profit on the right: a coin, then the amount, green for a profit and red with a minus for a loss.
+- **Price Check: a cleaner crafting box.** Words on the left, money on the right, more room between
+  the lines and bigger text, a line above the totals, and the profit or loss in large letters. The
+  profit under the crafted item's name instead of up in the corner. A reagent the game hasn't
+  loaded yet says so, then shows its name when it arrives (instead of "item 7067").
+- **MilkTable 0.2.4: troubleshooting.** `/table debug` opens a box with what MilkTable sent and
+  heard (and whether the game accepted each message), any errors it caught, and how the table looks,
+  ready to copy and send. A message the game refuses is said straight away. Errors no longer stop
+  the table silently: a computer that can't move says so and tries again.
+- **MilkTable: no more "still in a game".** Only a game being played makes you busy now. A table
+  that hadn't started (or one you joined and walked away from) no longer turns invites away.
+
 ## 2.5.16
 
 **Test build (unstable).** 3.0 will be the next stable release.

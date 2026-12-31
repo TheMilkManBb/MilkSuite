@@ -3,7 +3,7 @@
 ## Notes: Hold Shift over a reagent to see which recipes use it. Part of MilkSuite (/milk).
 ## X-MilkSuite-About: Hold Shift over a reagent: which recipes use it.
 ## Author: MilkMan
-## Version: 2.5.16
+## Version: 2.5.17
 ## IconTexture: Interface\Icons\INV_Misc_Note_01
 ## Group: MilkSuite
 ## Dependencies: MilkSuite
