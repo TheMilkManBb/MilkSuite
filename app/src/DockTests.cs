@@ -110,6 +110,8 @@ namespace MilkSuiteLog
             Check(vk != null && vk.Length == 3 && vk[0].Vk == 0x11 && vk[1].Vk == 0x10 && vk[2].Vk == 0x7C, "a MilkSuite page key: Ctrl+Shift+F13, a key no keyboard has");
             vk = DockKeys.Keys("Shift+F16");
             Check(vk != null && vk.Length == 2 && vk[0].Vk == 0x10 && vk[1].Vk == 0x7F, "and Shift+F16");
+            vk = DockKeys.Keys("Shift+F17");
+            Check(vk != null && vk.Length == 2 && vk[1].Vk == 0x80, "and Shift+F17 (the Consumables page)");
 
             // What it says.
             var st = new DockState();

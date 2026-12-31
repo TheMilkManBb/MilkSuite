@@ -97,6 +97,7 @@
         ['journal', 'Quest Journal', 'inv_misc_book_09'], ['finder', 'Finder', 'inv_misc_spyglass_03'],
         ['emotes', 'Emote bar', 'spell_holy_silence'], ['screen', 'Mini Screen', 'inv_misc_spyglass_02'],
         ['dock', 'Stream Dock', 'inv_misc_gear_01'], ['milktable', 'MilkTable', 'inv_misc_dice_02'],
+        ['consumables', 'Consumables', 'inv_potion_32'],
     ].map(([part, title, icon], i) => ({ part, title, icon, combo: i < 12 ? 'Ctrl+Shift+F' + (13 + i) : 'Shift+F' + (i + 1) }));
     K.part = name => K.PARTS.find(p => p.part === name) || K.PARTS[0];
     K.iconOk = s => /^[a-z0-9_]{1,60}$/.test(String(s || ''));

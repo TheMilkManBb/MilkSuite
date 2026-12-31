@@ -258,5 +258,9 @@ AL.rows[1]:Click()
 check(AH_TAB == 1 and AH_SEARCH == C.ITEMS[AL.ids[1]].n, "clicking a row searches for it on Browse")
 C.db.filter.text = ""; C.db.filter.usable = true
 
+local entry
+for _, d in ipairs(Suite.DATA) do if d.var == "MilkSuite_ConsumablesDB" then entry = d end end
+check(entry and entry.count and entry.count({ prices = { A = { [1] = { 5, 1 }, [2] = { false, 1 } }, B = { [3] = { 1, 1 } } } }) == 3, "the safeguard counts saved prices on every realm")
+
 out(fails == 0 and "ALL GOOD" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)

@@ -18,7 +18,7 @@ Keys.LIST = {
 -- MilkSuite's own pages, one spare key each: F13-F24 are keys no keyboard has, so none of yours are in the way.
 -- The plugin's MilkSuite button presses these (streamdock/propertyInspector/keys.js PARTS: same order).
 Keys.PARTS = { "general", "threat", "buffer", "manager", "journey", "meme", "gold", "whatsit", "frametune", "bagsort", "journal", "finder",
-    "emotes", "screen", "dock", "milktable" }
+    "emotes", "screen", "dock", "milktable", "consumables" }
 local function OpenPart(key)
     local Suite = MilkSuite
     if key == "milktable" then

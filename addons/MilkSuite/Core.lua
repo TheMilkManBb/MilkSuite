@@ -491,7 +491,8 @@ Suite.DATA = {
       count = function(t) return Len(t.chosen) end, paths = { "chosen" } },
     { var = "MilkSuite_ScreenDB",      module = "screen",  what = "Mini Screen settings" },
     { var = "MilkSuite_DockDB",        module = "dock",    what = "Stream Dock settings and this session" },
-    { var = "MilkSuite_ConsumablesDB", module = "consumables", what = "Consumables prices and filters" },
+    { var = "MilkSuite_ConsumablesDB", module = "consumables", what = "Consumables prices and filters",
+      count = function(t) local n = 0; if type(t.prices) == "table" then for _, r in pairs(t.prices) do n = n + Keys(r) end end return n end, paths = { "prices" } },
     { var = "MilkSuite_ArcadeDB",      module = "arcade",  what = "Extras high scores",
       count = function(t)
           local n = 0

@@ -124,7 +124,7 @@ test('the settings panels', { skip: !chromium }, async (t) => {
     await t.test('a MilkSuite page button: pick the part', async () => {
         const { page, errors, saved } = await open(browser, 'page', 'com.milksuite.streamdock.milksuite.page', {});
         const opts = await page.$$eval('#part option', o => o.map(x => x.textContent));
-        assert.strictEqual(opts.length, 16, 'every part, and MilkTable: ' + opts.join(', '));
+        assert.strictEqual(opts.length, 17, 'every part, and MilkTable: ' + opts.join(', '));
         assert.strictEqual(await page.inputValue('#part'), 'general', 'not chosen yet: the main MilkSuite page');
         await page.selectOption('#part', 'gold');
         assert.deepStrictEqual((await saved()).pop(), { part: 'gold' });

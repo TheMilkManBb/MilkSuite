@@ -228,6 +228,7 @@ namespace MilkSuiteLog
             { "MilkSuite_FinderDB", "Finder's item names and seen items" },
             { "MilkSuite_EmotesDB", "Emote bar's chosen emotes" },
             { "MilkSuite_ArcadeDB", "Extras high scores" },
+            { "MilkSuite_ConsumablesDB", "Consumables prices" },
         };
 
         static string Describe(string key)
@@ -273,6 +274,13 @@ namespace MilkSuiteLog
                 var known = t.Table("known");
                 if (known != null) foreach (var k in known.Named.Values.Concat(known.Indexed.Values)) n += Keys(k);
                 res["MilkSuite_WhatsitDB"] = n;
+            }
+            if (vars.TryGetValue("MilkSuite_ConsumablesDB", out v) && v is LuaTable)
+            {
+                long n = 0;
+                var prices = ((LuaTable)v).Table("prices");
+                if (prices != null) foreach (var r in prices.Named.Values.Concat(prices.Indexed.Values)) n += Keys(r);
+                res["MilkSuite_ConsumablesDB"] = n;
             }
             if (vars.TryGetValue("MilkSuite_FrameTuneDB", out v) && v is LuaTable)
             {

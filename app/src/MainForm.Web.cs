@@ -176,7 +176,7 @@ namespace MilkSuiteLog
         // ------------------------------------------------------------------
         static readonly string[] PartOrder = {
             "MilkSuite", "MilkSuite_Threat", "MilkSuite_Buffer", "MilkSuite_Manager", "MilkSuite_Journey", "MilkSuite_MemeBoard",
-            "MilkSuite_GoldTrail", "MilkSuite_Whatsit", "MilkSuite_FrameTune", "MilkSuite_BagSort", "MilkSuite_Journal", "MilkSuite_Finder", "MilkSuite_Emotes", "MilkSuite_MiniScreen", "MilkSuite_Dock", "MilkTable" };
+            "MilkSuite_GoldTrail", "MilkSuite_Whatsit", "MilkSuite_FrameTune", "MilkSuite_BagSort", "MilkSuite_Journal", "MilkSuite_Finder", "MilkSuite_Emotes", "MilkSuite_MiniScreen", "MilkSuite_Dock", "MilkSuite_Consumables", "MilkTable" };
 
         sealed class PartInfo
         {
