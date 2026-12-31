@@ -77,6 +77,7 @@ run "Mini Screen: bags, gold and page, nothing lost" "$H/test_screenstate.lua" "
 run "Mini Screen: the part, strip, pages and button" "$H/test_screenpart.lua" "$ADDONS" "$H"
 run "Stream Dock: the part, its strip, session, keys and place" "$H/test_dockpart.lua" "$ADDONS" "$H" "$TMP/dock_strip_sample.txt"
 run "Consumables: the part, its filters, Best for me and prices" "$H/test_consumables_part.lua" "$ADDONS" "$H"
+run "Consumables: the newer auction house tab and prices" "$H/test_consumables_newah.lua" "$ADDONS" "$H"
 run "Consumables: the built-in list from the game's tables" "$HERE/consumables/test_data.lua" "$ADDONS/MilkSuite_Consumables"
 # Build the app first, so its checks always run on the code as it is now (never an old build).
 if command -v dotnet >/dev/null && [ -d "$HERE/../app/src" ]; then

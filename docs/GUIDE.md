@@ -250,7 +250,8 @@ option shows what it does. Some quick starts:
 - **Consumables** (`/consumables`): every food, elixir, flask, potion, scroll and enhancement in
   the game. Click stat buttons (Agi, Int...) and kind buttons (Food, Elixir...) to narrow the list,
   or tick **Best for me** for your class and talents. **Usable only** hides what you can't use yet.
-  At the auction house, its **Consumables** tab is at the bottom: click **Check prices** for the
+  At the auction house, its **Consumables** tab is at the bottom (after Buy, Sell and Auctions, or
+  Browse, Bids and Auctions, and any other addons' tabs): click **Check prices** for the
   items on screen (one at a time, so it never floods the server) and click a row to search for it.
   Prices are remembered with how old they are.
 - **Threat Callouts, Buffer, MilkMan-ager:** they work out of the box. Their tabs hold their

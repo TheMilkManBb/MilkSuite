@@ -10,6 +10,11 @@ Versions before 1.4.0 were not kept.
 
 - **Stream Dock game keys:** the app now reads the key bindings from every WoW account's saved file and uses
   the newest, and its Stream Dock page says exactly what's missing when it has none.
+- **Consumables tab on the newer auction house** (Buy, Sell, Auctions): it now has its own tab after the game's
+  and other addons' tabs (TSM and the like), with **Check prices** using the newer auction house's search, and
+  clicking a row searches for it on Buy. 2.5.9 only had the tab for the older auction house.
+- **Consumables list:** the buttons fit their words (Ranged AP, Spell dmg, Enhance, Bandage no longer overlap),
+  and rows fill in what an item gives as soon as the game has loaded it.
 - **`/streamdock binds`** saves your key bindings straight away and says how many it found; then /reload so
   the app can read them. They're also saved a few seconds after you log in and whenever a binding changes,
   not only at logout.

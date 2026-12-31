@@ -101,4 +101,20 @@ function C.ForgetTips() cache, missed = {}, {} end
 -- The game has loaded an item: read it again next time.
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
-ev:SetScript("OnEvent", function(_, _, id) id = tonumber(id); if id then missed[id] = nil end end)
+local soon = false
+ev:SetScript("OnEvent", function(_, _, id)
+    id = tonumber(id)
+    if not (id and missed[id]) then return end
+    missed[id] = nil
+    -- Redraw the list once for a burst of items arriving together.
+    if soon or not C.Refresh then return end
+    soon = true
+    local function go() soon = false; C.Refresh() end
+    if C_Timer and C_Timer.After then C_Timer.After(0.5, go) else go() end
+end)
+
+-- Ask the game to load an item it doesn't have yet (for the rows on screen).
+function C.LoadItem(id)
+    if cache[id] then return end
+    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+end

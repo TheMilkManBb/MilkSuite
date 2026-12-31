@@ -1,0 +1,120 @@
+-- Consumables at the newer auction house (Buy / Sell / Auctions tabs, other addons' tabs after them):
+-- its own tab, Blizzard's panels hidden while it shows, prices through the newer search.
+-- lua5.1 test_consumables_newah.lua <AddOns dir> <harness dir>
+dofile(arg[2] .. "/mockwow.lua")
+local out = function(s) io.stdout:write(s .. "\n") end
+local fails = 0
+local function check(c, w) if c then out("ok:   " .. w) else fails = fails + 1; out("FAIL: " .. w) end end
+function UnitClass() return "Hunter", "HUNTER" end
+function UnitLevel() return 60 end
+HOOKS = {}
+local realHook = hooksecurefunc
+hooksecurefunc = function(a, b, c)
+    if type(a) == "table" then HOOKS[#HOOKS + 1] = { a, b, c } else return realHook(a, b, c) end
+end
+
+local Suite = LoadAddon()
+Fire("PLAYER_LOGIN"); RunTimers(); Fire("PLAYER_ENTERING_WORLD", true, false); Tick(0.1)
+local C = _G.MilkSuite_Consumables
+
+-- The newer auction house, as a stand-in.
+local AH = CreateFrame("Frame", "AuctionHouseFrame", UIParent)
+AuctionHouseFrame = AH
+local CONTENT = { "CategoriesList", "BrowseResultsFrame", "SearchBar", "ItemSellFrame", "AuctionsFrame" }
+for _, k in ipairs(CONTENT) do AH[k] = CreateFrame("Frame", nil, AH) end
+AH.ItemSellFrame:Hide(); AH.AuctionsFrame:Hide()
+AH.SearchBar.SearchBox = CreateFrame("EditBox", nil, AH.SearchBar)
+SEARCHED = nil
+function AH.SearchBar:StartSearch() SEARCHED = self.SearchBox:GetText() end
+AuctionHouseFrameDisplayMode = { Buy = { "CategoriesList", "BrowseResultsFrame", "SearchBar" }, ItemSell = { "ItemSellFrame" }, Auctions = { "AuctionsFrame" } }
+MODE = "Buy"
+function AH:SetDisplayMode(mode)
+    for _, k in ipairs(CONTENT) do self[k]:Hide() end
+    for _, k in ipairs(mode) do self[k]:Show() end
+    for name, m in pairs(AuctionHouseFrameDisplayMode) do if m == mode then MODE = name end end
+    for _, h in ipairs(HOOKS) do if h[1] == self and h[2] == "SetDisplayMode" then h[3](self, mode) end end
+end
+AH.Tabs = {}
+local modes = { "Buy", "ItemSell", "Auctions" }
+for i = 1, 3 do
+    local t = CreateFrame("Button", "AuctionHouseFrameTab" .. i, AH)
+    t:SetScript("OnClick", function() AH:SetDisplayMode(AuctionHouseFrameDisplayMode[modes[i]]) end)
+    AH.Tabs[i] = t
+end
+local addonTab = CreateFrame("Button", "SomeAddonTab", AH)   -- another addon's tab (TSM and the like)
+AH.Tabs[4] = addonTab
+function PanelTemplates_SetNumTabs(f, n) f.numTabs = n end
+function PanelTemplates_SetTab(f, id) f.selectedTab = id end
+THROTTLE_READY, QUERIES = true, {}
+RESULTS = {}
+Enum = Enum or {}
+Enum.AuctionHouseSortOrder = { Price = 0 }
+C_AuctionHouse = {
+    MakeItemKey = function(id) return { itemID = id } end,
+    IsThrottledMessageSystemReady = function() return THROTTLE_READY end,
+    SendSearchQuery = function(key) QUERIES[#QUERIES + 1] = key.itemID; THROTTLE_READY = false end,
+    GetNumCommoditySearchResults = function(id) return RESULTS[id] and #RESULTS[id] or 0 end,
+    GetCommoditySearchResultInfo = function(id, i) return RESULTS[id] and { unitPrice = RESULTS[id][i] } end,
+    GetNumItemSearchResults = function() return 0 end,
+}
+Fire("ADDON_LOADED", "Blizzard_AuctionHouseUI")
+Fire("AUCTION_HOUSE_SHOW"); Tick(0.1); RunTimers()
+
+local tab = _G.MilkSuite_ConsumablesAHTab
+check(tab and tab:GetText() == "Consumables", "a Consumables tab on the newer auction house")
+check(AH.Tabs[5] == tab and AH.numTabs == 5, "after every tab already there, other addons' too")
+Fire("AUCTION_HOUSE_SHOW"); Tick(0.1); RunTimers()
+check(#AH.Tabs == 5, "added only once")
+local panel = _G.MilkSuite_ConsumablesNewAH
+check(panel and not panel:IsShown(), "our list waits until the tab is clicked")
+tab:Click()
+check(panel:IsShown() and not AH.BrowseResultsFrame:IsShown() and not AH.CategoriesList:IsShown() and not AH.SearchBar:IsShown(),
+    "clicking it shows the list and hides the Buy page")
+check(AH.selectedTab == 5, "and our tab looks picked")
+AH.Tabs[2]:Click()
+check(not panel:IsShown() and AH.ItemSellFrame:IsShown(), "the game's Sell tab hides ours and works as before")
+tab:Click()
+addonTab:Click()
+check(not panel:IsShown(), "another addon's tab hides ours too")
+tab:Click()
+local L = panel.list
+C.db.filter.text = "agility"; C.db.filter.stats = {}; C.db.filter.types = {}; C.db.filter.usable = false; C.Refresh()
+check(#L.ids >= 2, "the list shows")
+THROTTLE_READY = false
+panel.check:Click(); Tick(0.5)
+check(#QUERIES == 0, "no asking while the auction house says wait")
+THROTTLE_READY = true; Tick(0.5)
+local first = L.ids[1]
+check(#QUERIES == 1 and QUERIES[1] == first, "then one item, by its item number")
+Tick(0.5); THROTTLE_READY = true; Tick(0.5)
+check(#QUERIES == 1, "never a second ask before the answer")
+RESULTS[first] = { 750, 900 }
+Fire("COMMODITY_SEARCH_RESULTS_UPDATED", first)
+check(C.Price(first) == 750, "the cheapest price for one: " .. tostring(C.Price(first)))
+THROTTLE_READY = true; Tick(0.5)
+local second = L.ids[2]
+check(QUERIES[2] == second, "then the next item")
+Fire("COMMODITY_SEARCH_RESULTS_UPDATED", second)
+check(C.Price(second) == false, "nobody selling: none seen")
+AH:Hide(); Fire("AUCTION_HOUSE_CLOSED"); THROTTLE_READY = true
+local n = #QUERIES; Tick(0.5); Tick(0.5)
+check(#QUERIES == n, "closing the auction house stops the check")
+AH:Show(); Fire("AUCTION_HOUSE_SHOW"); Tick(0.1); RunTimers()
+check(not panel:IsShown(), "opening it again starts on the game's own page, not ours")
+tab:Click()
+L.rows[1]:Click()
+check(MODE == "Buy" and SEARCHED == C.ITEMS[L.ids[1]].n and not panel:IsShown(), "clicking a row searches for it on Buy")
+check(#ERRORS == 0, "no errors" .. (ERRORS[1] and (": " .. ERRORS[1]) or ""))
+
+-- The buttons fit their words.
+C.Toggle()
+local win = _G.MilkSuite_ConsumablesWindow
+local WL = win.list
+local function words(b) return #(b:GetText() or "") end
+local tight = nil
+for k, b in pairs(WL.statButtons) do if b:GetWidth() < words(b) * 7 + 12 then tight = k end end
+for k, b in pairs(WL.typeButtons) do if b:GetWidth() < words(b) * 7 + 12 then tight = k end end
+check(tight == nil, "every button is wide enough for its word: " .. tostring(tight))
+
+out(fails == 0 and "ALL GOOD" or (fails .. " FAILED"))
+os.exit(fails == 0 and 0 or 1)

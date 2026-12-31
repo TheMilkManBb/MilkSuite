@@ -43,7 +43,10 @@ function C.PriceText(id)
     return (p and C.Money(p) or "none") .. ", " .. Age(age)
 end
 
-local function Status(text) if panel and panel.status then panel.status:SetText(text or "") end end
+local function Status(text)
+    if panel and panel.status then panel.status:SetText(text or "") end
+    if newPanel and newPanel.status then newPanel.status:SetText(text or "") end
+end
 
 local function Stop(why)
     queue, pending = {}, nil
@@ -59,7 +62,8 @@ function C.CheckPrices(ids)
     Status(#queue > 0 and ("Checking prices: 0 of " .. #queue) or "Nothing to check.")
 end
 
-local function Open() return AuctionFrame and AuctionFrame:IsShown() end
+local function NewAH() return AuctionHouseFrame and AuctionHouseFrame:IsShown() and C_AuctionHouse ~= nil end
+local function Open() return (AuctionFrame and AuctionFrame:IsShown()) or NewAH() end
 
 local ticker = CreateFrame("Frame")
 local since = 0
@@ -73,13 +77,25 @@ ticker:SetScript("OnUpdate", function(_, dt)
         if GetTime() - sentAt > TIMEOUT then pending = nil end
         return
     end
-    if not (CanSendAuctionQuery and CanSendAuctionQuery()) then return end
-    local id = table.remove(queue, 1)
-    local name = C.ITEMS[id] and C.ITEMS[id].n
-    if not name or not QueryAuctionItems then return end
-    pending, sentAt = id, GetTime()
-    local ok = pcall(QueryAuctionItems, name, nil, nil, 0, false, nil, false, true)
-    if not ok then pending = nil end
+    local newer = NewAH()
+    if newer then
+        local AHAPI = C_AuctionHouse
+        if AHAPI.IsThrottledMessageSystemReady and not AHAPI.IsThrottledMessageSystemReady() then return end
+        local id = table.remove(queue, 1)
+        if not (id and AHAPI.SendSearchQuery and AHAPI.MakeItemKey) then return end
+        pending, sentAt = id, GetTime()
+        local order = Enum and Enum.AuctionHouseSortOrder and Enum.AuctionHouseSortOrder.Price or 0
+        local ok = pcall(AHAPI.SendSearchQuery, AHAPI.MakeItemKey(id), { { sortOrder = order, reverseSort = false } }, false)
+        if not ok then pending = nil end
+    else
+        if not (CanSendAuctionQuery and CanSendAuctionQuery()) then return end
+        local id = table.remove(queue, 1)
+        local name = C.ITEMS[id] and C.ITEMS[id].n
+        if not name or not QueryAuctionItems then return end
+        pending, sentAt = id, GetTime()
+        local ok = pcall(QueryAuctionItems, name, nil, nil, 0, false, nil, false, true)
+        if not ok then pending = nil end
+    end
     Status("Checking prices: " .. (C.queueSize - #queue) .. " of " .. C.queueSize)
 end)
 
@@ -99,6 +115,33 @@ local function Answer()
         end
     end
     Prices()[id] = { best and math.floor(best + 0.5) or false, time() }
+    if #queue == 0 then Status("Prices checked.") end
+    C.Refresh()
+end
+
+-- The newer auction house's answer: the cheapest for one (commodities), or the cheapest buyout (items).
+local function AnswerNew(forID)
+    if not pending then return end
+    local id = pending
+    if forID and tonumber(forID) and tonumber(forID) ~= id then return end
+    pending = nil
+    local A, best = C_AuctionHouse, nil
+    local ok, n = pcall(A.GetNumCommoditySearchResults or function() return 0 end, id)
+    for i = 1, (ok and n or 0) do
+        local ok2, r = pcall(A.GetCommoditySearchResultInfo, id, i)
+        local p = ok2 and type(r) == "table" and tonumber(r.unitPrice)
+        if p and p > 0 and (not best or p < best) then best = p end
+    end
+    if not best and A.MakeItemKey and A.GetNumItemSearchResults then
+        local key = A.MakeItemKey(id)
+        local ok3, m = pcall(A.GetNumItemSearchResults, key)
+        for i = 1, (ok3 and m or 0) do
+            local ok4, r = pcall(A.GetItemSearchResultInfo, key, i)
+            local p = ok4 and type(r) == "table" and tonumber(r.buyoutAmount)
+            if p and p > 0 and (not best or p < best) then best = p end
+        end
+    end
+    Prices()[id] = { best or false, time() }
     if #queue == 0 then Status("Prices checked.") end
     C.Refresh()
 end
@@ -152,25 +195,108 @@ function C.AddTab()
     panel.status:SetPoint("LEFT", panel.check, "RIGHT", 10, 0)
 end
 
--- The newer auction house (no tabs like this): a button that opens the list window instead.
-local newButton
-local function AddNewButton()
-    if newButton or AuctionFrame or not AuctionHouseFrame then return end
-    newButton = W.Button(AuctionHouseFrame, "Consumables", 110, 22, function() if C.Toggle then C.Toggle() end end)
-    newButton:SetPoint("TOPRIGHT", AuctionHouseFrame, "TOPRIGHT", -30, -2)
-    W.Tooltip(newButton, "Consumables", "Opens the Consumables list. Price checks only work on the older auction house.")
+-- The newer auction house (Buy, Sell, Auctions, and other addons' tabs after them): a tab of its own.
+local newTab, newPanel
+local hooked = {}
+local function HideNew() if newPanel then newPanel:Hide() end end
+local function HookTabs()
+    for _, t in ipairs(AuctionHouseFrame.Tabs or {}) do
+        if t ~= newTab and not hooked[t] and t.HookScript then hooked[t] = true; t:HookScript("OnClick", HideNew) end
+    end
+end
+local function ShowNew()
+    local AH = AuctionHouseFrame
+    for _, mode in pairs(AuctionHouseFrameDisplayMode or {}) do
+        for _, k in ipairs(type(mode) == "table" and mode or {}) do
+            local f = AH[k]
+            if type(f) == "table" and f.Hide then f:Hide() end
+        end
+    end
+    HookTabs()
+    if PanelTemplates_SetTab then pcall(PanelTemplates_SetTab, AH, newTab.tabIndex) end
+    newPanel:Show(); newPanel.list.Refresh()
+end
+local function SearchBuy(id)
+    local name = C.ITEMS[id] and C.ITEMS[id].n
+    local AH = AuctionHouseFrame
+    if not name or not AH then return end
+    if AH.SetDisplayMode and AuctionHouseFrameDisplayMode and AuctionHouseFrameDisplayMode.Buy then
+        pcall(AH.SetDisplayMode, AH, AuctionHouseFrameDisplayMode.Buy)
+    elseif AH.Tabs and AH.Tabs[1] then AH.Tabs[1]:Click() end
+    HideNew()
+    local bar = AH.SearchBar
+    if bar and bar.SearchBox then
+        bar.SearchBox:SetText(name)
+        if bar.StartSearch then pcall(bar.StartSearch, bar) end
+    end
+end
+local function MakeTab(AH)
+    for _, tpl in ipairs({ "AuctionHouseFrameTabTemplate", "AuctionHouseFrameDisplayModeTabTemplate", "AuctionTabTemplate" }) do
+        local ok, b = pcall(CreateFrame, "Button", "MilkSuite_ConsumablesAHTab", AH, tpl)
+        if ok and b then return b end
+    end
+    return CreateFrame("Button", "MilkSuite_ConsumablesAHTab", AH)
+end
+function C.AddNewTab()
+    local AH = AuctionHouseFrame
+    if newTab or not AH then return end
+    AH.Tabs = AH.Tabs or {}
+    local last = AH.Tabs[#AH.Tabs]
+    newTab = MakeTab(AH)
+    newTab:SetText("Consumables")
+    if last then newTab:SetPoint("LEFT", last, "RIGHT", -15, 0) end
+    if PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, newTab, 0) end
+    AH.Tabs[#AH.Tabs + 1] = newTab
+    newTab.tabIndex = #AH.Tabs
+    if newTab.SetID then newTab:SetID(newTab.tabIndex) end
+    if PanelTemplates_SetNumTabs then pcall(PanelTemplates_SetNumTabs, AH, #AH.Tabs) end
+    newTab:SetScript("OnClick", function() ShowNew() end)
+    if AH.SetDisplayMode then hooksecurefunc(AH, "SetDisplayMode", HideNew) end
+    if AH.HookScript then AH:HookScript("OnHide", HideNew) end
+    HookTabs()
+
+    newPanel = CreateFrame("Frame", "MilkSuite_ConsumablesNewAH", AH)
+    local w = math.max(700, ((AH.GetWidth and AH:GetWidth()) or 0) - 24)
+    local h = math.max(380, ((AH.GetHeight and AH:GetHeight()) or 0) - 100)
+    if w > 900 then w = 900 end
+    if h > 520 then h = 520 end
+    newPanel:SetPoint("TOPLEFT", 12, -64)
+    newPanel:SetSize(w, h)
+    newPanel:Hide()
+    newPanel.list = C.BuildList(newPanel, w, h - 28)
+    newPanel.list:SetPoint("TOPLEFT", 0, 0)
+    newPanel.list.onRowClick = SearchBuy
+    newPanel.check = W.Button(newPanel, "Check prices", 120, 22, function()
+        local L, ids = newPanel.list, {}
+        for i = 1, #L.rows do ids[#ids + 1] = L.ids[L.offset + i] end
+        C.CheckPrices(ids)
+    end)
+    newPanel.check:SetPoint("BOTTOMLEFT", 6, 2)
+    W.Tooltip(newPanel.check, "Check prices", "Looks up the items on screen, one at a time, as fast as the auction house allows. Click a row to search for it on Buy.")
+    newPanel.status = W.Label(newPanel, "Prices are the cheapest for one, remembered with when they were seen.", "GameFontHighlightSmall", w - 150)
+    newPanel.status:SetPoint("LEFT", newPanel.check, "RIGHT", 10, 0)
 end
 
 local ev = CreateFrame("Frame")
-for _, e in ipairs({ "ADDON_LOADED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "AUCTION_ITEM_LIST_UPDATE" }) do ev:RegisterEvent(e) end
+for _, e in ipairs({ "ADDON_LOADED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "AUCTION_ITEM_LIST_UPDATE",
+        "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED" }) do ev:RegisterEvent(e) end
+local function Setup()
+    if AuctionHouseFrame then local ok, err = pcall(C.AddNewTab); if not ok then Suite:Error("Consumables", "auction house tab: " .. tostring(err)) end end
+    if AuctionFrame then local ok, err = pcall(C.AddTab); if not ok then Suite:Error("Consumables", "auction house tab: " .. tostring(err)) end end
+end
 ev:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" then
-        if arg1 == "Blizzard_AuctionUI" or arg1 == "Blizzard_AuctionHouseUI" then C.AddTab(); AddNewButton() end
+        if arg1 == "Blizzard_AuctionUI" or arg1 == "Blizzard_AuctionHouseUI" then Setup() end
     elseif event == "AUCTION_HOUSE_SHOW" then
-        C.AddTab(); AddNewButton()
+        Setup()
+        HideNew()
     elseif event == "AUCTION_HOUSE_CLOSED" then
         if #queue > 0 or pending then Stop("Price check stopped: the auction house closed.") end
     elseif event == "AUCTION_ITEM_LIST_UPDATE" then
         Answer()
+    elseif event == "COMMODITY_SEARCH_RESULTS_UPDATED" then
+        AnswerNew(arg1)
+    elseif event == "ITEM_SEARCH_RESULTS_UPDATED" then
+        AnswerNew(type(arg1) == "table" and arg1.itemID or nil)
     end
 end)

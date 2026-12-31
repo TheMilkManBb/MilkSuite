@@ -16,6 +16,16 @@ local SORT_NAMES = { stat = "Sort: stat", price = "Sort: price", level = "Sort: 
 
 local lists = {}
 
+-- A button wide enough for its word (measured by the game when it can, else by its letters).
+local function FitWidth(b, label)
+    local w = #label * 7 + 14
+    local fs = b.GetFontString and b:GetFontString()
+    local ok, sw = pcall(function() return fs and fs:GetStringWidth() end)
+    if ok and type(sw) == "number" and sw + 18 > w then w = sw + 18 end
+    b:SetWidth(math.floor(w + 0.5))
+    return math.floor(w + 0.5)
+end
+
 local function Icon(id)
     local f = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
     local ok, icon = pcall(f or function() end, id)
@@ -72,7 +82,7 @@ function C.BuildList(parent, w, h)
     L.typeButtons, L.statButtons = {}, {}
     local x = 6
     for _, t in ipairs(C.TYPE_ORDER) do
-        local b = W.Button(L, TYPE_SHORT[t], 62, 18, function()
+        local b = W.Button(L, TYPE_SHORT[t], 40, 18, function()
             C.db.filter.types[t] = (not C.db.filter.types[t]) or nil
             L.offset = 0
             C.Refresh()
@@ -80,16 +90,15 @@ function C.BuildList(parent, w, h)
         b:SetPoint("TOPLEFT", x, -28)
         W.Tooltip(b, C.TYPE_NAMES[t], "Click to show only this kind (more than one can be on).")
         L.typeButtons[t] = b
-        x = x + 64
+        x = x + FitWidth(b, TYPE_SHORT[t]) + 3
     end
     x = 6
     for _, s in ipairs(C.STAT_BUTTONS) do
-        local width = #s[2] > 4 and 64 or 40
-        local b = W.Button(L, s[2], width, 18, function() L.offset = 0; ToggleStat(s[1]) end)
+        local b = W.Button(L, s[2], 40, 18, function() L.offset = 0; ToggleStat(s[1]) end)
         b:SetPoint("TOPLEFT", x, -50)
         W.Tooltip(b, C.STAT_NAMES[s[1]] or "Resistances", "Click to show what gives this (more than one can be on).")
         L.statButtons[s[1]] = b
-        x = x + width + 2
+        x = x + FitWidth(b, s[2]) + 3
     end
 
     -- Rows.
@@ -145,6 +154,7 @@ function C.BuildList(parent, w, h)
                 r.icon:SetTexture(Icon(id))
                 r.name:SetText(Name(id))
                 r.kind:SetText(TYPE_SHORT[it.t] or "")
+                if C.LoadItem then C.LoadItem(id) end
                 r.effect:SetText((C.Effect(id) or ""):gsub("^Use: ", ""))
                 r.level:SetText((it.l or 0) > 0 and tostring(it.l) or "")
                 r.price:SetText(C.PriceText and C.PriceText(id) or "")

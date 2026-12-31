@@ -269,5 +269,16 @@ local entry
 for _, d in ipairs(Suite.DATA) do if d.var == "MilkSuite_ConsumablesDB" then entry = d end end
 check(entry and entry.count and entry.count({ prices = { A = { [1] = { 5, 1 }, [2] = { false, 1 } }, B = { [3] = { 1, 1 } } } }) == 3, "the safeguard counts saved prices on every realm")
 
+-- Rows fill in when the game finishes loading an item.
+C.db.filter.stats, C.db.filter.types, C.db.filter.usable, C.db.filter.best = {}, {}, false, false
+C.db.filter.text = "chimaerok"
+C.Toggle()
+local WL = _G.MilkSuite_ConsumablesWindow.list
+check(WL.ids[1] == 21023 and not WL.rows[1].effect:GetText():find("30", 1, true), "before the game has it: the list's words (" .. WL.rows[1].effect:GetText() .. ")")
+TIPS[21023] = { "Dirge's Kickin' Chimaerok Chops", "Use: Restores health. Well fed: gain 30 Stamina for 1 hour." }
+Fire("GET_ITEM_INFO_RECEIVED", 21023, true); Tick(1); RunTimers()
+check(WL.rows[1].effect:GetText():find("30 Stamina", 1, true), "once the game has it, the row shows the game's words: " .. WL.rows[1].effect:GetText())
+C.Toggle(); C.db.filter.text = ""
+
 out(fails == 0 and "ALL GOOD" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)
