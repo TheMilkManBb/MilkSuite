@@ -10,6 +10,10 @@
     "Name": "XP",
     "Tooltip": "XP to level up, XP per hour this session, and rested XP"
   },
+  "com.milksuite.streamdock.milksuite.xptime": {
+    "Name": "XP to level",
+    "Tooltip": "XP left to level up, and about how long that will take at this session's XP per hour"
+  },
   "com.milksuite.streamdock.milksuite.bags": {
     "Name": "Free bag slots",
     "Tooltip": "How many bag slots are free"

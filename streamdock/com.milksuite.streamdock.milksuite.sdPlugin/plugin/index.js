@@ -20,10 +20,15 @@ const BINDS = path.join(DIR, 'dock-binds.json');   // your WoW key bindings, kep
 const STALE_MS = 10000;
 const PER_HOUR_AFTER = 120;   // seconds of play before per-hour figures mean much
 
-const INFO = ['gold', 'xp', 'bags', 'mail', 'durability', 'net', 'social'];
+const INFO = ['gold', 'xp', 'xptime', 'bags', 'mail', 'durability', 'net', 'social'];
+// Animations: a brief idle motion now and then (staggered per button), and a short one when something happens.
+const envMs = (name, dflt) => { const v = Number(process.env[name]); return Number.isFinite(v) && process.env[name] !== '' && process.env[name] !== undefined ? v : dflt; };
+const IDLE_MS = envMs('MILKSUITE_DOCK_IDLE_MS', 8000);   // 0: no idle motion
+const FRAME_MS = envMs('MILKSUITE_DOCK_FRAME_MS', 125);
+const MAIL_AGAIN_MS = 15000;
 const KEYS = { hearth: 1, character: 2, interact: 3, map: 4, allbags: 5, screenshot: 6 };
-const LABEL = { page: 'MilkSuite', gamekey: 'Game key', hearth: 'Hearthstone', character: 'Character', interact: 'Interact', map: 'World map', allbags: 'Bags', screenshot: 'Screenshot', mail: 'Mail' };
-const PICTURED = new Set([...Object.keys(KEYS), 'mail', 'gamekey', 'page']);
+const LABEL = { xptime: 'XP to level', page: 'MilkSuite', gamekey: 'Game key', hearth: 'Hearthstone', character: 'Character', interact: 'Interact', map: 'World map', allbags: 'Bags', screenshot: 'Screenshot', mail: 'Mail' };
+const PICTURED = new Set([...Object.keys(KEYS), 'gamekey', 'page']);
 
 const buttons = new Map();   // context -> { kind, controller, w, h, last, settings }
 
@@ -90,8 +95,12 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 function text(x, y, size, color, s, bold = true) {
     return `<text x="${x}" y="${y}" font-family="Arial" font-size="${size}"${bold ? ' font-weight="bold"' : ''} fill="${color}" text-anchor="middle">${esc(s)}</text>`;
 }
+// The animation frame being drawn, if any: { dx, dy, over (extra SVG on top), big (colour of the big figure) }.
+let FX = null;
 function svg(w, h, body) {
-    const s = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#14110d"/>${body}</svg>`;
+    const fx = FX || {};
+    const moved = fx.dx || fx.dy ? `<g transform="translate(${fx.dx || 0},${fx.dy || 0})">${body}</g>` : body;
+    const s = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#14110d"/>${moved}${fx.over || ''}</svg>`;
     return 'data:image/svg+xml;charset=utf8,' + encodeURIComponent(s);
 }
 // Fits text of n characters across the width.
@@ -104,11 +113,32 @@ function card(w, h, label, big, bigColor, lines) {
     const cx = w / 2;
     let body = text(cx, h * 0.19, fit(w, h, Math.max(label.length, 8), 0.14), DIM, label, false);
     const f = fit(w, h, String(big).length, lines.length > 1 ? 0.27 : 0.32);
-    body += text(cx, h * (lines.length > 1 ? 0.44 : 0.5) + f * 0.35, f, bigColor, big);
+    body += text(cx, h * (lines.length > 1 ? 0.44 : 0.5) + f * 0.35, f, (FX && FX.big) || bigColor, big);
     lines.forEach(([s, c], i) => {
         const y = lines.length > 1 ? h * (0.74 + i * 0.17) : h * 0.88;
         body += text(cx, y, fit(w, h, Math.max(s.length, 9), 0.14), c, s);
     });
+    return svg(w, h, body);
+}
+
+const duration = s => { s = Math.max(0, Math.round(s)); const hh = Math.floor(s / 3600), mm = Math.floor(s / 60) % 60; return hh > 0 ? hh + 'h ' + mm + 'm' : mm > 0 ? mm + 'm' : '<1m'; };
+
+// The mail button: a drawn envelope, always in colour. open (0..1) lifts the flap and pushes the letter up.
+function envelope(w, h, mail, open) {
+    const x = w * 0.2, y = h * 0.34, ew = w * 0.6, eh = h * 0.38;
+    const flapUp = Math.min(1, open * 2), rise = Math.max(0, Math.min(1, open * 2 - 0.4));
+    const tip = y + eh * 0.55 * (1 - 2 * flapUp);
+    let body = text(w / 2, h * 0.19, fit(w, h, 8, 0.14), mail ? GOLD : DIM, 'Mail', false);
+    body += `<g id="envelope">`;
+    body += `<path d="M${x} ${y} L${x + ew / 2} ${tip} L${x + ew} ${y} Z" fill="${mail ? '#e0b860' : '#c9a55a'}" stroke="#8a6a2a" stroke-width="2"/>`;
+    if (rise > 0) body += `<rect id="letter" x="${x + ew * 0.12}" y="${y + eh * 0.15 - eh * 0.75 * rise}" width="${ew * 0.76}" height="${eh * 0.8}" fill="#fff8e6" stroke="#b8a888" stroke-width="1.5"/>` +
+        `<line x1="${x + ew * 0.22}" y1="${y + eh * 0.32 - eh * 0.75 * rise}" x2="${x + ew * 0.78}" y2="${y + eh * 0.32 - eh * 0.75 * rise}" stroke="#b8a888" stroke-width="2"/>`;
+    body += `<rect x="${x}" y="${y}" width="${ew}" height="${eh}" fill="${mail ? '#f0d080' : '#d8b870'}" stroke="#8a6a2a" stroke-width="2"/>`;
+    body += `<path d="M${x} ${y + eh} L${x + ew / 2} ${y + eh * 0.45} L${x + ew} ${y + eh}" fill="none" stroke="#8a6a2a" stroke-width="2"/>`;
+    if (flapUp === 0) body += `<path d="M${x} ${y} L${x + ew / 2} ${y + eh * 0.55} L${x + ew} ${y}" fill="${mail ? '#e0b860' : '#c9a55a'}" stroke="#8a6a2a" stroke-width="2"/>`;
+    if (mail) body += `<circle cx="${x + ew}" cy="${y}" r="${w * 0.07}" fill="${DOWN}"/>`;
+    body += `</g>`;
+    body += text(w / 2, h * 0.9, fit(w, h, 9, 0.14), mail ? GOLD : DIM, mail ? 'New mail' : 'No mail');
     return svg(w, h, body);
 }
 
@@ -171,6 +201,13 @@ function draw(b) {
             lines.push(data.rested > 0 ? ['Rested ' + short(data.rested), '#6aa8ff'] : ['to level', DIM]);
             return card(w, h, 'Level ' + data.level, data.xpLeft.toLocaleString('en-US'), GOLD, lines);
         }
+        case 'xptime': {
+            if (!data.xpMax) return card(w, h, 'Level ' + data.level, 'Max level', GOLD, []);
+            const ph = perHour(data.sessionXp);
+            const when = ph && ph > 0 ? '\u2248 ' + duration(data.xpLeft / ph * 3600) : 'earning...';
+            return card(w, h, 'Level ' + data.level, short(data.xpLeft) + ' XP', GOLD, [[when, ph && ph > 0 ? UP : DIM]]);
+        }
+        case 'mail': return envelope(w, h, !!data.mail, FX && FX.open || 0);
         case 'bags':
             return card(w, h, 'Bags free', data.free, data.free <= 5 ? DOWN : GOLD, [['of ' + data.total, DIM]]);
         case 'durability':
@@ -187,7 +224,7 @@ function draw(b) {
 let sd;
 function render(context, force) {
     const b = buttons.get(context);
-    if (!b) return;
+    if (!b || b.anim) return;
     let img;
     try { img = draw(b); } catch { return; }   // odd figures in the file: keep the last picture
     if (!force && img === b.last) return;
@@ -195,6 +232,70 @@ function render(context, force) {
     sd.setImage(context, img);
 }
 const renderAll = () => { for (const c of buttons.keys()) render(c); };
+
+// ---- Animations ----
+const CARDS = new Set(['gold', 'xp', 'xptime', 'bags', 'durability', 'net', 'social']);
+const ease = t => 0.5 - Math.cos(Math.PI * t) / 2;
+// A shine sweeping across a card.
+function shine(w, h, t) {
+    const x = -w * 0.5 + t * w * 1.8;
+    return `<rect x="${x}" y="${-h * 0.2}" width="${w * 0.22}" height="${h * 1.4}" fill="#ffffff" opacity="0.13" transform="skewX(-18)"/>`;
+}
+// The animation a button plays: { n frames, fx(step) -> FX for that frame }. null: none.
+function idleOf(b) {
+    const { w, h, kind } = b;
+    if (kind === 'mail') return { n: 6, fx: i => ({ dy: Math.round(Math.sin(i / 5 * Math.PI) * -4) }) };
+    if (kind === 'bags' && data.free <= 5) return shake();
+    if (kind === 'durability' && data.durability !== null && data.durability !== undefined && data.durability < 25) return pulse();
+    if (CARDS.has(kind)) return { n: 8, fx: i => ({ over: shine(w, h, i / 7) }) };
+    return null;
+}
+const shake = () => { const X = [5, -5, 4, -4, 3, -3, 1, 0]; return { n: X.length, fx: i => ({ dx: X[i] }) }; };
+const pulse = () => ({ n: 8, fx: i => ({ big: i % 2 ? '#ffd0c8' : DOWN }) });
+function floatUp(b, label, color) {
+    const { w, h } = b;
+    return { n: 9, fx: i => {
+        const t = i / 8, y = h * (0.66 - 0.36 * t);
+        return { over: `<text x="${w / 2}" y="${y}" font-family="Arial" font-size="${fit(w, h, label.length, 0.2)}" font-weight="bold" fill="${color}" opacity="${(1 - t * 0.7).toFixed(2)}" text-anchor="middle" stroke="#14110d" stroke-width="3" paint-order="stroke">${esc(label)}</text>` };
+    } };
+}
+function ding(b) {
+    const { w, h } = b;
+    return { n: 10, fx: i => ({ over: `<rect x="0" y="${h * 0.36}" width="${w * Math.min(1, (i + 1) / 5)}" height="${h * 0.28}" fill="#2a2010" opacity="0.9"/>` +
+        (i >= 3 && i % 2 === 1 ? '' : text(w / 2, h * 0.56, fit(w, h, 9, 0.17), GOLD, 'Level up!')) }) };
+}
+const mailOpen = () => ({ n: 12, fx: i => ({ open: ease(i < 6 ? i / 5 : (11 - i) / 5) }) });
+// Something that happened since the last look: the animation for it, or null.
+function eventOf(b, now) {
+    const was = b.seen, kind = b.kind;
+    b.seen = { copper: data.copper, level: data.level, mail: !!data.mail };
+    if (!was) { if (kind === 'mail' && data.mail) { b.mailAt = now; return mailOpen(); } return null; }
+    if (kind === 'gold' && data.copper > was.copper && was.copper >= 0) return floatUp(b, money(data.copper - was.copper, true), UP);
+    if ((kind === 'xp' || kind === 'xptime') && data.level > was.level) return ding(b);
+    if (kind === 'mail' && data.mail && (!was.mail || now - (b.mailAt || 0) >= MAIL_AGAIN_MS)) { b.mailAt = now; return mailOpen(); }
+    return null;
+}
+function stagger(ctx) { let x = 0; for (const c of String(ctx)) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x % Math.max(1, IDLE_MS); }
+function animTick() {
+    const now = Date.now();
+    if (status() !== 'ok') { for (const [c, b] of buttons) if (b.anim) { b.anim = null; render(c, true); } return; }
+    for (const [ctx, b] of buttons) {
+        if (!b.anim) {
+            const ev = INFO.includes(b.kind) ? eventOf(b, now) : null;
+            if (b.idleAt === undefined) b.idleAt = now + stagger(ctx);
+            const bagsDue = b.kind === 'bags' && data.free <= 5 ? Math.min(IDLE_MS || 3000, 3000) : IDLE_MS;
+            if (ev) b.anim = { ...ev, i: 0 };
+            else if (bagsDue > 0 && now >= b.idleAt) { const a = idleOf(b); if (a) b.anim = { ...a, i: 0 }; b.idleAt = now + bagsDue; }
+            if (!b.anim) continue;
+        }
+        const a = b.anim;
+        if (a.i >= a.n) { b.anim = null; render(ctx, true); continue; }
+        let img;
+        try { FX = a.fx(a.i); img = draw(b); } catch { img = null; } finally { FX = null; }
+        a.i++;
+        if (img) { b.last = img; sd.setImage(ctx, img); }
+    }
+}
 
 function request(what) {
     try {
@@ -226,6 +327,8 @@ sd = connect(m => {
             const w = p.width > 0 ? p.width : 144, h = p.height > 0 ? p.height : 144;
             buttons.set(ctx, { kind, controller: p.controller || 'Keypad', w, h, last: null, settings: p.settings || {} });
             readData();
+            const nb = buttons.get(ctx);
+            if (data && status() === 'ok') nb.seen = { copper: data.copper, level: data.level, mail: false };   // what it showed first
             writeWants();
             render(ctx, true);
             break;
@@ -251,3 +354,4 @@ sd = connect(m => {
 });
 
 setInterval(() => { readData(); renderAll(); }, 400);
+setInterval(() => { readData(); animTick(); }, FRAME_MS);

@@ -19,7 +19,7 @@ function svgOf(msg) {
 const isSvg = m => m.payload.image.startsWith('data:image/svg+xml');
 const text = m => isSvg(m) ? svgOf(m) : '';
 
-async function start(dir, entry = ENTRY) {
+async function start(dir, entry = ENTRY, extraEnv = { MILKSUITE_DOCK_IDLE_MS: '0' }) {
     const wss = new WebSocketServer({ port: 0, host: '127.0.0.1' });
     await new Promise(r => wss.on('listening', r));
     const port = wss.address().port;
@@ -37,7 +37,7 @@ async function start(dir, entry = ENTRY) {
     }));
     const info = JSON.stringify({ application: { language: 'en', platform: 'windows', version: '3.10.200' }, devices: [] });
     const child = spawn(process.execPath, [entry, '-port', String(port), '-pluginUUID', 'PLUGINID', '-registerEvent', 'registerPlugin', '-info', info],
-        { env: { ...process.env, MILKSUITE_DOCK_DIR: dir }, cwd: path.dirname(entry), stdio: ['ignore', 'pipe', 'pipe'] });
+        { env: { ...process.env, MILKSUITE_DOCK_DIR: dir, ...extraEnv }, cwd: path.dirname(entry), stdio: ['ignore', 'pipe', 'pipe'] });
     let stderr = '';
     child.stderr.on('data', d => stderr += d);
     await connected;
@@ -313,6 +313,80 @@ test('the two plugins\' button lists', () => {
     assert.notStrictEqual(parts.Category, main.Category, 'the pages are a group of their own');
     assert.deepStrictEqual(parts.Actions.map(a => [a.UUID, a.Name]), K.PARTS.map(p => ['com.milksuite.streamdock.parts.' + p.part, p.title]), 'one button per part, in the parts list\'s order');
     assert.strictEqual(parts.Version, main.Version);
+});
+
+// Animations: a brief idle motion now and then, and a short one when something happens.
+async function collect(sd, ctx, ms) {
+    const seen = [], end = Date.now() + ms;
+    for (;;) {
+        const left = end - Date.now();
+        if (left <= 0) return seen;
+        try { const m = await sd.next(m => m.event === 'setImage' && m.context === ctx, left); seen.push(m.payload.image.startsWith('data:image/svg') ? svgOf(m) : m.payload.image); }
+        catch { return seen; }
+    }
+}
+test('animated buttons', async (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dockanim-'));
+    writeDock(dir, { mail: false });
+    const sd = await start(dir, ENTRY, { MILKSUITE_DOCK_IDLE_MS: '600', MILKSUITE_DOCK_FRAME_MS: '40' });
+    t.after(() => { sd.stop(); fs.rmSync(dir, { recursive: true, force: true }); });
+
+    await t.test('idle: a card moves now and then, then settles', async () => {
+        sd.send(appear('xp', 'X'));
+        const first = await sd.image('X');
+        const seen = await collect(sd, 'X', 1500);
+        assert.ok(new Set(seen).size >= 3, 'several different frames: ' + new Set(seen).size);
+        const moved = seen.findIndex(x => x !== first);
+        assert.ok(moved >= 0 && seen.indexOf(first, moved) > moved, 'back to the figures afterwards');
+    });
+    await t.test('mail: in colour with no mail, and the envelope opens when mail comes', async () => {
+        sd.send(appear('mail', 'M'));
+        const calm = await sd.image('M');
+        assert.match(calm, /envelope/, 'a drawn envelope');
+        assert.doesNotMatch(calm, /#3a352c/, 'never the grey "off" envelope');
+        writeDock(dir, { mail: true });
+        const seen = await collect(sd, 'M', 1000);
+        assert.ok(new Set(seen).size >= 4, 'it animates: ' + new Set(seen).size);
+        assert.ok(seen.some(s => /id="letter"/.test(s)), 'a letter pops out');
+        assert.ok(seen.some(s => /New mail/.test(s)));
+    });
+    await t.test('gold up: the amount floats up; gold down: nothing', async () => {
+        sd.send(appear('gold', 'G'));
+        await sd.image('G');
+        writeDock(dir, { mail: true, copper: 123456789 + 1200 });
+        const up = await collect(sd, 'G', 900);
+        assert.ok(up.some(s => s.includes('+12s')), 'shows +12s: ' + up.length + ' ' + (up[0] || '').slice(0, 900));
+        writeDock(dir, { mail: true, copper: 123000000 });
+        assert.ok(!(await collect(sd, 'G', 700)).some(s => /\+\d/.test(s.replace(/\+[^<]*?(today|\/hr)/g, ''))), 'no + when it goes down');
+    });
+    await t.test('bags shake at 5 free or fewer; durability under 25% pulses red', async () => {
+        writeDock(dir, { mail: true, free: 4, durability: 13 });
+        sd.send(appear('bags', 'B'));
+        sd.send(appear('durability', 'D'));
+        const bags = await collect(sd, 'B', 1300);
+        assert.ok(bags.some(s => /translate\((-?[1-9])/.test(s)), 'the bag card shakes');
+        const dur = await collect(sd, 'D', 1300);
+        assert.ok(dur.filter(s => s.includes('#ff5a4a')).length >= 1 && new Set(dur).size >= 2, 'the number pulses red');
+    });
+    await t.test('ding: Level up!', async () => {
+        writeDock(dir, { mail: true, level: 21 });
+        assert.ok((await collect(sd, 'X', 900)).some(s => s.includes('Level up!')));
+    });
+    await t.test('XP to level, with how long at this session\'s rate', async () => {
+        writeDock(dir, { mail: true, xpLeft: 18200, sessionXp: 7000, sessionSecs: 3600 });
+        sd.send(appear('xptime', 'XT'));
+        const img = await sd.image('XT');
+        assert.match(img, /18\.2k/); assert.match(img, /2h 36m/);
+        writeDock(dir, { mail: true, xpLeft: 18200, sessionXp: 0, sessionSecs: 30 });
+        assert.ok((await collect(sd, 'XT', 900)).some(s => /earning/.test(s)), 'too early: earning...');
+        assert.ok(!(await collect(sd, 'XT', 300)).some(s => /NaN|Infinity/.test(s)));
+    });
+    await t.test('a removed button stops animating', async () => {
+        sd.send({ event: 'willDisappear', action: P + 'bags', context: 'B', payload: { settings: {} } });
+        await new Promise(r => setTimeout(r, 100));
+        sd.got.splice(0, sd.got.length);
+        assert.strictEqual((await collect(sd, 'B', 1300)).length, 0);
+    });
 });
 
 test('reads the file the app writes', { skip: !process.env.DOCK_SAMPLE }, async (t) => {

@@ -66,6 +66,27 @@
       ]
     },
     {
+      "UUID": "com.milksuite.streamdock.milksuite.xptime",
+      "Name": "XP to level",
+      "Tooltip": "XP left to level up, and about how long that will take at this session's XP per hour",
+      "Icon": "static/xptime.svg",
+      "Controllers": [
+        "Keypad",
+        "Knob"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Settings": {},
+      "States": [
+        {
+          "Image": "static/xptime.svg",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ]
+    },
+    {
       "UUID": "com.milksuite.streamdock.milksuite.bags",
       "Name": "Free bag slots",
       "Tooltip": "How many bag slots are free",
