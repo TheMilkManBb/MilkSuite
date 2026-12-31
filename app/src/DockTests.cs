@@ -245,12 +245,12 @@ namespace MilkSuiteLog
             Check(!bk.ContainsKey("Alt+F4") && bk.Count == 5, "keys MilkSuite can't press are left out: " + string.Join(", ", bk.Keys));
             Check(bf("M", "icon") == null && bf("M", "label") == "Toggle World Map", "an odd icon name is dropped");
             Check(DockBinds.Read("junk {{", null, null) == null, "an unreadable file: nothing");
-            var none = DockBinds.Read("MilkSuite_DockDB = { }", null, null);
-            Check(none != null && ((Dictionary<string, object>)none["keys"]).Count == 0, "no bindings kept yet: an empty list, so the app can say so");
-            Check(DockBinds.Summary(binds).StartsWith("5 key bindings") && DockBinds.Summary(none).Contains("/reload") && DockBinds.Summary(null).Contains("/reload"),
+            var noBinds = DockBinds.Read("MilkSuite_DockDB = { }", null, null);
+            Check(noBinds != null && ((Dictionary<string, object>)noBinds["keys"]).Count == 0, "no bindings kept yet: an empty list, so the app can say so");
+            Check(DockBinds.Summary(binds).StartsWith("5 key bindings") && DockBinds.Summary(noBinds).Contains("/reload") && DockBinds.Summary(null).Contains("/reload"),
                 "the app's page says how many it read, or how to get them: " + DockBinds.Summary(binds));
-            var odd = DockBinds.Read(lua.Replace("[\"F\"] = { [\"n\"] = \"Pull\", },", "[\"F\"] = 5,"), null, null);
-            Check(odd != null && ((Dictionary<string, object>)odd["keys"]).Count == 4, "one odd entry is skipped, not the whole list");
+            var oddBinds = DockBinds.Read(lua.Replace("[\"F\"] = { [\"n\"] = \"Pull\", },", "[\"F\"] = 5,"), null, null);
+            Check(oddBinds != null && ((Dictionary<string, object>)oddBinds["keys"]).Count == 4, "one odd entry is skipped, not the whole list");
 
             Console.WriteLine(fails == 0 ? "ALL GOOD" : fails + " FAILED");
             return fails == 0 ? 0 : 1;
