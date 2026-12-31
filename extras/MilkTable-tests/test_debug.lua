@@ -92,7 +92,7 @@ local box = ann.env.MilkTableDebug
 check(box and box:IsShown(), "/table debug opens a box with the log")
 check(box and box.edit and (box.edit:GetText() or ""):find("MilkTable", 1, true), "holding the log, ready to copy")
 
--- 6. A game like the user's: no realm name from the game ("Economy-"), and messages signed
+-- 6. A game like the user's: no realm name from the game ("Cara-"), and messages signed
 -- "Name Something" with a space. Your own party message must be known as yours, and names
 -- must never get a dangling "-".
 NET = {}
@@ -104,7 +104,7 @@ local function Player2(name, group)
     local i = tonumber(tostring(u):match("^party(%d+)$"))
     local others = {}
     for _, g in ipairs(group) do if g ~= name then others[#others + 1] = g end end
-    if i and others[i] then return others[i] .. " Overdraft" end
+    if i and others[i] then return others[i] .. " Highpeak" end
   end
   env.GetNormalizedRealmName = function() return nil end
   env.GetRealmName = function() return "" end
@@ -115,7 +115,7 @@ local function Player2(name, group)
   env.UnitInParty = function(n) n = tostring(n):match("^[^%- ]+"); for _, g in ipairs(group) do if g == n then return true end end end
   env.C_ChatInfo = { RegisterAddonMessagePrefix = function() return true end,
     SendAddonMessage = function(prefix, msg, chan, target)
-      NET[#NET + 1] = { prefix = prefix, msg = msg, chan = chan, target = target, from = name .. " Overdraft" }
+      NET[#NET + 1] = { prefix = prefix, msg = msg, chan = chan, target = target, from = name .. " Highpeak" }
       return 0
     end }
   local MT = H.Load(DIR, env)
@@ -137,17 +137,17 @@ local function Deliver2()
   end
 end
 local function Pump2(n) for _ = 1, n or 6 do Deliver2(); Tick(0.5); Deliver2() end end
-local eco = Player2("Economy", { "Economy", "Bot" })
-local bot = Player2("Bot", { "Economy", "Bot" })
-check(not eco.MT.Me():find("-$"), "no dangling '-' on my own name: " .. eco.MT.Me())
-check(eco.MT.IsMe("Economy Overdraft") and not eco.MT.IsMe("Bot Overdraft") and not eco.MT.IsMe("Economyx"), "'Economy Overdraft' is me; 'Bot Overdraft' isn't")
-eco.MT.Host("rps"); eco.MT.InviteParty(); Pump2()
-check(not eco.invite, "my own party invite doesn't pop up an invite to myself")
-check(bot.invite, "Bot is invited")
-for _, l in ipairs(eco.MT.log) do check(not l:find("WHISPER [^:]*%-:"), "no whisper to a name ending in '-': " .. l) end
-bot.MT.AcceptInvite(); Pump2()
-check(#eco.MT.table.seats == 2, "Bot sits down at Economy's table")
-eco.MT.Start(); Pump2()
-check(bot.MT.table and bot.MT.table.status == "playing" and bot.MT.MySeat() == 2, "the game starts for Bot, in seat 2")
+local cara = Player2("Cara", { "Cara", "Dex" })
+local dex = Player2("Dex", { "Cara", "Dex" })
+check(not cara.MT.Me():find("-$"), "no dangling '-' on my own name: " .. cara.MT.Me())
+check(cara.MT.IsMe("Cara Highpeak") and not cara.MT.IsMe("Dex Highpeak") and not cara.MT.IsMe("Carax"), "'Cara Highpeak' is me; 'Dex Highpeak' isn't")
+cara.MT.Host("rps"); cara.MT.InviteParty(); Pump2()
+check(not cara.invite, "my own party invite doesn't pop up an invite to myself")
+check(dex.invite, "Dex is invited")
+for _, l in ipairs(cara.MT.log) do check(not l:find("WHISPER [^:]*%-:"), "no whisper to a name ending in '-': " .. l) end
+dex.MT.AcceptInvite(); Pump2()
+check(#cara.MT.table.seats == 2, "Dex sits down at Cara's table")
+cara.MT.Start(); Pump2()
+check(dex.MT.table and dex.MT.table.status == "playing" and dex.MT.MySeat() == 2, "the game starts for Dex, in seat 2")
 
 H.Finish()
