@@ -23,7 +23,9 @@ Start
 Tip: add it to your home screen so it opens like an app.
   iPhone: tap Share, then "Add to Home Screen".  Android: tap the menu (three dots), then "Add to Home screen".
 
-Keep the MilkSuite Phone window open while you play. Minimised is fine.
+Closing the window doesn't stop it: MilkSuite Phone keeps running by the clock (the hearthstone icon in the
+tray, maybe under the ^ arrow) and your phone keeps updating. Double-click that icon to see the QR code again;
+right-click it and pick "Quit MilkSuite Phone" to stop it. Opening MilkSuite Phone again shows the one running.
 Tap the phone page once and it keeps your phone's screen on while it's open. If the screen does go off,
 the page catches up as soon as it's back on.
 
@@ -45,5 +47,9 @@ The phone page won't load?
 - If you said no to the firewall question: Windows Settings > Privacy & security > Windows Security >
   Firewall & network protection > Allow an app through firewall > tick "MilkSuite Phone" for Private.
 - Some routers keep devices apart ("guest network" or "AP isolation"). Use the main Wi-Fi, not the guest one.
+- The page says "Something blocked the phone", or your router's app warns about an attack or a suspicious
+  connection: that's your router's security app stopping your phone from talking to your PC. It's only
+  MilkSuite Phone, inside your home. In that app, mark your phone and your PC as trusted (or allow the
+  connection), then reopen the page.
 
 Your settings and code are kept in %LocalAppData%\MilkSuite Phone. Delete that folder to start fresh.

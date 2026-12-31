@@ -17,16 +17,26 @@ namespace MilkSuitePhone
                 f.Shown += (s, e) =>
                 {
                     var t = new Timer { Interval = 1500 };
-                    t.Tick += (s2, e2) => { t.Stop(); using (var b = new System.Drawing.Bitmap(f.Width, f.Height)) { using (var g = System.Drawing.Graphics.FromImage(b)) g.CopyFromScreen(f.Location, System.Drawing.Point.Empty, f.Size); b.Save(args[1]); } f.Close(); };
+                    t.Tick += (s2, e2) => { t.Stop(); using (var b = new System.Drawing.Bitmap(f.Width, f.Height)) { using (var g = System.Drawing.Graphics.FromImage(b)) g.CopyFromScreen(f.Location, System.Drawing.Point.Empty, f.Size); b.Save(args[1]); } f.Quit(); };
                     t.Start();
                 };
                 Application.Run(f);
                 return 0;
             }
-            Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new PhoneForm());
-            return 0;
+            // Only one copy: opening it again shows the one already running (in the tray).
+            bool first;
+            using (var only = new System.Threading.Mutex(true, "MilkSuitePhone-one", out first))
+            using (var wake = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, "MilkSuitePhone-show"))
+            {
+                if (!first) { wake.Set(); return 0; }
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+                var form = new PhoneForm();
+                var watch = new System.Threading.Thread(() => { while (true) { wake.WaitOne(); try { form.BeginInvoke((Action)form.ShowWindow); } catch { } } }) { IsBackground = true };
+                watch.Start();
+                Application.Run(form);
+                return 0;
+            }
         }
     }
 }

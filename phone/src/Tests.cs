@@ -1,4 +1,6 @@
 using System;
+using System.Windows.Forms;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -32,6 +34,10 @@ namespace MilkSuitePhone
             while (cache.Get(4238) == null && DateTime.UtcNow < until) System.Threading.Thread.Sleep(100);
             var got = cache.Get(4238);
             Check(got != null && got.Icon == "inv_misc_bag_10" && got.Name == "Linen Bag", "and its picture and name arrive on their own (the lookup runs)");
+            // Closing the window keeps the phone side running (in the tray); only Quit, or Windows shutting down, ends it.
+            Check(PhoneForm.KeepRunning(CloseReason.UserClosing, false), "closing the window: keeps running in the tray");
+            Check(!PhoneForm.KeepRunning(CloseReason.UserClosing, true), "Quit from the tray: ends it");
+            Check(!PhoneForm.KeepRunning(CloseReason.WindowsShutDown, false) && !PhoneForm.KeepRunning(CloseReason.TaskManagerClosing, false), "Windows shutting down: ends it");
             ServerTests();
             FileTests(dir);
             Console.WriteLine(fails == 0 ? "ALL GOOD" : fails + " FAILED");
@@ -57,9 +63,21 @@ namespace MilkSuitePhone
                 return new[] { head.Split('\n')[0].Trim(), head, all.Substring(split + 4) };
             }
         }
+        /// <summary>One whole response (head and body, by its length) from a connection kept open.</summary>
+        static string ReadOne(Stream st)
+        {
+            var ms = new MemoryStream(); var one = new byte[1];
+            while (!Encoding.ASCII.GetString(ms.ToArray()).EndsWith("\r\n\r\n")) { if (st.Read(one, 0, 1) <= 0) return Encoding.ASCII.GetString(ms.ToArray()); ms.WriteByte(one[0]); }
+            string head = Encoding.ASCII.GetString(ms.ToArray());
+            var m = System.Text.RegularExpressions.Regex.Match(head, "Content-Length: (\\d+)");
+            int len = m.Success ? int.Parse(m.Groups[1].Value) : 0;
+            var body = new byte[len]; int at = 0;
+            while (at < len) { int n = st.Read(body, at, len - at); if (n <= 0) break; at += n; }
+            return head + Encoding.UTF8.GetString(body, 0, at);
+        }
         static string[] Get(int port, string path, string cookie = null)
         {
-            return Ask(port, "GET " + path + " HTTP/1.1\r\nHost: x\r\n" + (cookie != null ? "Cookie: " + cookie + "\r\n" : "") + "\r\n");
+            return Ask(port, "GET " + path + " HTTP/1.1\r\nHost: x\r\nConnection: close\r\n" + (cookie != null ? "Cookie: " + cookie + "\r\n" : "") + "\r\n");
         }
 
         static void ServerTests()
@@ -97,6 +115,25 @@ namespace MilkSuitePhone
                 Check(Ask(port, "GET /" + new string('a', 9000) + " HTTP/1.1\r\n\r\n")[0].Contains("414") || Ask(port, "GET /" + new string('a', 9000) + " HTTP/1.1\r\n\r\n")[0].Contains("400"), "an oversized request is refused");
                 Check(Ask(port, "junk\r\n\r\n")[0].Contains("400"), "junk is refused");
                 Check(Get(port, "/?k=" + key)[0].Contains("200"), "and it keeps working after odd requests");
+                // The phone asks twice a second: over one connection kept open, not a new one each time
+                // (a stream of new connections is what home routers' security apps call an attack).
+                using (var c = new TcpClient("127.0.0.1", port))
+                {
+                    c.ReceiveTimeout = 5000;
+                    var st = c.GetStream();
+                    var got = new List<string>();
+                    for (int i = 0; i < 3; i++)
+                    {
+                        var b = Encoding.ASCII.GetBytes("GET /api/state HTTP/1.1\r\nHost: x\r\nCookie: mk=" + key + "\r\n\r\n");
+                        st.Write(b, 0, b.Length);
+                        got.Add(ReadOne(st));
+                    }
+                    Check(got.All(x => x.StartsWith("HTTP/1.1 200") && x.Contains("Connection: keep-alive") && x.EndsWith("{\"state\":1}")), "three asks over one connection");
+                }
+                r = Ask(port, "GET /api/state HTTP/1.1\r\nHost: x\r\nConnection: close\r\nX-MilkSuite-Code: " + key + "\r\n\r\n");
+                Check(r[0].Contains("200"), "the page can also send the code itself, if the phone drops the cookie");
+                r = Get(port, "/api/state");
+                Check(r[1].Contains("X-MilkSuite: code"), "a refusal says it's about the code (so the page can tell it from a router blocking it)");
                 Check(PhoneServer.SameCode("abc", "abc") && !PhoneServer.SameCode("abc", "abd") && !PhoneServer.SameCode("abc", "ab") && !PhoneServer.SameCode(null, "a"), "codes are compared safely");
                 Check(PhoneServer.NewCode().Length >= 22 && PhoneServer.NewCode() != PhoneServer.NewCode() && PhoneServer.NewCode().All(ch => char.IsLetterOrDigit(ch)), "new codes are long, random and safe in a link");
             }

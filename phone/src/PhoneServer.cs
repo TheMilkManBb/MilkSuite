@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -58,33 +59,60 @@ namespace MilkSuitePhone
             {
                 TcpClient c;
                 try { c = listener.AcceptTcpClient(); } catch { if (!running) return; continue; }
-                if (Interlocked.Increment(ref open) > 16) { Interlocked.Decrement(ref open); c.Close(); continue; }
+                if (Interlocked.Increment(ref open) > 32) { Interlocked.Decrement(ref open); c.Close(); continue; }
                 ThreadPool.QueueUserWorkItem(_ => { try { Serve(c); } catch { } finally { c.Close(); Interlocked.Decrement(ref open); } });
             }
         }
 
         static readonly string[] Files = { "mini.js", "mini.css", "phone.js", "phone.css", "icon.png", "awake.mp4", "awake.webm" };
 
+        // One connection, kept open for the next ask (the phone asks twice a second): up to 15 s idle, 2000 asks.
         void Serve(TcpClient c)
         {
-            c.ReceiveTimeout = 5000; c.SendTimeout = 5000;
+            c.ReceiveTimeout = 15000; c.SendTimeout = 5000;
             var st = c.GetStream();
-            // The request's head: at most 8 KB.
-            var buf = new byte[8192]; int len = 0, end = -1;
-            while (len < buf.Length && end < 0)
+            var buf = new byte[8192]; int len = 0;
+            for (int asks = 0; asks < 2000 && running; asks++)
             {
-                int n = st.Read(buf, len, buf.Length - len);
-                if (n <= 0) break;
-                len += n;
-                for (int i = Math.Max(0, len - n - 3); i + 3 < len; i++)
-                    if (buf[i] == 13 && buf[i + 1] == 10 && buf[i + 2] == 13 && buf[i + 3] == 10) { end = i; break; }
+                // The request's head: at most 8 KB.
+                int end = -1, scanFrom = 0;
+                while (true)
+                {
+                    for (int i = scanFrom; i + 3 < len; i++)
+                        if (buf[i] == 13 && buf[i + 1] == 10 && buf[i + 2] == 13 && buf[i + 3] == 10) { end = i; break; }
+                    if (end >= 0 || len >= buf.Length) break;
+                    scanFrom = Math.Max(0, len - 3);
+                    int n;
+                    try { n = st.Read(buf, len, buf.Length - len); } catch (IOException) { return; }
+                    if (n <= 0) { if (len > 0) Send(st, "400 Bad Request", "text/plain", "Bad request"); return; }
+                    len += n;
+                }
+                if (end < 0) { Send(st, "414 URI Too Long", "text/plain", "Bad request"); return; }
+                string head = Encoding.ASCII.GetString(buf, 0, end);
+                // Keep what came after this head (a next request sent early).
+                int used = end + 4;
+                Buffer.BlockCopy(buf, used, buf, 0, len - used); len -= used;
+                if (!Answer(st, head)) return;
             }
-            if (end < 0) { Send(st, len >= buf.Length ? "414 URI Too Long" : "400 Bad Request", "text/plain", "Bad request"); return; }
-            string head = Encoding.ASCII.GetString(buf, 0, end);
+        }
+
+        /// <summary>Answers one request. False: close the connection.</summary>
+        bool Answer(Stream st, string head)
+        {
             string[] lines = head.Split(new[] { "\r\n" }, StringSplitOptions.None);
             string[] first = lines[0].Split(' ');
-            if (first.Length != 3 || !first[2].StartsWith("HTTP/1.") || !first[1].StartsWith("/")) { Send(st, "400 Bad Request", "text/plain", "Bad request"); return; }
-            if (first[0] != "GET" && first[0] != "HEAD") { Send(st, "405 Method Not Allowed", "text/plain", "Only looking here", "Allow: GET\r\n"); return; }
+            if (first.Length != 3 || !first[2].StartsWith("HTTP/1.") || !first[1].StartsWith("/")) { Send(st, "400 Bad Request", "text/plain", "Bad request"); return false; }
+            if (first[0] != "GET" && first[0] != "HEAD") { Send(st, "405 Method Not Allowed", "text/plain", "Only looking here", "Allow: GET\r\n"); return false; }
+            bool keep = first[2] == "HTTP/1.1" && !lines.Any(l => l.StartsWith("Connection:", StringComparison.OrdinalIgnoreCase) && l.IndexOf("close", StringComparison.OrdinalIgnoreCase) >= 0);
+            Keep = keep;
+            Serve(st, lines, first);
+            return keep;
+        }
+
+        [ThreadStatic] static bool Keep;
+
+        void Serve(Stream st, string[] lines, string[] first)
+        {
             bool headOnly = first[0] == "HEAD";
 
             string target = first[1], path = target, query = "";
@@ -93,28 +121,32 @@ namespace MilkSuitePhone
             string given = null;
             foreach (var part in query.Split('&')) if (part.StartsWith("k=")) given = Uri.UnescapeDataString(part.Substring(2));
             string cookie = null;
+            string sent = null;
             foreach (var l in lines)
+            {
                 if (l.StartsWith("Cookie:", StringComparison.OrdinalIgnoreCase))
                     foreach (var kv in l.Substring(7).Split(';')) { var t = kv.Trim(); if (t.StartsWith("mk=")) cookie = t.Substring(3); }
-            bool ok = SameCode(given, code) || SameCode(cookie, code);
+                if (l.StartsWith("X-MilkSuite-Code:", StringComparison.OrdinalIgnoreCase)) sent = l.Substring(17).Trim();
+            }
+            bool ok = SameCode(given, code) || SameCode(cookie, code) || SameCode(sent, code);
 
             if (path == "/")
             {
-                if (!ok) { Send(st, "403 Forbidden", "text/html; charset=utf-8", Denied, null, headOnly); return; }
+                if (!ok) { Send(st, "403 Forbidden", "text/html; charset=utf-8", Denied, Refused, headOnly); return; }
                 Send(st, "200 OK", "text/html; charset=utf-8", asset("phone.html"),
                     "Set-Cookie: mk=" + code + "; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict\r\n", headOnly);
                 return;
             }
             if (path == "/manifest.webmanifest")
             {
-                if (!ok) { Send(st, "403 Forbidden", "text/plain", "Scan the code again", null, headOnly); return; }
+                if (!ok) { Send(st, "403 Forbidden", "text/plain", "Scan the code again", Refused, headOnly); return; }
                 Send(st, "200 OK", "application/manifest+json", "{\"name\":\"MilkSuite Phone\",\"short_name\":\"MilkSuite\",\"start_url\":\"/?k=" + code +
                     "\",\"display\":\"standalone\",\"background_color\":\"#08080a\",\"theme_color\":\"#1d1915\",\"icons\":[{\"src\":\"/icon.png\",\"sizes\":\"192x192\",\"type\":\"image/png\"}]}", null, headOnly);
                 return;
             }
             if (path.StartsWith("/api/"))
             {
-                if (!ok) { Send(st, "403 Forbidden", "text/plain", "Scan the code again", null, headOnly); return; }
+                if (!ok) { Send(st, "403 Forbidden", "text/plain", "Scan the code again", Refused, headOnly); return; }
                 if (path == "/api/state") { Send(st, "200 OK", "application/json", state() ?? "{}", null, headOnly); return; }
                 if (path == "/api/gold") { Send(st, "200 OK", "application/json", gold() ?? "{}", null, headOnly); return; }
                 if (path == "/api/map.jpg")
@@ -139,6 +171,8 @@ namespace MilkSuitePhone
             Send(st, "404 Not Found", "text/plain", "Not found", null, headOnly);
         }
 
+        // Marks MilkSuite Phone's own refusals, so the page can tell them from a router or security app blocking it.
+        const string Refused = "X-MilkSuite: code\r\n";
         const string Denied = "<!DOCTYPE html><meta name=viewport content='width=device-width'><body style='font-family:sans-serif;background:#111;color:#eee;padding:2em'>"
             + "<h2>MilkSuite Phone</h2><p>Scan the QR code in MilkSuite Phone on your PC to open this.</p>";
 
@@ -148,7 +182,7 @@ namespace MilkSuitePhone
         {
             body = body ?? new byte[0];
             string h = "HTTP/1.1 " + status + "\r\nContent-Type: " + type + "\r\nContent-Length: " + body.Length + "\r\n"
-                + "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nX-Frame-Options: DENY\r\nConnection: close\r\n"
+                + "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nX-Frame-Options: DENY\r\n" + (Keep ? "Connection: keep-alive\r\nKeep-Alive: timeout=15\r\n" : "Connection: close\r\n")
                 + (extra ?? "") + "\r\n";
             var hb = Encoding.ASCII.GetBytes(h);
             st.Write(hb, 0, hb.Length);

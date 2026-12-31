@@ -35,7 +35,24 @@ namespace MilkSuitePhone
         readonly Button copy = new Button { Text = "Copy link", FlatStyle = FlatStyle.Flat };
         readonly Button fresh = new Button { Text = "New code", FlatStyle = FlatStyle.Flat };
         readonly Timer tick = new Timer { Interval = 500 };
+        readonly NotifyIcon tray = new NotifyIcon { Text = "MilkSuite Phone (running)" };
+        bool quitting, toldTray;
         string address;
+
+        /// <summary>Closing the window hides it to the tray; only Quit, or Windows ending, stops the phone side.</summary>
+        internal static bool KeepRunning(CloseReason why, bool quitting)
+        {
+            return !quitting && why == CloseReason.UserClosing;
+        }
+
+        public void ShowWindow()
+        {
+            Show();
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            Activate();
+        }
+
+        public void Quit() { quitting = true; Close(); }
 
         public PhoneForm()
         {
@@ -64,7 +81,25 @@ namespace MilkSuitePhone
             tick.Tick += (s, e) => Refresh2();
             Load += (s, e) => { Restart(); reader.Start(); tick.Start(); };
             Shown += (s, e) => { ActiveControl = null; link.SelectionLength = 0; };
-            FormClosed += (s, e) => { tick.Stop(); reader.Stop(); if (server != null) server.Stop(); };
+            // In the tray: keeps sending to the phone with the window closed.
+            tray.Icon = Icon ?? SystemIcons.Application;
+            tray.ContextMenuStrip = new ContextMenuStrip();
+            tray.ContextMenuStrip.Items.Add("Show the QR code", null, (s, e) => ShowWindow());
+            tray.ContextMenuStrip.Items.Add("Quit MilkSuite Phone", null, (s, e) => Quit());
+            tray.DoubleClick += (s, e) => ShowWindow();
+            tray.Visible = true;
+            FormClosing += (s, e) =>
+            {
+                if (!KeepRunning(e.CloseReason, quitting)) return;
+                e.Cancel = true;
+                Hide();
+                if (!toldTray)
+                {
+                    toldTray = true;
+                    try { tray.ShowBalloonTip(4000, "MilkSuite Phone is still running", "Your phone keeps updating. Right-click the hearthstone by the clock to show the code or quit.", ToolTipIcon.Info); } catch { }
+                }
+            };
+            FormClosed += (s, e) => { tray.Visible = false; tray.Dispose(); tick.Stop(); reader.Stop(); if (server != null) server.Stop(); };
         }
 
         /// <summary>The item picture and name list, with its background lookup running (Wowhead unless told otherwise).</summary>

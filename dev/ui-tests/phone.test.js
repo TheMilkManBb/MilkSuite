@@ -19,17 +19,19 @@ function demoState(over) {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ ...devices['Pixel 7'] });
   const page = await ctx.newPage();
-  const errors = [], asked = [];
+  const errors = [], asked = [], sentCodes = [];
   page.on('pageerror', e => errors.push(e.message));
   let api = { state: demoState(), allowed: true, up: true, map: true };
   await page.route('http://phone.test/**', async route => {
     const u = new URL(route.request().url());
     asked.push(u.pathname);
+    if (u.pathname.startsWith('/api/')) sentCodes.push(route.request().headers()['x-milksuite-code']);
     if (!api.up) return route.abort();
     if (api.hang && u.pathname === '/api/state') { api.hang = false; return; }   // the phone slept mid-request: no answer, ever
     if (u.pathname === '/') return route.fulfill({ contentType: 'text/html', body: fs.readFileSync(path.join(__dirname, '../../phone/ui/phone.html')) });
     if (FILES[u.pathname]) return route.fulfill({ contentType: u.pathname.endsWith('.js') ? 'text/javascript' : u.pathname.endsWith('.css') ? 'text/css' : u.pathname.endsWith('.webm') ? 'video/webm' : 'video/mp4', body: fs.readFileSync(path.join(__dirname, FILES[u.pathname])) });
-    if (!api.allowed && u.pathname.startsWith('/api/')) return route.fulfill({ status: 403, body: 'Scan the code again' });
+    if (api.blocked && u.pathname.startsWith('/api/')) return route.fulfill({ status: 403, contentType: 'text/html', body: '<h1>Blocked by network security</h1>' });
+    if (!api.allowed && u.pathname.startsWith('/api/')) return route.fulfill({ status: 403, headers: { 'X-MilkSuite': 'code' }, body: 'Scan the code again' });
     if (u.pathname === '/api/state') return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ state: api.state, icons: { 4238: ['inv_misc_bag_10', 'Linen Bag'] }, wow: true }) });
     if (u.pathname === '/api/gold') return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ name: 'Milkman', now: 1767096000, dayStart: 1200000, points: [[1767000000, 1000000], [1767050000, 1100000], [1767090000, 1234556]] }) });
     if (u.pathname === '/api/map.jpg') return api.map ? route.fulfill({ contentType: 'image/jpeg', body: Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64') }) : route.fulfill({ status: 204 });
@@ -64,8 +66,8 @@ function demoState(over) {
   const mapBefore = asked.filter(p => p === '/api/map.jpg').length;
   check(mapBefore === 0, 'the minimap isn\'t fetched until its tab is open');
   await page.click('#tabs button[data-tab="map"]');
-  await page.waitForTimeout(2300);
-  check(asked.filter(p => p === '/api/map.jpg').length >= 2, 'Minimap: a fresh picture about once a second');
+  await page.waitForTimeout(3400);
+  check(asked.filter(p => p === '/api/map.jpg').length >= 2, 'Minimap: a fresh picture every second or two');
   check(await page.locator('#mapimg').isVisible(), 'and it shows');
   await page.click('#tabs button[data-tab="bags"]');
   const n = asked.filter(p => p === '/api/map.jpg').length;
@@ -77,13 +79,21 @@ function demoState(over) {
   check(await page.locator('#tabs button.on').textContent() === 'Bags', 'it remembers the last tab');
 
   api.state = demoState({ live: false });
-  await page.waitForTimeout(800);
-  check(/not live/i.test(await page.locator('#banner').textContent()) && await page.locator('#banner').isVisible(), 'WoW not live: says so');
-  api.up = false;
-  await page.waitForTimeout(2500);
-  check(/can.t reach/i.test(await page.locator('#banner').textContent()), 'PC program closed or Wi-Fi off: says it can\'t reach the PC');
-  api.up = true; api.state = demoState();
   await page.waitForTimeout(1500);
+  check(/not live/i.test(await page.locator('#banner').textContent()) && await page.locator('#banner').isVisible(), 'WoW not live: says so');
+  check(sentCodes.length > 0 && sentCodes.every(c => c === 'SECRET'), 'it sends the code with each ask too, in case the phone drops the cookie');
+  const before = asked.filter(p => p === '/api/state').length;
+  await page.waitForTimeout(3000);
+  const per3s = asked.filter(p => p === '/api/state').length - before;
+  check(per3s >= 2 && per3s <= 4, 'it asks about once a second, not more (' + per3s + ' in 3 s)');
+  api.up = false;
+  await page.waitForTimeout(4000);
+  check(/can.t reach/i.test(await page.locator('#banner').textContent()), 'PC program closed or Wi-Fi off: says it can\'t reach the PC');
+  const tries = asked.length;
+  await page.waitForTimeout(4000);
+  check(asked.length - tries <= 3, 'and asks less often while it can\'t (' + (asked.length - tries) + ' in 4 s)');
+  api.up = true; api.state = demoState();
+  await page.waitForTimeout(3500);
   check(await page.locator('#banner').isHidden(), 'and recovers by itself');
   // The phone's screen went off mid-request: that request never answers. The page mustn't wait on it forever.
   api.hang = true;
@@ -107,8 +117,16 @@ function demoState(over) {
   check(await v.evaluate(e => !e.paused), 'a tap starts it, so the screen stays on while the page is open');
   check(await v.evaluate(e => getComputedStyle(e).opacity === '0' || e.offsetWidth <= 1), 'and it can\'t be seen');
 
+  // A router or security app answering instead of the PC is not a new code.
+  api.blocked = true;
+  await page.waitForTimeout(4000);
+  const said = await page.locator('#banner').textContent();
+  check(!/scan/i.test(said) && /blocked/i.test(said) && /router|security/i.test(said), 'something on the network blocking it: says so, not "scan again": ' + said);
+  api.blocked = false;
+  await page.waitForTimeout(3500);
+  check(await page.locator('#banner').isHidden(), 'and recovers once it is allowed');
   api.allowed = false;
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(1500);
   check(/scan/i.test(await page.locator('#banner').textContent()), 'a new code on the PC: asks to scan again');
 
   const html = fs.readFileSync(path.join(__dirname, '../../phone/ui/phone.html'), 'utf8');

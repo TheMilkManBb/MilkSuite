@@ -7,8 +7,14 @@
   let last = null, goldAt = 0, mapUrl = null, misses = 0;
   const $ = id => document.getElementById(id);
 
-  // The private code stays in a cookie; take it out of the address bar.
+  // The private code stays in a cookie, and on this phone (sent with each ask, in case the phone drops the cookie);
+  // take it out of the address bar.
+  const given = new URLSearchParams(location.search).get('k');
+  if (given) { try { localStorage.setItem('milksuite-code', given); } catch (e) { } }
+  let code = given;
+  try { code = code || localStorage.getItem('milksuite-code'); } catch (e) { }
   if (location.search.includes('k=')) history.replaceState(null, '', location.pathname);
+  let nextAt = 0, blockedMisses = 0;
 
   function say(html) { const b = $('banner'); b.innerHTML = html; b.hidden = false; }
   function feed() {
@@ -33,8 +39,10 @@
     pending.add(ctl);
     const timer = setTimeout(() => ctl.abort(), 4000);
     try {
-      const r = await fetch(url, { cache: 'no-store', credentials: 'same-origin', signal: ctl.signal });
-      if (r.status === 403) throw Object.assign(new Error('code'), { code: true });
+      const r = await fetch(url, { cache: 'no-store', credentials: 'same-origin', signal: ctl.signal, headers: code ? { 'X-MilkSuite-Code': code } : {} });
+      // Only MilkSuite Phone's own refusal means the code changed; anything else answering is the network blocking it.
+      if (r.status === 403 && r.headers.get('X-MilkSuite') === 'code') throw Object.assign(new Error('code'), { code: true });
+      if (r.status === 403) throw Object.assign(new Error('blocked'), { blocked: true });
       if (!r.ok) throw new Error('http ' + r.status);
       return r.status === 204 ? null : as === 'blob' ? await r.blob() : await r.json();
     } finally { clearTimeout(timer); pending.delete(ctl); }
@@ -42,11 +50,11 @@
 
   let busy = false;
   async function tick() {
-    if (busy) return;
+    if (busy || Date.now() < nextAt) return;
     busy = true;
     try {
       last = await get('api/state');
-      misses = 0;
+      misses = 0; blockedMisses = 0; nextAt = 0;
       feed();
       if (tab === 'gold' && Date.now() - goldAt > 30000) {
         goldAt = Date.now();
@@ -55,7 +63,14 @@
       }
     } catch (e) {
       if (e.code) say('<b>Scan the QR code again</b> · the code on your PC changed. Open MilkSuite Phone on your PC and scan its code.');
-      else if (++misses >= 3) say('<b>Can\'t reach your PC</b> · is MilkSuite Phone open on it, and is this phone on the same Wi-Fi?');
+      else {
+        // Can't get through: ask less and less often (up to every 10 s), so it never looks like a flood.
+        misses++;
+        if (e.blocked) blockedMisses++;
+        if (misses >= 3) nextAt = Date.now() + Math.min(10000, 1000 * Math.pow(2, misses - 2));
+        if (blockedMisses >= 2) say('<b>Something blocked the phone</b> · your router or a security app on your network may be stopping it. In that app, allow this phone and your PC.');
+        else if (misses >= 3) say('<b>Can\'t reach your PC</b> · is MilkSuite Phone open on it, and is this phone on the same Wi-Fi?');
+      }
     } finally { busy = false; }
   }
 
@@ -75,13 +90,13 @@
   }
 
   choose(tab);
-  setInterval(tick, 500);
-  setInterval(mapTick, 1000);
+  setInterval(tick, 1000);
+  setInterval(mapTick, 1500);
   // Screen back on: drop whatever was waiting from before and catch up at once.
   function wake() {
     if (document.hidden) return;
     for (const c of pending) c.abort();
-    busy = false; mapBusy = false; goldAt = 0;
+    busy = false; mapBusy = false; goldAt = 0; nextAt = 0;
     tick(); mapTick(); stayAwake();
   }
   document.addEventListener('visibilitychange', wake);
