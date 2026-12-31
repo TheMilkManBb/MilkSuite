@@ -23,6 +23,9 @@ Versions before 1.4.0 were not kept.
 - **MilkSuite page button:** opens any MilkSuite part's page in WoW (GoldTrail, Journey, Finder, MilkTable
   and the rest), with that part's own icon; press it again to close the page. Pick the part in its settings.
   The part binds spare keys for these, Ctrl+Shift+F13 to F24 and Shift+F13 to F16, keys no keyboard has.
+- **Game key fills itself in:** pick a key that's bound in WoW and the button takes the name and icon of what's
+  on it (a spell, mount, item, macro or game action). Your bindings are kept when you log out or /reload, so do
+  that once after changing them. A name or icon you set yourself is never replaced.
 - **Friends and guild online** now count for real: the game reports 0 until something asks the server for the
   lists, so the part asks every half minute. Battle.net friends online count too.
 - Alt+F4, the Windows key and Windows' own shortcuts are refused everywhere, so no button can close WoW.

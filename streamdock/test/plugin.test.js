@@ -196,6 +196,21 @@ test('the MilkSuite Stream Dock plugin', async (t) => {
         assert.ok(await waitFor(() => !readWant(dir).some(l => l.includes('x y z'))), 'a removed button\'s picture is no longer asked for');
     });
 
+    await t.test('Game key: hands your WoW key bindings to its settings panel', async () => {
+        sd.send(appear('gamekey', 'GKB', 'Keypad', 144, 144, {}));
+        await sd.image('GKB');
+        fs.writeFileSync(path.join(dir, 'dock-binds.json'), JSON.stringify({ who: 'x', at: 1767100000, keys: { 'Shift+M': { label: 'Swift Brown Horse', icon: 'ability_mount_ridinghorse' } } }));
+        sd.send({ event: 'sendToPlugin', action: P + 'gamekey', context: 'GKB', payload: { want: 'binds' } });
+        const m = await sd.next(m => m.event === 'sendToPropertyInspector' && m.context === 'GKB');
+        assert.strictEqual(m.action, P + 'gamekey');
+        assert.strictEqual(m.payload.binds['Shift+M'].label, 'Swift Brown Horse');
+        fs.rmSync(path.join(dir, 'dock-binds.json'));
+        sd.send({ event: 'propertyInspectorDidAppear', action: P + 'gamekey', context: 'GKB', payload: {} });
+        const m2 = await sd.next(m => m.event === 'sendToPropertyInspector' && m.context === 'GKB');
+        assert.strictEqual(m2.payload.binds, null, 'none kept yet: says so');
+        sd.send({ event: 'willDisappear', action: P + 'gamekey', context: 'GKB', payload: { settings: {} } });
+    });
+
     await t.test('MilkSuite page: opens a part\'s page in the game, with its name and icon', async () => {
         sd.send(appear('page', 'PG', 'Keypad', 144, 144, { part: 'gold' }));
         assert.match(await sd.image('PG'), /GoldTrail/, 'a plain picture until the app draws it');

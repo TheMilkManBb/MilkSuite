@@ -13,6 +13,7 @@ const DATA = path.join(DIR, 'dock.json');
 const REQUEST = path.join(DIR, 'dock-request.txt');
 const IMG = path.join(DIR, 'dock-img');
 const WANT = path.join(DIR, 'dock-want.txt');
+const BINDS = path.join(DIR, 'dock-binds.json');   // your WoW key bindings, kept by the game at logout or /reload
 const STALE_MS = 10000;
 const PER_HOUR_AFTER = 120;   // seconds of play before per-hour figures mean much
 
@@ -232,6 +233,13 @@ sd = connect(m => {
             break;
         }
         case 'willDisappear': buttons.delete(ctx); writeWants(); break;
+        case 'propertyInspectorDidAppear': case 'sendToPlugin': {
+            if (kind !== 'gamekey') return;
+            let b = null;
+            try { const d = JSON.parse(fs.readFileSync(BINDS, 'utf8')); b = d && d.keys ? { binds: d.keys, at: d.at || 0 } : null; } catch { b = null; }
+            sd.toPanel(m.action, ctx, b || { binds: null });
+            break;
+        }
         case 'keyUp': case 'dialUp': case 'touchTap': press(ctx); break;
     }
 });

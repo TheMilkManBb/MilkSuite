@@ -257,5 +257,42 @@ LEVEL, XP, XPMAX = 60, 0, 494000
 Tick(1.1)
 r = Now()
 check(r.level == 60 and r.max == 0 and r.xp == 0, "at max level: no XP to go")
+-- Your own key bindings, kept at logout or /reload, so a Game key button can fill in its name and icon.
+local BINDINGS = {
+    { "ACTIONBUTTON3", "3" },                 -- a spell on the main bar (the button's own slot: page 2 here)
+    { "MULTIACTIONBAR1BUTTON2", "SHIFT-M" },  -- a mount
+    { "MULTIACTIONBAR2BUTTON1", "CTRL-E" },   -- an item
+    { "MULTIACTIONBAR4BUTTON5", "F", "ALT-F" },-- a macro, on two keys
+    { "TOGGLEWORLDMAP", "M" },                -- a game action
+    { "JUMP", "SPACE" },                      -- a game action with no icon of ours
+    { "MULTIACTIONBAR3BUTTON9" },             -- no key: left out
+    { "ACTIONBUTTON4", "4" },                 -- an empty slot: just the action's name
+}
+function GetNumBindings() return #BINDINGS end
+function GetBinding(i) local b = BINDINGS[i]; return b[1], "BINDING_HEADER_X", b[2], b[3] end
+function GetBindingKey(cmd) for _, b in ipairs(BINDINGS) do if b[1] == cmd then return b[2], b[3] end end end
+BINDING_NAME_TOGGLEWORLDMAP, BINDING_NAME_JUMP, BINDING_NAME_ACTIONBUTTON4 = "Toggle World Map", "Jump", "Action Button 4"
+ActionButton3 = { action = 15 }
+local ACTIONS = { [15] = { "spell", 133 }, [62] = { "summonmount", 7 }, [49] = { "item", 6948 }, [41] = { "macro", 2 } }
+function GetActionInfo(slot) local a = ACTIONS[slot]; if a then return a[1], a[2] end end
+function GetActionTexture(slot) if slot == 15 then return "Interface\\Icons\\Spell_Fire_FlameBolt" elseif ACTIONS[slot] then return 135000 + slot end end
+function GetSpellInfo(id) if id == 133 then return "Fireball" end end
+function GetItemInfo(id) if id == 6948 then return "Hearthstone" end end
+function GetActionText(slot) if slot == 41 then return "Pull" end end
+C_MountJournal = { GetMountInfoByID = function(id) if id == 7 then return "Swift Brown Horse", 458, 132261 end end }
+Fire("PLAYER_LOGOUT")
+local B = MilkSuite_DockDB.binds
+check(type(B) == "table" and type(B.keys) == "table" and B.who and B.at, "the key bindings are kept at logout")
+local k = B and B.keys or {}
+check(k["3"] and k["3"].n == "Fireball" and k["3"].i == "spell_fire_flamebolt" and k["3"].s == 133, "a spell: its name, icon and spell, from the button's real slot")
+check(k["SHIFT-M"] and k["SHIFT-M"].n == "Swift Brown Horse" and k["SHIFT-M"].s == 458, "a mount: its name and spell")
+check(k["CTRL-E"] and k["CTRL-E"].n == "Hearthstone" and k["CTRL-E"].t == 6948, "an item: its name and item")
+check(k["F"] and k["F"].n == "Pull" and k["ALT-F"] and k["ALT-F"].n == "Pull", "a macro, on both its keys")
+check(k["M"] and k["M"].n == "Toggle World Map" and k["M"].i == "inv_misc_map_01", "a game action: its name and a fitting icon")
+check(k["SPACE"] and k["SPACE"].n == "Jump" and k["SPACE"].i == nil, "no icon of ours: just the name")
+check(k["4"] and k["4"].n == "Action Button 4", "an empty slot: the action's name")
+local n = 0; for _ in pairs(k) do n = n + 1 end
+check(n == 8, "only keys that are bound: " .. n)
+
 out(fails == 0 and "ALL GOOD" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)

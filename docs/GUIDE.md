@@ -235,7 +235,8 @@ option shows what it does. Some quick starts:
   F6, which the part binds while it's on (only out of combat); leave those free in WoW. A
   **MilkSuite page** button opens the part you pick (GoldTrail, Journey, Finder, MilkTable...)
   with its own icon, and closes it on the next press. A
-  **Game key** button presses any key you've bound in WoW, with a name and game icon you
+  **Game key** button presses any key you've bound in WoW (pick a bound key and its name and
+  icon fill in, from your bindings as of your last logout or /reload), with a name and game icon you
   pick. Key buttons press only while WoW is the window in front, and never Alt+F4 or the
   Windows key. Per-hour figures start after two minutes of play and carry
   over a /reload. Mini Screen doesn't have to be on. To remove it, delete it in VSD Craft (or

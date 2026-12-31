@@ -223,6 +223,29 @@ namespace MilkSuiteLog
             Check(bundled != null && bundled.Length > 1000, "the Stream Dock plugin is inside the app");
             if (sampleOut != null) DockLink.Write(sampleOut, DockLink.Info(st, 1200000, true, DateTime.UtcNow));
 
+            // Your WoW key bindings, kept by the game at logout, for the Game key button's name and icon.
+            string lua = "MilkSuite_DockDB = {\n[\"on\"] = true,\n[\"binds\"] = {\n[\"who\"] = \"Someone\",\n[\"at\"] = 1767100000,\n[\"keys\"] = {\n"
+                + "[\"SHIFT-M\"] = { [\"n\"] = \"Swift Brown Horse\", [\"s\"] = 458, },\n"
+                + "[\"3\"] = { [\"n\"] = \"Fireball\", [\"i\"] = \"spell_fire_flamebolt\", [\"s\"] = 133, },\n"
+                + "[\"CTRL-E\"] = { [\"n\"] = \"Hearthstone\", [\"t\"] = 6948, },\n"
+                + "[\"F\"] = { [\"n\"] = \"Pull\", },\n"
+                + "[\"ALT-F4\"] = { [\"n\"] = \"Oops\", },\n"
+                + "[\"BUTTON3\"] = { [\"n\"] = \"Mouse\", },\n"
+                + "[\"M\"] = { [\"n\"] = \"Toggle World Map\", [\"i\"] = \"../../evil\", },\n"
+                + "},\n},\n}\n";
+            var asked = new List<string>();
+            var binds = DockBinds.Read(lua, id => { asked.Add("s" + id); return id == 458 ? "ability_mount_ridinghorse" : null; },
+                id => { asked.Add("t" + id); return id == 6948 ? "inv_misc_rune_01" : null; });
+            var bk = binds == null ? null : (Dictionary<string, object>)binds["keys"];
+            Func<string, string, string> bf = (combo, field) => bk != null && bk.ContainsKey(combo) ? ((Dictionary<string, object>)bk[combo])[field] as string : null;
+            Check(bk != null && bf("Shift+M", "label") == "Swift Brown Horse" && bf("Shift+M", "icon") == "ability_mount_ridinghorse", "bindings: a mount, its icon found from its spell");
+            Check(bf("3", "icon") == "spell_fire_flamebolt" && !asked.Contains("s133"), "an icon the game named is used as it is");
+            Check(bf("Ctrl+E", "label") == "Hearthstone" && bf("Ctrl+E", "icon") == "inv_misc_rune_01", "an item's icon from the item");
+            Check(bf("F", "label") == "Pull" && bf("F", "icon") == null, "a macro: its name, no icon");
+            Check(!bk.ContainsKey("Alt+F4") && bk.Count == 5, "keys MilkSuite can't press are left out: " + string.Join(", ", bk.Keys));
+            Check(bf("M", "icon") == null && bf("M", "label") == "Toggle World Map", "an odd icon name is dropped");
+            Check(DockBinds.Read("junk {{", null, null) == null && DockBinds.Read("MilkSuite_DockDB = { }", null, null) == null, "no bindings kept yet: nothing");
+
             Console.WriteLine(fails == 0 ? "ALL GOOD" : fails + " FAILED");
             return fails == 0 ? 0 : 1;
         }

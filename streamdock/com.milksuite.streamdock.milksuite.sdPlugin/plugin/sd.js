@@ -23,6 +23,7 @@ function connect(onEvent) {
     const send = m => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
     return {
         setImage: (context, image) => send({ event: 'setImage', context, payload: { target: 0, image } }),
+        toPanel: (action, context, payload) => send({ event: 'sendToPropertyInspector', action, context, payload }),
     };
 }
 

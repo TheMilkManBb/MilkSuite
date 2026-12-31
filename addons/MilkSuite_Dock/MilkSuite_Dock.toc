@@ -13,5 +13,6 @@
 Strip.lua
 Info.lua
 Keys.lua
+Binds.lua
 Draw.lua
 Suite.lua

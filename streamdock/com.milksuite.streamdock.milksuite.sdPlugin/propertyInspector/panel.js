@@ -5,6 +5,7 @@
     const K = window.MilkKeys;
     const OWN = { hearth: 1, character: 2, interact: 3, map: 4, allbags: 5, screenshot: 6 };
     let ws = null, uuid = '', kind = '', settings = {};
+    let binds = null;   // your WoW key bindings, from the plugin: { "Shift+M": { label, icon } }
     const $ = id => document.getElementById(id);
 
     function save() { if (ws) ws.send(JSON.stringify({ event: 'setSettings', context: uuid, payload: settings })); }
@@ -24,7 +25,9 @@
         settings.key = raw ? r.combo : '';
         $('record').value = settings.key;
         $('typed').value = '';
+        const filled = fill(settings.key);
         save(); explain();
+        if (filled) note($('note').textContent + ' Name and icon filled in from your WoW key bindings: ' + filled + '.', false);
     }
 
     function showPart() {
@@ -32,6 +35,23 @@
         $('part').value = p.part;
         note('Opens ' + p.title + (p.part === 'general' ? '\'s main page' : '\'s page') + ' in WoW (only while WoW is the window in front), by pressing ' + p.combo +
             ', a spare key the Stream Dock part sets up in WoW. The Stream Dock part must be on (/milk dock).', false);
+    }
+
+    // A Game key: a key that's bound in WoW fills in the name and icon of what's on it, unless you set them yourself.
+    function fill(combo) {
+        if (kind !== 'gamekey' || !binds || !combo || !binds[combo]) return null;
+        const b = binds[combo];
+        let what = null;
+        if (b.label && (!settings.label || settings.autoLabel)) { settings.label = K.cleanLabel(b.label); settings.autoLabel = true; what = b.label; }
+        if (b.icon && K.iconOk(b.icon) && (!settings.icon || settings.icon === 'inv_misc_questionmark' || settings.autoIcon)) { settings.icon = b.icon; settings.autoIcon = true; what = what || b.label || b.icon; }
+        if (what) show();
+        return what;
+    }
+    function showBinds() {
+        const p = $('binds');
+        if (!p) return;
+        p.textContent = binds ? 'Pick a key that\'s bound in WoW and its name and icon fill in (your bindings as of your last logout or /reload).'
+            : 'Tip: with the Stream Dock part on, log out or /reload once, and keys bound in WoW will fill in their name and icon here.';
     }
 
     function show() {
@@ -64,14 +84,14 @@
         $('typed').addEventListener('change', () => setKey($('typed').value.trim()));
         $('clear').addEventListener('click', () => setKey(''));
         if ($('label')) {
-            $('label').addEventListener('input', () => { settings.label = K.cleanLabel($('label').value); save(); });
+            $('label').addEventListener('input', () => { settings.label = K.cleanLabel($('label').value); delete settings.autoLabel; save(); });
             const sel = $('icon');
             for (const [name, title] of K.ICONS) { const o = document.createElement('option'); o.value = name; o.textContent = title; sel.appendChild(o); }
             const other = document.createElement('option'); other.value = ''; other.textContent = 'Another icon (type its name below)'; sel.appendChild(other);
-            sel.addEventListener('change', () => { if (sel.value) { settings.icon = sel.value; $('iconName').value = ''; save(); } });
+            sel.addEventListener('change', () => { if (sel.value) { settings.icon = sel.value; delete settings.autoIcon; $('iconName').value = ''; save(); } });
             $('iconName').addEventListener('change', () => {
                 const v = $('iconName').value.trim().toLowerCase();
-                if (K.iconOk(v)) { settings.icon = v; $('icon').value = ''; save(); }
+                if (K.iconOk(v)) { settings.icon = v; delete settings.autoIcon; $('icon').value = ''; save(); }
             });
         }
     }
@@ -83,10 +103,14 @@
         kind = String(info.action || '').split('.').pop();
         settings = Object.assign({}, (info.payload && info.payload.settings) || {});
         ws = new WebSocket('ws://127.0.0.1:' + port);
-        ws.onopen = () => ws.send(JSON.stringify({ event: registerEvent, uuid }));
+        ws.onopen = () => {
+            ws.send(JSON.stringify({ event: registerEvent, uuid }));
+            if (kind === 'gamekey') ws.send(JSON.stringify({ event: 'sendToPlugin', action: info.action, context: uuid, payload: { want: 'binds' } }));
+        };
         ws.onmessage = e => {
             let m; try { m = JSON.parse(e.data); } catch { return; }
             if (m.event === 'didReceiveSettings' && m.payload) { settings = Object.assign({}, m.payload.settings || {}); show(); }
+            if (m.event === 'sendToPropertyInspector' && m.payload) { binds = m.payload.binds || null; showBinds(); }
         };
         show();
     };
