@@ -183,6 +183,28 @@ namespace MilkSuiteLog
                         Check(bmp.Width == 144 && bmp.Height == 144, "icon buttons are 144 x 144 pictures");
                     Check(!lit.SequenceEqual(dim), "a waiting button looks dimmed");
                     Check(none2 != null && none2.Length > 100, "without its game icon a button still has a picture");
+                    var shines = Enumerable.Range(1, DockIcons.Frames).Select(i => DockIcons.Draw(icon, "Hearthstone", "Goldshire", true, i, false)).ToList();
+                    var pressed = DockIcons.Draw(icon, "Hearthstone", "Goldshire", true, 0, true);
+                    Check(shines.All(f => !f.SequenceEqual(lit)) && shines.Select(f => Convert.ToBase64String(f)).Distinct().Count() == DockIcons.Frames,
+                        "a shine sweeps across the icon: " + DockIcons.Frames + " different frames");
+                    Check(!pressed.SequenceEqual(lit), "a pressed look");
+                }
+                // The frames are written beside each picture, and kept for Game key pictures still in use.
+                {
+                    string root2 = Path.Combine(Path.GetTempPath(), "msdock-frames-" + Guid.NewGuid().ToString("N"));
+                    Directory.CreateDirectory(root2);
+                    try
+                    {
+                        File.WriteAllText(Path.Combine(root2, "dock-want.txt"), "inv_misc_rune_01|Blood Fury|Q\n");
+                        DockIcons.WriteAll(root2, st, true);
+                        string imgs = Path.Combine(root2, "dock-img");
+                        Check(File.Exists(Path.Combine(imgs, "hearth~1.png")) && File.Exists(Path.Combine(imgs, "hearth~" + DockIcons.Frames + ".png")) && File.Exists(Path.Combine(imgs, "hearth~p.png")),
+                            "each icon button gets its shine frames and pressed look");
+                        int game = Directory.GetFiles(imgs, "g-*").Length;
+                        DockIcons.WriteAll(root2, st, true);
+                        Check(game == DockIcons.Frames + 2 && Directory.GetFiles(imgs, "g-*").Length == game, "a Game key's frames are kept while it's in use: " + game);
+                    }
+                    finally { try { Directory.Delete(root2, true); } catch { } }
                 }
                 // DOCK_PNG_DIR=<folder>: also save a few, to look at.
                 string look = Environment.GetEnvironmentVariable("DOCK_PNG_DIR");
@@ -193,6 +215,8 @@ namespace MilkSuiteLog
                         File.WriteAllBytes(Path.Combine(look, "hearth.png"), DockIcons.Draw(icon, "Hearthstone", "Goldshire", true));
                         File.WriteAllBytes(Path.Combine(look, "hearth-wait.png"), DockIcons.Draw(icon, "Hearthstone", "14m", false));
                         File.WriteAllBytes(Path.Combine(look, "mail-none.png"), DockIcons.Draw(null, "Mail", "No mail", false));
+                        File.WriteAllBytes(Path.Combine(look, "hearth-shine.png"), DockIcons.Draw(icon, "Hearthstone", "Goldshire", true, 3, false));
+                        File.WriteAllBytes(Path.Combine(look, "hearth-pressed.png"), DockIcons.Draw(icon, "Hearthstone", "Goldshire", true, 0, true));
                     }
                 Check(DockIcons.Url("inv_misc_rune_01") == "https://wow.zamimg.com/images/wow/icons/large/inv_misc_rune_01.jpg", "game icons come from the same place as the mini screen's");
                 Check(DockIcons.Url("../x") == null, "an odd icon name is refused");

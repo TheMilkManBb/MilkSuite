@@ -381,6 +381,21 @@ test('animated buttons', async (t) => {
         assert.ok((await collect(sd, 'XT', 900)).some(s => /earning/.test(s)), 'too early: earning...');
         assert.ok(!(await collect(sd, 'XT', 300)).some(s => /NaN|Infinity/.test(s)));
     });
+    await t.test('icon buttons: a shine sweeps across now and then, and a flash when pressed', async () => {
+        const img = path.join(dir, 'dock-img');
+        fs.mkdirSync(img, { recursive: true });
+        const frame = tag => Buffer.concat([PNG, Buffer.from(tag)]);
+        const url = tag => 'data:image/png;base64,' + frame(tag).toString('base64');
+        fs.writeFileSync(path.join(img, 'hearth.png'), frame('base'));
+        for (const t of ['1', '2', '3', '4', '5', 'p']) fs.writeFileSync(path.join(img, 'hearth~' + t + '.png'), frame(t));
+        sd.send(appear('hearth', 'H'));
+        const seen = await collect(sd, 'H', 1500);
+        assert.ok(seen.includes(url('3')) && seen.includes(url('base')), 'the shine frames play, then the picture comes back');
+        sd.got.splice(0, sd.got.length);
+        sd.send(keyUp('hearth', 'H'));
+        assert.ok((await collect(sd, 'H', 400)).includes(url('p')), 'pressing it flashes');
+        sd.send({ event: 'willDisappear', action: P + 'hearth', context: 'H', payload: { settings: {} } });
+    });
     await t.test('a removed button stops animating', async () => {
         sd.send({ event: 'willDisappear', action: P + 'bags', context: 'B', payload: { settings: {} } });
         await new Promise(r => setTimeout(r, 100));

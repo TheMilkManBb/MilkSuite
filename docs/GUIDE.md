@@ -238,6 +238,9 @@ option shows what it does. Some quick starts:
   Craft and press your key in its **Key in WoW** box (or type it as WoW's Key Bindings show
   it, such as `SHIFT-C`). Left empty, a button presses MilkSuite's own key, Ctrl+Shift+F1 to
   F6, which the part binds while it's on (only out of combat); leave those free in WoW. A
+  **XP to level** button shows the XP left and about how long it'll take at this session's rate. Buttons
+  move a little every few seconds and animate when something happens (new mail opens the envelope, a
+  ding, gold coming in, nearly full bags). The
   **MilkSuite parts** group in VSD Craft has a button for each part (GoldTrail, Journey, Finder,
   MilkTable...) with its own icon: it opens that part's page, and closes it on the next press. A
   **Game key** button presses any key you've bound in WoW (pick a bound key and its name and

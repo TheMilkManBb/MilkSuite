@@ -15,6 +15,14 @@ Versions before 1.4.0 were not kept.
   clicking a row searches for it on Buy. 2.5.9 only had the tab for the older auction house.
 - **Consumables list:** the buttons fit their words (Ranged AP, Spell dmg, Enhance, Bandage no longer overlap),
   and rows fill in what an item gives as soon as the game has loaded it.
+- **Stream Dock: animated buttons.** Every button now moves a little every few seconds (a shine sweeping
+  across, the envelope bobbing), staggered so they don't all go at once, and plays a short animation when
+  something happens: new mail opens the envelope and a letter pops out and back in (again every 15 s while
+  the mail waits), gold going up floats the amount up, bags shake at 5 free slots or fewer, durability under
+  25% pulses red, a ding flashes "Level up!", and an icon button flashes when you press it. The mail button
+  is a drawn envelope now and always in colour.
+- **Stream Dock: XP to level** button: your level, the XP left, and about how long it'll take at this
+  session's XP per hour (after two minutes of play).
 - **Stream Dock: MilkSuite parts.** MilkSuite's pages are now a group of their own in VSD Craft,
   **MilkSuite parts**, with one button per part (GoldTrail, Journey, Finder, Consumables...) and nothing to
   set, apart from the in-game buttons (gold, XP per hour and the rest). Install the plugin from the app again

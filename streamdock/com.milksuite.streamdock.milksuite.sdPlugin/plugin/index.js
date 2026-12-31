@@ -125,14 +125,14 @@ const duration = s => { s = Math.max(0, Math.round(s)); const hh = Math.floor(s 
 
 // The mail button: a drawn envelope, always in colour. open (0..1) lifts the flap and pushes the letter up.
 function envelope(w, h, mail, open) {
-    const x = w * 0.2, y = h * 0.34, ew = w * 0.6, eh = h * 0.38;
+    const x = w * 0.2, y = h * 0.4, ew = w * 0.6, eh = h * 0.36;
     const flapUp = Math.min(1, open * 2), rise = Math.max(0, Math.min(1, open * 2 - 0.4));
     const tip = y + eh * 0.55 * (1 - 2 * flapUp);
     let body = text(w / 2, h * 0.19, fit(w, h, 8, 0.14), mail ? GOLD : DIM, 'Mail', false);
     body += `<g id="envelope">`;
     body += `<path d="M${x} ${y} L${x + ew / 2} ${tip} L${x + ew} ${y} Z" fill="${mail ? '#e0b860' : '#c9a55a'}" stroke="#8a6a2a" stroke-width="2"/>`;
-    if (rise > 0) body += `<rect id="letter" x="${x + ew * 0.12}" y="${y + eh * 0.15 - eh * 0.75 * rise}" width="${ew * 0.76}" height="${eh * 0.8}" fill="#fff8e6" stroke="#b8a888" stroke-width="1.5"/>` +
-        `<line x1="${x + ew * 0.22}" y1="${y + eh * 0.32 - eh * 0.75 * rise}" x2="${x + ew * 0.78}" y2="${y + eh * 0.32 - eh * 0.75 * rise}" stroke="#b8a888" stroke-width="2"/>`;
+    if (rise > 0) body += `<rect id="letter" x="${x + ew * 0.12}" y="${y + eh * 0.15 - eh * 0.5 * rise}" width="${ew * 0.76}" height="${eh * 0.8}" fill="#fff8e6" stroke="#b8a888" stroke-width="1.5"/>` +
+        `<line x1="${x + ew * 0.22}" y1="${y + eh * 0.32 - eh * 0.5 * rise}" x2="${x + ew * 0.78}" y2="${y + eh * 0.32 - eh * 0.5 * rise}" stroke="#b8a888" stroke-width="2"/>`;
     body += `<rect x="${x}" y="${y}" width="${ew}" height="${eh}" fill="${mail ? '#f0d080' : '#d8b870'}" stroke="#8a6a2a" stroke-width="2"/>`;
     body += `<path d="M${x} ${y + eh} L${x + ew / 2} ${y + eh * 0.45} L${x + ew} ${y + eh}" fill="none" stroke="#8a6a2a" stroke-width="2"/>`;
     if (flapUp === 0) body += `<path d="M${x} ${y} L${x + ew / 2} ${y + eh * 0.55} L${x + ew} ${y}" fill="${mail ? '#e0b860' : '#c9a55a'}" stroke="#8a6a2a" stroke-width="2"/>`;
@@ -154,6 +154,19 @@ function picture(kind) {
         pictures.set(kind, { mtime: st.mtimeMs, url });
         return url;
     } catch { return had ? had.url : null; }
+}
+
+// The picture file the app draws for an icon button (frames sit beside it as name~1..name~5 and name~p).
+function picName(b) {
+    if (b.kind === 'page') return 'g-' + K.hash(pageLine(b));
+    if (b.kind === 'gamekey') return 'g-' + K.hash(gameLine(b));
+    return ownKey(b).combo ? b.kind + '-own' : b.kind;
+}
+const SHINE = 5;
+// Frames of an icon button's picture, if the app has drawn them all.
+function picFrames(b, tags) {
+    const name = picName(b), list = tags.map(t => picture(name + '~' + t));
+    return list.every(Boolean) ? list : null;
 }
 
 function draw(b) {
@@ -248,6 +261,10 @@ function idleOf(b) {
     if (kind === 'bags' && data.free <= 5) return shake();
     if (kind === 'durability' && data.durability !== null && data.durability !== undefined && data.durability < 25) return pulse();
     if (CARDS.has(kind)) return { n: 8, fx: i => ({ over: shine(w, h, i / 7) }) };
+    if (PICTURED.has(kind) && !ownKey(b).why) {
+        const list = picFrames(b, Array.from({ length: SHINE }, (_, i) => String(i + 1)));
+        return list ? { n: list.length, img: i => list[i] } : null;
+    }
     return null;
 }
 const shake = () => { const X = [5, -5, 4, -4, 3, -3, 1, 0]; return { n: X.length, fx: i => ({ dx: X[i] }) }; };
@@ -255,8 +272,8 @@ const pulse = () => ({ n: 8, fx: i => ({ big: i % 2 ? '#ffd0c8' : DOWN }) });
 function floatUp(b, label, color) {
     const { w, h } = b;
     return { n: 9, fx: i => {
-        const t = i / 8, y = h * (0.66 - 0.36 * t);
-        return { over: `<text x="${w / 2}" y="${y}" font-family="Arial" font-size="${fit(w, h, label.length, 0.2)}" font-weight="bold" fill="${color}" opacity="${(1 - t * 0.7).toFixed(2)}" text-anchor="middle" stroke="#14110d" stroke-width="3" paint-order="stroke">${esc(label)}</text>` };
+        const t = i / 8, y = h * (0.4 - 0.22 * t);
+        return { over: `<rect x="0" y="0" width="${w}" height="${h * 0.3}" fill="#14110d"/><text x="${w / 2}" y="${y}" font-family="Arial" font-size="${fit(w, h, label.length, 0.16)}" font-weight="bold" fill="${color}" opacity="${(1 - t * 0.7).toFixed(2)}" text-anchor="middle" stroke="#14110d" stroke-width="3" paint-order="stroke">${esc(label)}</text>` };
     } };
 }
 function ding(b) {
@@ -270,7 +287,7 @@ function eventOf(b, now) {
     const was = b.seen, kind = b.kind;
     b.seen = { copper: data.copper, level: data.level, mail: !!data.mail };
     if (!was) { if (kind === 'mail' && data.mail) { b.mailAt = now; return mailOpen(); } return null; }
-    if (kind === 'gold' && data.copper > was.copper && was.copper >= 0) return floatUp(b, money(data.copper - was.copper, true), UP);
+    if (kind === 'gold' && data.copper > was.copper && was.copper >= 0) return floatUp(b, money(data.copper - was.copper, true).replace(/ 0[sc]$/, ''), UP);
     if ((kind === 'xp' || kind === 'xptime') && data.level > was.level) return ding(b);
     if (kind === 'mail' && data.mail && (!was.mail || now - (b.mailAt || 0) >= MAIL_AGAIN_MS)) { b.mailAt = now; return mailOpen(); }
     return null;
@@ -291,7 +308,7 @@ function animTick() {
         const a = b.anim;
         if (a.i >= a.n) { b.anim = null; render(ctx, true); continue; }
         let img;
-        try { FX = a.fx(a.i); img = draw(b); } catch { img = null; } finally { FX = null; }
+        try { if (a.img) img = a.img(a.i); else { FX = a.fx(a.i); img = draw(b); } } catch { img = null; } finally { FX = null; }
         a.i++;
         if (img) { b.last = img; sd.setImage(ctx, img); }
     }
@@ -305,7 +322,15 @@ function request(what) {
         fs.renameSync(tmp, REQUEST);
     } catch { /* the app's folder isn't there: nothing to tell */ }
 }
+// A quick flash on an icon button, so you know the press went through.
+function flash(context) {
+    const b = buttons.get(context);
+    if (!b || !PICTURED.has(b.kind)) return;
+    const list = picFrames(b, ['p']);
+    if (list) b.anim = { n: 2, img: () => list[0], i: 0 };
+}
 function press(context) {
+    flash(context);
     const b = buttons.get(context);
     if (b && b.kind === 'page') { request('press ' + K.part(b.settings && b.settings.part).combo); return; }
     if (!b || !(KEYS[b.kind] || b.kind === 'gamekey')) return;

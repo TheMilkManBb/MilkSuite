@@ -66,7 +66,19 @@ namespace MilkSuiteLog
         }
 
         /// <summary>A 144 x 144 PNG: the icon (or a plain square), dimmed when not ready, with a label and a line.</summary>
+        /// <summary>How many frames the shine takes to sweep across an icon (written as name~1.png .. name~N.png).</summary>
+        public const int Frames = 5;
+
+        /// <summary>The same picture with a shine part way across its icon (shine 1..Frames), or pressed (name~p.png).</summary>
+        public static byte[] Draw(Image icon, string label, string sub, bool lit, int shine, bool pressed)
+        {
+            return DrawFrame(icon, label, sub, lit, shine, pressed);
+        }
         public static byte[] Draw(Image icon, string label, string sub, bool lit)
+        {
+            return DrawFrame(icon, label, sub, lit, 0, false);
+        }
+        static byte[] DrawFrame(Image icon, string label, string sub, bool lit, int shine, bool pressed)
         {
             using (var bmp = new Bitmap(144, 144, PixelFormat.Format32bppArgb))
             {
@@ -89,7 +101,17 @@ namespace MilkSuiteLog
                         }
                     }
                     else using (var b = new SolidBrush(lit ? Color.FromArgb(70, 60, 40) : Color.FromArgb(40, 36, 30))) g.FillRectangle(b, box);
-                    using (var pen = new Pen(lit ? Color.FromArgb(255, 209, 0) : Color.FromArgb(90, 80, 64), 3)) g.DrawRectangle(pen, box);
+                    if (shine > 0)
+                    {
+                        var state = g.Save();
+                        g.SetClip(box);
+                        float x = box.X - 50 + shine * (box.Width + 70f) / (Frames + 1);
+                        using (var b = new SolidBrush(Color.FromArgb(lit ? 95 : 45, 255, 255, 240)))
+                            g.FillPolygon(b, new[] { new PointF(x, box.Bottom), new PointF(x + 22, box.Bottom), new PointF(x + 52, box.Top), new PointF(x + 30, box.Top) });
+                        g.Restore(state);
+                    }
+                    if (pressed) using (var b = new SolidBrush(Color.FromArgb(80, 255, 255, 255))) g.FillRectangle(b, box);
+                    using (var pen = new Pen(pressed ? Color.White : lit ? Color.FromArgb(255, 209, 0) : Color.FromArgb(90, 80, 64), pressed ? 6 : 3)) g.DrawRectangle(pen, box);
                     var center = new StringFormat { Alignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
                     using (var f1 = new Font("Arial", 15, FontStyle.Bold, GraphicsUnit.Pixel))
                     using (var f2 = new Font("Arial", 14, FontStyle.Regular, GraphicsUnit.Pixel))
@@ -186,10 +208,16 @@ namespace MilkSuiteLog
                 var img = Load(icons, kv.Value.Icon);
                 try
                 {
-                    var png = Draw(img, kv.Value.Label, kv.Value.Sub, kv.Value.Lit);
-                    string file = Path.Combine(imgs, kv.Key + ".png"), tmp = file + ".tmp";
-                    File.WriteAllBytes(tmp, png);
-                    if (File.Exists(file)) File.Replace(tmp, file, null); else File.Move(tmp, file);
+                    Action<string, byte[]> put = (name, png) =>
+                    {
+                        string file = Path.Combine(imgs, name + ".png"), tmp = file + ".tmp";
+                        File.WriteAllBytes(tmp, png);
+                        if (File.Exists(file)) File.Replace(tmp, file, null); else File.Move(tmp, file);
+                    };
+                    // The shine and pressed frames first, so the plugin never plays frames of an older picture.
+                    for (int i = 1; i <= Frames; i++) put(kv.Key + "~" + i, Draw(img, kv.Value.Label, kv.Value.Sub, kv.Value.Lit, i, false));
+                    put(kv.Key + "~p", Draw(img, kv.Value.Label, kv.Value.Sub, kv.Value.Lit, 0, true));
+                    put(kv.Key, Draw(img, kv.Value.Label, kv.Value.Sub, kv.Value.Lit));
                     lock (written) written[kv.Key] = sig;
                 }
                 catch { }
@@ -199,7 +227,10 @@ namespace MilkSuiteLog
             try
             {
                 foreach (var file in Directory.GetFiles(imgs, "g-*.png"))
-                    if (!faces.ContainsKey(Path.GetFileNameWithoutExtension(file))) { File.Delete(file); lock (written) written.Remove(Path.GetFileNameWithoutExtension(file)); }
+                {
+                    string name = Path.GetFileNameWithoutExtension(file), owner = name.Split('~')[0];
+                    if (!faces.ContainsKey(owner)) { File.Delete(file); lock (written) written.Remove(owner); }
+                }
             }
             catch { }
         }
