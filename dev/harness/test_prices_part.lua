@@ -12,6 +12,8 @@ function GetRealmName() return "Forever" end
 function UnitFactionGroup() return "Horde", "Horde" end
 
 local Suite = LoadAddon()
+TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) TooltipDataProcessor_HOOKED = fn end }
+Enum = Enum or {}; Enum.TooltipDataType = { Item = 0 }
 Fire("PLAYER_LOGIN"); RunTimers(); Fire("PLAYER_ENTERING_WORLD", true, false); Tick(0.1)
 check(#ERRORS == 0, "loads with no errors" .. (ERRORS[1] and (": " .. ERRORS[1]) or ""))
 local P = _G.MilkSuite_Prices
@@ -110,6 +112,56 @@ check(not P.Scanning() and P.StatusText():find("closed", 1, true), "closing the 
 check(P.Seen(2770) == "listed", "and a half scan marks nothing gone")
 AH:Show(); Fire("AUCTION_HOUSE_SHOW")
 check(#ERRORS == 0, "no errors" .. (ERRORS[1] and (": " .. ERRORS[1]) or ""))
+
+-- The tooltip: the going price, the vendor price and a hint, on any item.
+VENDOR = { [2589] = 13, [4306] = 150, [2771] = 500, [19019] = 0, [6948] = 0 }
+function GetItemInfo(id) id = tonumber(tostring(id):match("%d+")); if VENDOR[id] then return "Item" .. id, "item:" .. id, 1, 1, 1, "Trade Goods", "Cloth", 20, "", 1, VENDOR[id] end end
+local function Tip(id, lines)
+    lines = lines or { "Item" .. id }
+    local tip = { added = {} }
+    for i, l in ipairs(lines) do _G["FakeTipTextLeft" .. i] = { GetText = function() return l end } end
+    function tip:GetName() return "FakeTip" end
+    function tip:AddDoubleLine(l, r) self.added[#self.added + 1] = l .. " | " .. r end
+    function tip:AddLine(l) self.added[#self.added + 1] = l end
+    function tip:NumLines() return #lines end
+    function tip:Show() end
+    P.AddToTooltip(tip, id)
+    return table.concat(tip.added, "\n"), tip
+end
+local listed = Tip(2770)
+check(listed:find("AH", 1, true) and listed:find("15c", 1, true) and listed:find("200 up", 1, true), "a listed item: its usual price, how many were up: " .. listed)
+check(listed:find("ago", 1, true), "and how old the price is")
+local cloth = Tip(2589)
+check(cloth:find("Vendor", 1, true) and cloth:find("Auction it", 1, true), "worth more on the AH: Auction it: " .. cloth)
+VENDOR[30900] = 50
+local gone = Tip(30900)
+check(gone:find("not listed", 1, true) and gone:find("10s", 1, true), "not on the AH in the last scan: says so, with the price it last went for: " .. gone)
+VENDOR[2592] = 60
+check(Tip(2592):find("Vendor it", 1, true), "worth about the same either way: Vendor it: " .. Tip(2592))
+local never = Tip(19019)
+check(never == "", "never seen and no vendor price: nothing added")
+local bound = Tip(2589, { "Item2589", ITEM_SOULBOUND or "Soulbound" })
+check(bound == "", "soulbound: no AH lines")
+MilkSuite_PricesDB.show.tip = false
+check(Tip(2589) == "", "switched off: nothing")
+MilkSuite_PricesDB.show.tip = true
+check(TooltipDataProcessor_HOOKED or GameTooltip._scripts and GameTooltip._scripts.OnTooltipSetItem or HOOKED_TIP, "hooked into the game's item tooltips")
+
+-- Its page and commands.
+check(Suite.modules.prices ~= nil, "a page in the MilkSuite window")
+local lines = Suite.modules.prices.GetStatusLines()
+check(lines[1]:find("items", 1, true), "its status says how many items are priced: " .. tostring(lines[1]))
+SCANNED = nil; local real = P.StartScan; P.StartScan = function() SCANNED = true end
+SlashCmdList.MILKSUITE_PRICES("scan")
+check(SCANNED, "/prices scan starts a scan")
+P.StartScan = real
+
+-- Consumables shows Price Check's price when it hasn't checked the item itself.
+local C = _G.MilkSuite_Consumables
+if C then
+    local p, age = C.Price(2770)
+    check(p == 15 and age ~= nil, "Consumables uses Price Check's prices: " .. tostring(p))
+end
 
 out(fails == 0 and "ALL GOOD" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)

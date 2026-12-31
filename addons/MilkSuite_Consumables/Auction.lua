@@ -18,9 +18,17 @@ local function Prices()
 end
 
 -- Lowest buyout per item seen (false: nobody was selling), and how many seconds ago.
+-- Its own check first; otherwise Price Check's usual price, when that part is on.
 function C.Price(id)
     local rec = Prices()[id]
-    if type(rec) ~= "table" then return nil end
+    if type(rec) ~= "table" then
+        local PC = _G.MilkSuite_Prices
+        if PC and PC.Usual and PC.db then
+            local ok, p, age = pcall(PC.Usual, id)
+            if ok and p then return p, age end
+        end
+        return nil
+    end
     return rec[1], math.max(0, time() - (rec[2] or 0))
 end
 

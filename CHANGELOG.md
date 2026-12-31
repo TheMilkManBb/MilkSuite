@@ -8,6 +8,13 @@ Versions before 1.4.0 were not kept.
 
 **Test build (unstable).** 3.0 will be the next stable release.
 
+- New part, **Price Check** (`/prices`). Press **Scan prices** at the auction house once, and
+  every item's tooltip shows what it usually sells for there, how many were up, its vendor price
+  and whether to vendor or auction it. Scan again to update. No login and nothing sent anywhere.
+  Consumables uses its prices.
+- `/consumables ah` at the auction house says whether the Consumables tab was made, where it is
+  and what's next to it, to help find why it doesn't show for some players.
+
 - **Stream Dock game keys:** the app now reads the key bindings from every WoW account's saved file and uses
   the newest, and its Stream Dock page says exactly what's missing when it has none.
 - **Consumables tab on the newer auction house** (Buy, Sell, Auctions): it now has its own tab after the game's
