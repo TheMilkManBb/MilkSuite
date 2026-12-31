@@ -6,12 +6,17 @@ local _, P = ...
 P.CUT = 0.05          -- the auction house's cut of a sale
 P.BETTER = 1.2        -- the auction must beat the vendor by a fifth to be worth the trouble
 
+-- Money with the game's gold, silver and copper coins, like its own price lines.
+local COIN = "|TInterface\\MoneyFrame\\UI-%sIcon:0:0:2:0|t"
+local GOLD, SILVER, COPPER = COIN:format("Gold"), COIN:format("Silver"), COIN:format("Copper")
 function P.Money(c)
     c = math.floor((c or 0) + 0.5)
     local g, s, cp = math.floor(c / 10000), math.floor(c / 100) % 100, c % 100
-    if g > 0 then return g .. "g" .. (s > 0 and (" " .. s .. "s") or "") end
-    if s > 0 then return s .. "s" .. (cp > 0 and (" " .. cp .. "c") or "") end
-    return cp .. "c"
+    local parts = {}
+    if g > 0 then parts[#parts + 1] = g .. GOLD end
+    if s > 0 then parts[#parts + 1] = s .. SILVER end
+    if cp > 0 or #parts == 0 then parts[#parts + 1] = cp .. COPPER end
+    return table.concat(parts, " ")
 end
 function P.Age(sec)
     if sec < 3600 then return math.max(1, math.floor(sec / 60)) .. " min ago" end

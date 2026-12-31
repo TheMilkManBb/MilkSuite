@@ -8,6 +8,7 @@ P.REPLICATE_EVERY = 15 * 60
 local CHUNK = 300          -- listings read per frame, so the game doesn't freeze
 local STALL = 30           -- seconds with no new results: stop and keep what came
 
+P.diagErrors = {}
 local scan = nil           -- { mode, acc, i, n, wait, lastNews, count }
 local status = "Press Scan at the auction house."
 local button, label
@@ -42,7 +43,13 @@ local function Finish(full, why)
     local n = Count(s.acc)
     if full then
         P.Record(s.acc)
-        Say("Scanned: " .. n .. " items priced, " .. date("%H:%M") .. ".")
+        local extra = ""
+        if s.n then
+            extra = " from " .. s.n .. " listings"
+            if (s.bidOnly or 0) > 0 then extra = extra .. "; " .. s.bidOnly .. " had no buyout (bid only)" end
+            if (s.missing or 0) > 0 then extra = extra .. "; " .. s.missing .. " the game never loaded" end
+        end
+        Say("Scanned: " .. n .. " different items priced" .. extra .. ", " .. date("%H:%M") .. ".")
     else
         if n > 0 then
             local r = P.Realm()
@@ -70,7 +77,19 @@ function P.StartScan()
         local ok = pcall(A.ReplicateItems)
         if ok then
             r.lastReplicate = time()
-            scan = { mode = "replicate", acc = {}, i = 0, n = nil, lastNews = GetTime() }
+            scan = { mode = "replicate", acc = {}, i = 0, n = nil, lastNews = GetTime(), late = {}, bidOnly = 0, missing = 0 }
+            local s = scan
+            function s.ReadOne(i, last)
+                local r = { pcall(A.GetReplicateItemInfo, i) }
+                if not r[1] then s.missing = s.missing + 1; return end
+                local count, buyout, id, all = tonumber(r[4]), tonumber(r[11]), r[18], r[19]
+                if buyout == nil or id == nil then
+                    if last or all ~= false then s.missing = s.missing + 1 else s.late[#s.late + 1] = i end
+                    return
+                end
+                if buyout <= 0 then s.bidOnly = s.bidOnly + 1; return end
+                if count and count > 0 then Add(s.acc, id, buyout / count, count) end
+            end
             Say("Scanning: the auction house is sending every listing...")
             return
         end
@@ -94,17 +113,27 @@ local function Tick()
     local A = C_AuctionHouse
     if s.mode == "replicate" then
         if s.n then
-            local stop = math.min(s.n, s.i + CHUNK)
-            for i = s.i, stop - 1 do
-                local r = { pcall(A.GetReplicateItemInfo, i) }
-                if r[1] then
-                    local count, buyout, id = tonumber(r[4]), tonumber(r[11]), r[18]
-                    if count and count > 0 and buyout and buyout > 0 then Add(s.acc, id, buyout / count, count) end
-                end
+            -- Listings the game hadn't loaded yet get one more read, a few seconds after the rest.
+            if s.waitUntil then
+                if GetTime() < s.waitUntil then return end
+                local late = s.late
+                s.late, s.waitUntil, s.missing = {}, nil, 0
+                for _, i in ipairs(late) do s.ReadOne(i, true) end
+                Finish(true)
+                return
             end
+            local stop = math.min(s.n, s.i + CHUNK)
+            for i = s.i, stop - 1 do s.ReadOne(i) end
             s.i = stop
             Say(string.format("Scanning: %d%% of %d listings...", math.floor(s.i * 100 / math.max(1, s.n)), s.n))
-            if s.i >= s.n then Finish(true) end
+            if s.i >= s.n then
+                if #s.late > 0 then
+                    s.waitUntil = GetTime() + 3
+                    Say("Scanning: waiting for " .. #s.late .. " listings the game hadn't loaded...")
+                else
+                    Finish(true)
+                end
+            end
         elseif GetTime() - s.lastNews > STALL then
             -- Nothing came: browse instead.
             StartBrowse()
@@ -143,26 +172,30 @@ end)
 -- The Scan button and its line, in the auction house window's top bar (away from the crowded tab row).
 function P.AddButton()
     local AH = AuctionHouseFrame
-    if button or not AH then return end
+    if not AH then return end
+    if button and button.GetNumPoints and (button:GetNumPoints() or 0) > 0 then return end
     local W = Suite.W
-    button = W.Button(AH, "Scan prices", 90, 18, function() P.StartScan() end)
+    button = button or W.Button(AH, "Scan prices", 90, 18, function() P.StartScan() end)
     button:SetPoint("TOPRIGHT", AH, "TOPRIGHT", -28, -2)
     if button.SetFrameLevel and AH.GetFrameLevel then pcall(button.SetFrameLevel, button, (AH:GetFrameLevel() or 1) + 20) end
     W.Tooltip(button, "Price Check", "Scans the whole auction house (a few seconds, or a few minutes when it has to go page by page). Then every item's tooltip shows what it sells for. Press again to stop.")
     _G.MilkSuite_PricesScan = button
-    label = W.Label(AH, "", "GameFontHighlightSmall", 200)   -- empty until a scan starts
+    label = label or W.Label(AH, "", "GameFontHighlightSmall", 200)   -- empty until a scan starts
     label:SetPoint("RIGHT", button, "LEFT", -8, 0)
     if label.SetJustifyH then label:SetJustifyH("RIGHT") end
 end
 
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "ADDON_LOADED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "REPLICATE_ITEM_LIST_UPDATE",
-        "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" }) do ev:RegisterEvent(e) end
+        "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" }) do pcall(ev.RegisterEvent, ev, e) end   -- a client without one of these refuses it: skip it
 ev:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" then
-        if arg1 == "Blizzard_AuctionHouseUI" and AuctionHouseFrame then pcall(P.AddButton) end
+        if arg1 == "Blizzard_AuctionHouseUI" and AuctionHouseFrame then
+            local ok, err = pcall(P.AddButton)
+            if not ok then P.diagErrors[#P.diagErrors + 1] = tostring(err) end
+        end
     elseif event == "AUCTION_HOUSE_SHOW" then
-        if AuctionHouseFrame then local ok, err = pcall(P.AddButton); if not ok then Suite:Error("Price Check", "scan button: " .. tostring(err)) end end
+        if AuctionHouseFrame then local ok, err = pcall(P.AddButton); if not ok then P.diagErrors[#P.diagErrors + 1] = tostring(err); Suite:Error("Price Check", "scan button: " .. tostring(err)) end end
     elseif event == "AUCTION_HOUSE_CLOSED" then
         if scan then Finish(false, "Scan stopped: the auction house closed.") end
     elseif event == "REPLICATE_ITEM_LIST_UPDATE" then

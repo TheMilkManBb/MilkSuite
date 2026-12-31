@@ -2,6 +2,7 @@
 -- the tooltip lines.
 -- lua5.1 test_prices_part.lua <AddOns dir> <harness dir>
 dofile(arg[2] .. "/mockwow.lua")
+UNKNOWN_EVENTS = { AUCTION_ITEM_LIST_UPDATE = true }
 local out = function(s) io.stdout:write(s .. "\n") end
 local fails = 0
 local function check(c, w) if c then out("ok:   " .. w) else fails = fails + 1; out("FAIL: " .. w) end end
@@ -64,7 +65,9 @@ Enum = Enum or {}; Enum.AuctionHouseSortOrder = { Price = 0, Name = 1 }
 C_AuctionHouse = {
     ReplicateItems = function() if not REPL_OK then error("not allowed") end; REPL_ASKED = (REPL_ASKED or 0) + 1 end,
     GetNumReplicateItems = function() return #REPL end,
-    GetReplicateItemInfo = function(i) local r = REPL[i + 1]; if r then return "x", 1, r[2], 1, true, 1, 0, 0, 0, r[3], 0, false, nil, "s", "s", 0, r[1], true end end,
+    GetReplicateItemInfo = function(i) local r = REPL[i + 1]
+        if r and r.late and not r.read then r.read = true; return nil, nil, r[2], 1, true, 1, 0, 0, 0, nil, 0, false, nil, nil, nil, 0, r[1], false end
+        if r then return "x", 1, r[2], 1, true, 1, 0, 0, 0, r[3], 0, false, nil, "s", "s", 0, r[1], true end end,
     IsThrottledMessageSystemReady = function() return READY end,
     SendBrowseQuery = function(q) BROWSE_ASKED = (BROWSE_ASKED or 0) + 1; SHOWN = 0 end,
     GetBrowseResults = function() local t = {}; for i = 1, SHOWN or 0 do t[i] = BROWSE[i] end return t end,
@@ -77,18 +80,22 @@ check(btn and btn:GetText():find("Scan"), "a Scan button on the auction house")
 -- 1. The fast way: every listing at once.
 REPL = { { 2589, 10, 1000 }, { 2589, 5, 400 }, { 2589, 20, 0 }, { 4306, 1, 900 }, { 0, 1, 50 } }
 for i = 1, 900 do REPL[#REPL + 1] = { 30000 + i, 1, 100 + i } end
+REPL[#REPL + 1] = { 31000, 2, 600, late = true }        -- its details weren't loaded on the first read
 btn:Click()
 check(REPL_ASKED == 1 and P.Scanning(), "asks for every listing at once")
 Fire("REPLICATE_ITEM_LIST_UPDATE")
 Tick(0.05)
 check(P.Scanning(), "works through them a few hundred a frame, not all at once")
 for _ = 1, 10 do Tick(0.05) end
+for _ = 1, 40 do Tick(0.1) end
 check(not P.Scanning(), "then finishes")
+check(P.Usual(31000) == 300, "listings that weren't loaded yet are read again: " .. tostring(P.Usual(31000)))
 local u = P.Usual(2589)
 check(u == 80, "the cheapest for one (bid-only listings left out): " .. tostring(u))
 check(select(3, P.Usual(2589)) == 15, "and how many were up (with a buyout)")
 check(P.Usual(30900) == 1000 and P.Seen(30900) == "listed", "every item in the scan is priced")
-check(P.StatusText():find("902", 1, true), "says how many items it priced: " .. P.StatusText())
+check(P.StatusText():find("903", 1, true), "says how many items it priced: " .. P.StatusText())
+check(P.StatusText():find("906 listings", 1, true) and P.StatusText():find("1 had no buyout", 1, true), "and how many listings it read and skipped: " .. P.StatusText())
 -- 2. Again within 15 minutes: the fast way isn't allowed yet, so it browses page by page.
 NOW = NOW + 300
 BROWSE = {
@@ -132,13 +139,15 @@ local function Tip(id, lines)
     return table.concat(tip.added, "\n"), tip
 end
 local listed = Tip(2770)
-check(listed:find("AH", 1, true) and listed:find("15c", 1, true) and listed:find("200 up", 1, true), "a listed item: its usual price, how many were up: " .. listed)
+check(listed:find("AH", 1, true) and listed:find("15|TInterface\\MoneyFrame\\UI-CopperIcon", 1, true) and listed:find("200 up", 1, true), "a listed item: its usual price, how many were up: " .. listed)
 check(listed:find("ago", 1, true), "and how old the price is")
+check(P.Money(12345):find("1|TInterface\\MoneyFrame\\UI-GoldIcon", 1, true) and P.Money(12345):find("23|TInterface\\MoneyFrame\\UI-SilverIcon", 1, true)
+    and P.Money(12345):find("45|TInterface\\MoneyFrame\\UI-CopperIcon", 1, true) and not P.Money(12345):find("g ", 1, true), "money shows gold, silver and copper coins, not letters: " .. P.Money(12345))
 local cloth = Tip(2589)
 check(cloth:find("Vendor", 1, true) and cloth:find("Auction it", 1, true), "worth more on the AH: Auction it: " .. cloth)
 VENDOR[30900] = 50
 local gone = Tip(30900)
-check(gone:find("not listed", 1, true) and gone:find("10s", 1, true), "not on the AH in the last scan: says so, with the price it last went for: " .. gone)
+check(gone:find("not listed", 1, true) and gone:find("10|TInterface\\MoneyFrame\\UI-SilverIcon", 1, true), "not on the AH in the last scan: says so, with the price it last went for: " .. gone)
 VENDOR[2592] = 60
 check(Tip(2592):find("Vendor it", 1, true), "worth about the same either way: Vendor it: " .. Tip(2592))
 local never = Tip(19019)

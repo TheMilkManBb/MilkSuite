@@ -20,7 +20,8 @@ function P.SetUpDB()
 end
 
 function P.Key()
-    local realm = GetRealmName and GetRealmName() or "?"
+    local realm = GetRealmName and GetRealmName() or ""
+    if realm == "" then realm = "this realm" end
     local faction = UnitFactionGroup and UnitFactionGroup("player") or "?"
     return realm .. "-" .. tostring(faction)
 end

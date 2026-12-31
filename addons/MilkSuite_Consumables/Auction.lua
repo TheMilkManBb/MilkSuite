@@ -372,6 +372,29 @@ function C.AHReport()
         end
         Add("Tabs found: " .. #names .. (#names > 0 and (" (" .. table.concat(names, ", ") .. ")") or ""))
     end
+    -- Where frames really are: shown, place, size, see-through, scale, layer.
+    local function Describe(f)
+        if not f then return "none" end
+        local function N(fn, ...) if f[fn] then local ok, v = pcall(f[fn], f, ...); if ok and v ~= nil then return type(v) == "number" and math.floor(v * 100 + 0.5) / 100 or tostring(v) end end return "?" end
+        local name = N("GetName")
+        local parent = f.GetParent and f:GetParent()
+        local pname = parent and parent.GetName and parent:GetName() or (parent and "unnamed" or "none")
+        return string.format("%s %s, at %s,%s size %sx%s, alpha %s, scale %s, %s level %s, in %s",
+            name, (f.IsVisible and f:IsVisible()) and "visible" or ((f.IsShown and f:IsShown()) and "shown but parent hidden" or "hidden"),
+            N("GetLeft"), N("GetBottom"), N("GetWidth"), N("GetHeight"), N("GetEffectiveAlpha"), N("GetEffectiveScale"),
+            N("GetFrameStrata"), N("GetFrameLevel"), tostring(pname))
+    end
+    Add("Window: " .. Describe(AH))
+    Add("Scan button: " .. Describe(_G.MilkSuite_PricesScan))
+    local focus = GetMouseFoci and (GetMouseFoci() or {})[1] or (GetMouseFocus and GetMouseFocus())
+    local chain, f = {}, focus
+    while f and #chain < 5 do
+        chain[#chain + 1] = (f.GetName and f:GetName()) or "unnamed"
+        f = f.GetParent and f:GetParent()
+    end
+    Add("Under the mouse: " .. (#chain > 0 and table.concat(chain, " < ") or "nothing") .. (focus and (" (" .. Describe(focus) .. ")") or ""))
+    local PC = _G.MilkSuite_Prices
+    if PC and PC.diagErrors and #PC.diagErrors > 0 then Add("Price Check errors: " .. table.concat(PC.diagErrors, " | ")) end
     Add("Errors: " .. (#C.diag.errors > 0 and table.concat(C.diag.errors, " | ") or "none"))
     for _, line in ipairs(L) do if Suite and Suite.Print then Suite:Print(line) else print(line) end end
     return L
@@ -379,7 +402,7 @@ end
 
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "ADDON_LOADED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "AUCTION_ITEM_LIST_UPDATE",
-        "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED" }) do ev:RegisterEvent(e) end
+        "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED" }) do pcall(ev.RegisterEvent, ev, e) end   -- a client without one of these refuses it: skip it
 local function Setup()
     if AuctionHouseFrame then local ok, err = pcall(C.AddNewTab); if not ok then Note(C.diag.errors, tostring(err)); Suite:Error("Consumables", "auction house tab: " .. tostring(err)) end end
     if AuctionFrame then local ok, err = pcall(C.AddTab); if not ok then Note(C.diag.errors, tostring(err)); Suite:Error("Consumables", "auction house tab: " .. tostring(err)) end end

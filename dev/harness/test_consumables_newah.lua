@@ -2,6 +2,8 @@
 -- its own tab, Blizzard's panels hidden while it shows, prices through the newer search.
 -- lua5.1 test_consumables_newah.lua <AddOns dir> <harness dir>
 dofile(arg[2] .. "/mockwow.lua")
+-- The newer auction house client has none of the old auction house's events.
+UNKNOWN_EVENTS = { AUCTION_ITEM_LIST_UPDATE = true, AUCTION_HOUSE_BROWSE_RESULTS_ADDED = true }
 local out = function(s) io.stdout:write(s .. "\n") end
 local fails = 0
 local function check(c, w) if c then out("ok:   " .. w) else fails = fails + 1; out("FAIL: " .. w) end end
@@ -144,6 +146,9 @@ check(said:find("Blizzard_AuctionHouseUI", 1, true) and said:find("AUCTION_HOUSE
 check(said:find("Our tab: made", 1, true) and said:find("shown", 1, true) and said:find("size ", 1, true) and said:find("next to ", 1, true), "where our tab is and how big")
 check(said:find("Tabs found: 4", 1, true), "how many other tabs it found")
 check(said:find("Errors: none", 1, true), "and any errors")
+check(said:find("Window: ", 1, true) and said:find("alpha ", 1, true) and said:find("scale ", 1, true), "where the auction house window itself is: " .. said)
+check(said:find("Scan button: ", 1, true), "and Price Check's Scan button")
+check(said:find("Under the mouse: ", 1, true), "and what's under the mouse")
 local before = #CHAT
 SlashCmdList.MILKSUITE_CONSUMABLES("")
 check(#CHAT == before, "plain /consumables still just opens the list")

@@ -46,7 +46,12 @@ function Frame:SetScript(n, fn) self._scripts[n] = fn end
 function Frame:GetScript(n) return self._scripts[n] end
 function Frame:RegisterForClicks(...) self._clicks = {}; for _, c in ipairs({ ... }) do self._clicks[c] = true end end
 function Frame:HookScript(n, fn) local old = self._scripts[n]; self._scripts[n] = function(...) if old then old(...) end fn(...) end end
-function Frame:RegisterEvent(e) eventFrames[e] = eventFrames[e] or {}; table.insert(eventFrames[e], self) end
+-- A real client refuses event names it doesn't have (UNKNOWN_EVENTS lists them for a test).
+UNKNOWN_EVENTS = UNKNOWN_EVENTS or {}
+function Frame:RegisterEvent(e)
+    if UNKNOWN_EVENTS[e] then error("Attempt to register unknown event \"" .. e .. "\"", 2) end
+    eventFrames[e] = eventFrames[e] or {}; table.insert(eventFrames[e], self)
+end
 function Frame:UnregisterEvent(e) end
 function Frame:CreateTexture() return NewObj("Texture", nil, self) end
 function Frame:CreateMaskTexture() return NewObj("Texture", nil, self) end

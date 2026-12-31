@@ -4,18 +4,24 @@ From 2.0.0 the addons and the MilkSuite Log app share one version number and com
 Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
 
-## 2.5.11
+## 2.5.12
 
 **Test build (unstable).** 3.0 will be the next stable release.
 
 - New part, **Price Check** (`/prices`). Press **Scan prices** at the auction house once, and
   every item's tooltip shows what it usually sells for there, how many were up, its vendor price
   and whether to vendor or auction it. Scan again to update. No login and nothing sent anywhere.
-  Consumables uses its prices.
+  Consumables uses its prices. When it finishes it says how many listings it read, how many
+  different items it priced, and how many listings it skipped (bid only, or never loaded);
+  listings the game hadn't loaded yet are read again a few seconds later.
 - A part the game hasn't found yet (just installed while WoW was running) now answers its
   command with a reminder to quit WoW and start it again: a /reload doesn't find new addons.
-- `/consumables ah` at the auction house says whether the Consumables tab was made, where it is
-  and what's next to it, to help find why it doesn't show for some players.
+- Fixed: the Consumables tab never appeared on the newer auction house. Consumables asked the
+  game for an event only the old auction house has; the newer one refuses it, and that stopped
+  Consumables from hearing the auction house open at all. Each event is now asked for on its own.
+- Price Check's tooltip prices use gold, silver and copper coins.
+- `/consumables ah` at the auction house says whether the Consumables tab and Price Check's Scan
+  button were made, where they and the auction house window are, what's under the mouse, to help find why it doesn't show for some players.
 
 - **Stream Dock game keys:** the app now reads the key bindings from every WoW account's saved file and uses
   the newest, and its Stream Dock page says exactly what's missing when it has none.
