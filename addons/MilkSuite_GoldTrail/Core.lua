@@ -347,6 +347,9 @@ local function Classify(delta)
   local t = GetTime()
   if t - lastQuestTurnIn <= 3 and delta > 0 then return "quest" end
   if Recent("trade", 3) then return "trade" end
+  -- The mailbox often stands by the auction house. Mail can only cost postage or a COD payment, so
+  -- money going out while the auction house is open (or just closed) is the auction house's.
+  if delta < 0 and Recent("auction") then return "auction" end
   if Recent("mail") then return "mail" end
   if Recent("auction") then return "auction" end
   if Recent("gbank") then return "gbank" end

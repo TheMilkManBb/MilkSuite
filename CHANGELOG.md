@@ -4,10 +4,22 @@ From 2.0.0 the addons and the MilkSuite Log app share one version number and com
 Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
 
-## 2.5.14
+## 2.5.15
 
 **Test build (unstable).** 3.0 will be the next stable release.
 
+- **Price Check: is it worth crafting?** In the profession window (the newer Professions window or
+  the older one), the profit or loss shows next to the crafted item, and a box under it shows the
+  working-out: each reagent at its AH price, the reagents' total, what the item sells for, and the
+  profit. Two boxes choose the sale price: **AH cheapest** (less the auction house's 5% cut) or
+  **Vendor price**. A reagent with no AH price yet is said, and no profit is claimed. `/prices craft`
+  reports what it found in the profession window.
+- **Price Check: stacks.** Hovering a stack shows the price for one, then the whole stack's value,
+  and the vendor price each and for the stack.
+- **GoldTrail: auction house spending no longer counts as Mail.** The mailbox often stands by the
+  auction house, and money spent there while the mail was open (or had just closed) was put down
+  as a mail loss. Money going out while the auction house is open now counts as auction house;
+  mail keeps postage, COD payments and money taken from letters. Earlier records stay as they were.
 - **Fixed: a blank auction house page after the Consumables or Price Check tab.** Going from our
   tab back to the page you were on before (Buy, say), the game thought it was already there and
   did nothing, so the page stayed empty. MilkSuite now puts that page back itself.

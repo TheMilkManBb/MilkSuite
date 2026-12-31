@@ -37,6 +37,18 @@ MONEY = 1650000; Fire("CHAT_MSG_MONEY"); Fire("PLAYER_MONEY")
 check(ch.events[#ch.events][4] == "loot" and ch.events[#ch.events][3] == 50000, "loot gain tagged")
 Fire("MERCHANT_SHOW"); MONEY = 1640000; Fire("PLAYER_MONEY"); Fire("MERCHANT_CLOSED")
 check(ch.events[#ch.events][4] == "buy", "vendor buy tagged")
+-- At a capital the mailbox stands by the auction house: money spent while both are open (or just
+-- after the mail closes) is the auction house's. Mail can only cost postage or a COD payment.
+Fire("MAIL_SHOW"); Fire("AUCTION_HOUSE_SHOW"); MONEY = 1600000; Fire("PLAYER_MONEY")
+check(ch.events[#ch.events][4] == "auction", "spent with the mailbox and auction house both open: auction house, not mail: " .. tostring(ch.events[#ch.events][4]))
+Fire("MAIL_CLOSED"); MONEY = 1590000; Fire("PLAYER_MONEY")
+check(ch.events[#ch.events][4] == "auction", "spent at the auction house just after closing the mail: auction house")
+Fire("AUCTION_HOUSE_CLOSED"); Tick(5)
+Fire("MAIL_SHOW"); MONEY = 1589970; Fire("PLAYER_MONEY")
+check(ch.events[#ch.events][4] == "mail", "postage at the mailbox alone is still mail")
+Fire("AUCTION_HOUSE_SHOW"); MONEY = 1640000; Fire("PLAYER_MONEY"); Fire("MAIL_CLOSED"); Fire("AUCTION_HOUSE_CLOSED"); Tick(5)
+check(ch.events[#ch.events][4] == "mail", "money taken from mail with both open stays mail (auction sales come by mail)")
+MONEY = 1640000
 local n = #ch.events
 GT.SetEnabled(false)
 MONEY = 1700000; Fire("PLAYER_MONEY")

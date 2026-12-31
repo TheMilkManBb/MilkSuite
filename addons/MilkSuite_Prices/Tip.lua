@@ -63,6 +63,9 @@ function P.AddToTooltip(tip, id)
             local last = P.Latest(id)
             local name = show.main == "cheapest" and "cheapest" or show.main == "average" and "average" or "usual"
             Line("AH " .. name, P.Money(main))
+            local owner = tip.GetOwner and tip:GetOwner()
+            local stack = type(owner) == "table" and tonumber(rawget(owner, "count")) or nil
+            if stack and stack > 1 then Line("   Stack of " .. stack, P.Money(main * stack)) end
             if show.cheapest and last.lo and last.lo < main then Line("   Cheapest", P.Money(last.lo)) end
             if show.avg and last.avg and name ~= "average" then Line("   Average", P.Money(last.avg)) end
             if show.high and last.hi and last.hi > 0 then Line("   Highest", P.Money(last.hi)) end
@@ -80,7 +83,10 @@ function P.AddToTooltip(tip, id)
     end
     if vendor > 0 and (usual or show.vendor) then
         local hint = show.hint and P.Hint(main, vendor)
-        Line("Vendor", P.Money(vendor) .. (hint and (" - " .. hint) or ""))
+        local owner = tip.GetOwner and tip:GetOwner()
+        local stack = type(owner) == "table" and tonumber(rawget(owner, "count")) or nil
+        local each = (stack and stack > 1) and (" each, " .. P.Money(vendor * stack) .. " for " .. stack) or ""
+        Line("Vendor", P.Money(vendor) .. each .. (hint and (" - " .. hint) or ""))
     end
     if tip.Show and (usual or vendor > 0) then tip:Show() end
 end

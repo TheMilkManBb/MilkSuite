@@ -277,6 +277,11 @@ option shows what it does. Some quick starts:
   cancelled and expired listings count too). **Main price** picks Usual, Cheapest or Average for
   the tooltip's first line and the hint. Listings over the **silly-price** limit (3, 5 or 10
   times the going price; 5 unless changed) are left out of the average and the highest.
+  In the profession window, Price Check shows the profit or loss next to the crafted item and,
+  under it, the working-out: each reagent at its AH price, the total, what the item sells for
+  (tick **AH cheapest**, less the 5% cut, or **Vendor price**) and the profit. Hovering a stack
+  shows the price for one, then the whole stack's value. `/prices craft` reports what it found in
+  the profession window, to send if nothing shows.
 - **Threat Callouts, Buffer, MilkMan-ager:** they work out of the box. Their tabs hold their
   options.
 

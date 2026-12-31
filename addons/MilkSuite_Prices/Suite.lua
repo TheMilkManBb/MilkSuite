@@ -78,6 +78,7 @@ end
 SLASH_MILKSUITE_PRICES1 = "/prices"
 SlashCmdList.MILKSUITE_PRICES = function(msg)
     msg = tostring(msg or ""):lower()
-    if msg:find("^%s*scan") then P.StartScan(msg:find("cheap") and "cheapest" or nil)
+    if msg:find("^%s*craft") then P.CraftReport()
+    elseif msg:find("^%s*scan") then P.StartScan(msg:find("cheap") and "cheapest" or nil)
     elseif Suite.Open then Suite:Open("prices") end
 end
