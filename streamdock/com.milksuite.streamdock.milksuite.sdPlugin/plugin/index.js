@@ -18,8 +18,8 @@ const PER_HOUR_AFTER = 120;   // seconds of play before per-hour figures mean mu
 
 const INFO = ['gold', 'xp', 'bags', 'mail', 'durability', 'net', 'social'];
 const KEYS = { hearth: 1, character: 2, interact: 3, map: 4, allbags: 5, screenshot: 6 };
-const LABEL = { gamekey: 'Game key', hearth: 'Hearthstone', character: 'Character', interact: 'Interact', map: 'World map', allbags: 'Bags', screenshot: 'Screenshot', mail: 'Mail' };
-const PICTURED = new Set([...Object.keys(KEYS), 'mail', 'gamekey']);
+const LABEL = { page: 'MilkSuite', gamekey: 'Game key', hearth: 'Hearthstone', character: 'Character', interact: 'Interact', map: 'World map', allbags: 'Bags', screenshot: 'Screenshot', mail: 'Mail' };
+const PICTURED = new Set([...Object.keys(KEYS), 'mail', 'gamekey', 'page']);
 
 const buttons = new Map();   // context -> { kind, controller, w, h, last, settings }
 
@@ -36,9 +36,15 @@ function gameLine(b) {
     const icon = K.iconOk(s.icon) ? s.icon : 'inv_misc_questionmark';
     return icon + '|' + K.cleanLabel(s.label) + '|' + (ownKey(b).combo || '');
 }
+// A MilkSuite page button: the part chosen in its settings, with that part's key and tab icon.
+function pageLine(b) {
+    const p = K.part(b.settings && b.settings.part);
+    return p.icon + '|' + p.title + '|' + p.combo;
+}
+const lineOf = b => b.kind === 'page' ? pageLine(b) : gameLine(b);
 let wantWritten = null;
 function writeWants() {
-    const lines = [...new Set([...buttons.values()].filter(b => b.kind === 'gamekey').map(gameLine))].join('\n');
+    const lines = [...new Set([...buttons.values()].filter(b => b.kind === 'gamekey' || b.kind === 'page').map(lineOf))].join('\n');
     if (lines === wantWritten) return;
     try {
         fs.mkdirSync(DIR, { recursive: true });
@@ -128,6 +134,11 @@ function draw(b) {
     if (PICTURED.has(kind)) {
         const own = ownKey(b);
         if (own.why) return card(w, h, LABEL[kind], 'Key refused', DOWN, [['set another', DIM]]);
+        if (kind === 'page') {
+            const line = pageLine(b), p = picture('g-' + K.hash(line));
+            if (p) return p;
+            return card(w, h, 'MilkSuite', line.split('|')[1], GOLD, []);
+        }
         if (kind === 'gamekey') {
             const line = gameLine(b), label = line.split('|')[1] || 'Game key';
             const p = picture('g-' + K.hash(line));
@@ -191,6 +202,7 @@ function request(what) {
 }
 function press(context) {
     const b = buttons.get(context);
+    if (b && b.kind === 'page') { request('press ' + K.part(b.settings && b.settings.part).combo); return; }
     if (!b || !(KEYS[b.kind] || b.kind === 'gamekey')) return;
     const own = ownKey(b);
     if (own.why) return;                                   // refused: press nothing
@@ -203,7 +215,7 @@ sd = connect(m => {
     const ctx = m.context, p = m.payload || {};
     switch (m.event) {
         case 'willAppear': {
-            if (!INFO.includes(kind) && !KEYS[kind] && kind !== 'gamekey') return;
+            if (!INFO.includes(kind) && !KEYS[kind] && kind !== 'gamekey' && kind !== 'page') return;
             const w = p.width > 0 ? p.width : 144, h = p.height > 0 ? p.height : 144;
             buttons.set(ctx, { kind, controller: p.controller || 'Keypad', w, h, last: null, settings: p.settings || {} });
             readData();

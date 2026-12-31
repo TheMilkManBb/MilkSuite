@@ -182,6 +182,38 @@ local hb = _G.MilkSuite_DockHearth
 check(hb and hb:GetAttribute("type") == "item" and hb:GetAttribute("item") == "item:6948", "that button uses the Hearthstone item")
 check(BINDS["CTRL-SHIFT-F2"] == "TOGGLECHARACTER0" and BINDS["CTRL-SHIFT-F3"] == "INTERACTTARGET", "F2 character info, F3 interact")
 check(BINDS["CTRL-SHIFT-F4"] == "TOGGLEWORLDMAP" and BINDS["CTRL-SHIFT-F5"] == "OPENALLBAGS" and BINDS["CTRL-SHIFT-F6"] == "SCREENSHOT", "F4 map, F5 bags, F6 screenshot")
+-- MilkSuite's own pages: one spare key each (F13-F24, keys no keyboard has, so nothing of yours is in the way).
+local PARTS = { "general", "threat", "buffer", "manager", "journey", "meme", "gold", "whatsit", "frametune", "bagsort", "journal", "finder",
+    "emotes", "screen", "dock", "milktable" }
+local allBound = true
+for i, key in ipairs(PARTS) do
+    local combo = (i <= 12 and "CTRL-SHIFT-F" .. (12 + i)) or ("SHIFT-F" .. (i))
+    if BINDS[combo] ~= "CLICK MilkSuite_DockPart" .. i then allBound = false; print("  missing " .. combo .. " for " .. key) end
+end
+check(allBound, "each MilkSuite page has its key: Ctrl+Shift+F13-F24, then Shift+F13-F16")
+for combo in pairs(BINDS) do if combo:find("ALT") then check(false, "never Alt: " .. combo) end end
+local toggled, printed = {}, {}
+local realToggle, realState, realPrint = Suite.Toggle, Suite.ModuleAddonState, Suite.Print
+Suite.Toggle = function(_, tab) toggled[#toggled + 1] = tab end
+Suite.Print = function(_, msg) printed[#printed + 1] = msg end
+Suite.ModuleAddonState = function(self, key) if key == "finder" then return { installed = false } end return realState(self, key) end
+_G.MilkSuite_DockPart7:Click()
+check(toggled[1] == "gold", "the GoldTrail key opens (or closes) GoldTrail's page")
+_G.MilkSuite_DockPart1:Click()
+check(toggled[2] == "general", "the MilkSuite key opens the main page")
+local finderMod = Suite.modules.finder; Suite.modules.finder = nil
+_G.MilkSuite_DockPart12:Click()
+Suite.modules.finder = finderMod
+check(#toggled == 2 and printed[1] and printed[1]:find("Finder") and printed[1]:find("installed"), "a part that isn't installed: says so instead")
+local tableMsg
+SlashCmdList.MILKTABLE = function(m) tableMsg = m or "" end
+_G.MilkSuite_DockPart16:Click()
+check(tableMsg == "", "the MilkTable key opens MilkTable")
+SlashCmdList.MILKTABLE = nil
+_G.MilkSuite_DockPart16:Click()
+check(printed[2] and printed[2]:find("MilkTable"), "no MilkTable: says so")
+Suite.Toggle, Suite.ModuleAddonState, Suite.Print = realToggle, realState, realPrint
+
 COMBAT = true
 Suite.modules.dock.SetEnabled(false)
 check(BINDS["CTRL-SHIFT-F1"] ~= nil, "in combat the bindings wait")

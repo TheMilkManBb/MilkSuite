@@ -196,6 +196,26 @@ test('the MilkSuite Stream Dock plugin', async (t) => {
         assert.ok(await waitFor(() => !readWant(dir).some(l => l.includes('x y z'))), 'a removed button\'s picture is no longer asked for');
     });
 
+    await t.test('MilkSuite page: opens a part\'s page in the game, with its name and icon', async () => {
+        sd.send(appear('page', 'PG', 'Keypad', 144, 144, { part: 'gold' }));
+        assert.match(await sd.image('PG'), /GoldTrail/, 'a plain picture until the app draws it');
+        assert.ok(await waitFor(() => readWant(dir).includes('inv_misc_coin_01|GoldTrail|Ctrl+Shift+F19')), 'asks the app for its picture, with GoldTrail\'s icon');
+        let before = readRequest(dir);
+        sd.send(keyUp('page', 'PG'));
+        assert.ok(await waitFor(() => readRequest(dir) !== before && readRequest(dir).startsWith('press Ctrl+Shift+F19 ')), 'pressing it presses GoldTrail\'s key');
+        sd.send(appear('page', 'PG2', 'Keypad', 144, 144, {}));
+        assert.ok(await waitFor(() => readWant(dir).includes('inv_drink_milk_01|MilkSuite|Ctrl+Shift+F13')), 'not chosen yet: the main MilkSuite page');
+        sd.send(settingsFor('page', 'PG2', { part: 'milktable' }));
+        assert.ok(await waitFor(() => readWant(dir).includes('inv_misc_dice_02|MilkTable|Shift+F16')), 'a new choice is used at once');
+        before = readRequest(dir);
+        sd.send(keyUp('page', 'PG2'));
+        assert.ok(await waitFor(() => readRequest(dir) !== before && readRequest(dir).startsWith('press Shift+F16 ')));
+        sd.send(settingsFor('page', 'PG2', { part: '../junk' }));
+        assert.ok(await waitFor(() => readWant(dir).includes('inv_drink_milk_01|MilkSuite|Ctrl+Shift+F13')), 'an unknown choice falls back to the main page');
+        sd.send({ event: 'willDisappear', action: P + 'page', context: 'PG2', payload: { settings: {} } });
+        sd.send({ event: 'willDisappear', action: P + 'page', context: 'PG', payload: { settings: {} } });
+    });
+
     await t.test('Mail: lit with new mail', async () => {
         sd.send(appear('mail', 'M1'));
         assert.match(await sd.image('M1'), /New mail/);

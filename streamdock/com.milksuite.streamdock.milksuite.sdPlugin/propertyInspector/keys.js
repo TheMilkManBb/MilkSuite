@@ -86,6 +86,19 @@
         ['inv_shield_06', 'Shield'], ['inv_weapon_bow_02', 'Bow'], ['inv_scroll_03', 'Scroll'],
         ['inv_jewelry_talisman_07', 'Trinket'], ['ability_hunter_beastcall', 'Pet'],
     ];
+    // MilkSuite's pages, each with the spare key the game's Stream Dock part binds to open it
+    // (addons/MilkSuite_Dock/Keys.lua Keys.PARTS: same order) and the icon of its tab in the game.
+    K.PARTS = [
+        ['general', 'MilkSuite', 'inv_drink_milk_01'], ['threat', 'Threat', 'ability_defend'],
+        ['buffer', 'Buffer', 'ability_warrior_battleshout'], ['manager', 'MilkMan-ager', 'ability_warrior_punishingblow'],
+        ['journey', 'Journey', 'inv_misc_map_01'], ['meme', 'MemeBoard', 'inv_misc_drum_01'],
+        ['gold', 'GoldTrail', 'inv_misc_coin_01'], ['whatsit', 'Whatsit4', 'inv_misc_note_01'],
+        ['frametune', 'FrameTune', 'inv_gizmo_02'], ['bagsort', 'OneBagSort', 'inv_misc_bag_08'],
+        ['journal', 'Quest Journal', 'inv_misc_book_09'], ['finder', 'Finder', 'inv_misc_spyglass_03'],
+        ['emotes', 'Emote bar', 'spell_holy_silence'], ['screen', 'Mini Screen', 'inv_misc_spyglass_02'],
+        ['dock', 'Stream Dock', 'inv_misc_gear_01'], ['milktable', 'MilkTable', 'inv_misc_dice_02'],
+    ].map(([part, title, icon], i) => ({ part, title, icon, combo: i < 12 ? 'Ctrl+Shift+F' + (13 + i) : 'Shift+F' + (i + 1) }));
+    K.part = name => K.PARTS.find(p => p.part === name) || K.PARTS[0];
     K.iconOk = s => /^[a-z0-9_]{1,60}$/.test(String(s || ''));
     K.cleanLabel = s => String(s || '').replace(/[|\r\n\t]/g, ' ').trim().slice(0, 14);
 })(typeof module !== 'undefined' ? module.exports : (window.MilkKeys = {}));

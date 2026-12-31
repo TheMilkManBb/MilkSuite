@@ -20,6 +20,11 @@ Versions before 1.4.0 were not kept.
   type it the way WoW's Key Bindings show it). Leave it empty to use MilkSuite's own key.
 - **Game key button:** presses any key you've bound in WoW, with a name and a game icon you pick (a short list,
   or any icon by its Wowhead name).
+- **MilkSuite page button:** opens any MilkSuite part's page in WoW (GoldTrail, Journey, Finder, MilkTable
+  and the rest), with that part's own icon; press it again to close the page. Pick the part in its settings.
+  The part binds spare keys for these, Ctrl+Shift+F13 to F24 and Shift+F13 to F16, keys no keyboard has.
+- **Friends and guild online** now count for real: the game reports 0 until something asks the server for the
+  lists, so the part asks every half minute. Battle.net friends online count too.
 - Alt+F4, the Windows key and Windows' own shortcuts are refused everywhere, so no button can close WoW.
 - **Removed:** the Mini screen page button on the Stream Dock, and page picks from it. Reinstall the plugin
   from the app's Stream Dock page, then put the new buttons on your keys.

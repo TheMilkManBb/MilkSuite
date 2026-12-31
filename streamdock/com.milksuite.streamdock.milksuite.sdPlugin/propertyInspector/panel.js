@@ -1,4 +1,4 @@
-// The settings panel for MilkSuite's key buttons and Game key buttons in VSD Craft.
+// The settings panel for MilkSuite's key buttons, Game key buttons and MilkSuite page buttons in VSD Craft.
 // VSD Craft opens this page and calls connectElgatoStreamDeckSocket; settings are saved with setSettings
 // and reach the plugin as didReceiveSettings. Keys are checked with keys.js, as the plugin and app check them.
 (function () {
@@ -27,7 +27,15 @@
         save(); explain();
     }
 
+    function showPart() {
+        const p = K.part(settings.part);
+        $('part').value = p.part;
+        note('Opens ' + p.title + (p.part === 'general' ? '\'s main page' : '\'s page') + ' in WoW (only while WoW is the window in front), by pressing ' + p.combo +
+            ', a spare key the Stream Dock part sets up in WoW. The Stream Dock part must be on (/milk dock).', false);
+    }
+
     function show() {
+        if ($('part')) return showPart();
         $('record').value = settings.key || '';
         if ($('label')) $('label').value = settings.label || '';
         if ($('icon')) {
@@ -39,6 +47,12 @@
     }
 
     function wire() {
+        if ($('part')) {
+            const sel = $('part');
+            for (const p of K.PARTS) { const o = document.createElement('option'); o.value = p.part; o.textContent = p.title; sel.appendChild(o); }
+            sel.addEventListener('change', () => { settings.part = sel.value; save(); showPart(); });
+            return;
+        }
         const rec = $('record');
         rec.addEventListener('keydown', e => {
             e.preventDefault();

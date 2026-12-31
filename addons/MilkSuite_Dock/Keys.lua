@@ -15,6 +15,32 @@ Keys.LIST = {
     { key = "CTRL-SHIFT-F6", action = "SCREENSHOT" },
 }
 
+-- MilkSuite's own pages, one spare key each: F13-F24 are keys no keyboard has, so none of yours are in the way.
+-- The plugin's MilkSuite button presses these (streamdock/propertyInspector/keys.js PARTS: same order).
+Keys.PARTS = { "general", "threat", "buffer", "manager", "journey", "meme", "gold", "whatsit", "frametune", "bagsort", "journal", "finder",
+    "emotes", "screen", "dock", "milktable" }
+local function OpenPart(key)
+    local Suite = MilkSuite
+    if key == "milktable" then
+        if SlashCmdList and SlashCmdList.MILKTABLE then SlashCmdList.MILKTABLE("")
+        elseif Suite then Suite:Print("MilkTable isn't installed.") end
+        return
+    end
+    if not Suite then return end
+    local info = Suite.MODULE_ADDONS and Suite.MODULE_ADDONS[key]
+    if info and not (Suite.modules and Suite.modules[key]) and not Suite:ModuleAddonState(key).installed then
+        Suite:Print(info.title .. " isn't installed. The MilkSuite Log app can add it.")
+        return
+    end
+    Suite:Toggle(key)
+end
+for i, key in ipairs(Keys.PARTS) do
+    local b = CreateFrame("Button", "MilkSuite_DockPart" .. i, UIParent)
+    b:SetScript("OnClick", function() OpenPart(key) end)
+    b:Hide()
+    Keys.LIST[#Keys.LIST + 1] = { key = (i <= 12 and "CTRL-SHIFT-F" .. (12 + i)) or ("SHIFT-F" .. i), click = "MilkSuite_DockPart" .. i }
+end
+
 local owner = CreateFrame("Frame", "MilkSuite_DockKeys")
 local hearth = CreateFrame("Button", "MilkSuite_DockHearth", UIParent, "SecureActionButtonTemplate")
 hearth:SetAttribute("type", "item")

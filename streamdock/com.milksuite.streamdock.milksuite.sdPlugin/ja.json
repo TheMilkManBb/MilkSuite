@@ -57,5 +57,9 @@
   "com.milksuite.streamdock.milksuite.gamekey": {
     "Name": "Game key",
     "Tooltip": "Presses any key you've bound in WoW, with a name and game icon you pick"
+  },
+  "com.milksuite.streamdock.milksuite.page": {
+    "Name": "MilkSuite page",
+    "Tooltip": "Opens a MilkSuite part's page in WoW (GoldTrail, Journey, Finder...), with its own icon"
   }
 }

@@ -45,3 +45,25 @@ test('picture names match the app\'s', () => {
     assert.strictEqual(K.hash('ability_mount_ridinghorse|Mount|Shift+M'), K.hash('ability_mount_ridinghorse|Mount|Shift+M'));
     assert.match(K.hash('ability_mount_ridinghorse|Mount|Shift+M'), /^[0-9a-f]{8}$/);
 });
+
+test('MilkSuite pages: the same parts, keys and icons as the game', () => {
+    const fs = require('node:fs'), path = require('node:path');
+    const root = path.join(__dirname, '..', '..');
+    const lua = fs.readFileSync(path.join(root, 'addons/MilkSuite_Dock/Keys.lua'), 'utf8');
+    const order = /Keys\.PARTS = \{([^}]*)\}/.exec(lua)[1].match(/"([a-z]+)"/g).map(x => x.slice(1, -1));
+    assert.deepStrictEqual(K.PARTS.map(p => p.part), order, 'same parts in the same order as the game part');
+    K.PARTS.forEach((p, i) => {
+        const want = i < 12 ? 'Ctrl+Shift+F' + (13 + i) : 'Shift+F' + (i + 1);
+        assert.strictEqual(p.combo, want, p.part + ': ' + p.combo);
+        assert.ok(K.parse(p.combo).ok && !p.combo.includes('Alt'), p.part + ' key is allowed');
+        assert.strictEqual(K.cleanLabel(p.title), p.title, p.part + ' name fits on the button');
+        assert.ok(K.iconOk(p.icon));
+    });
+    const core = fs.readFileSync(path.join(root, 'addons/MilkSuite/Core.lua'), 'utf8');
+    for (const p of K.PARTS.filter(p => p.part !== 'general')) {
+        const m = new RegExp('(?:^|\\s)' + p.part + '\\s*=\\s*\\{[^\\n]*icon = "Interface\\\\\\\\Icons\\\\\\\\([A-Za-z0-9_]+)"', 'm').exec(core)
+            || (p.part === 'milktable' && /MilkTable[^\n]*Icons\\\\([A-Za-z0-9_]+)/.exec(core));
+        assert.ok(m, 'found ' + p.part + ' in Core.lua');
+        assert.strictEqual(p.icon, m[1].toLowerCase(), p.part + ' uses its tab icon');
+    }
+});

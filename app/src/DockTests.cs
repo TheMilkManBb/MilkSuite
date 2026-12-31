@@ -106,6 +106,10 @@ namespace MilkSuiteLog
             Check(vk != null && vk.Length == 1 && vk[0].Vk == 0x26 && vk[0].Extended, "arrow keys are pressed as the arrow keys, not the number pad");
             Check(DockKeys.Keys("Alt+F4") == null && DockKeys.Keys("Win+R") == null && DockKeys.Keys("junk") == null, "a refused or unknown key presses nothing");
             Check(DockKeys.Keys("Numpad5")[0].Vk == 0x65 && DockKeys.Keys("'")[0].Vk == 0xDE && DockKeys.Keys("F24")[0].Vk == 0x87, "number pad, punctuation, F24");
+            vk = DockKeys.Keys("Ctrl+Shift+F13");
+            Check(vk != null && vk.Length == 3 && vk[0].Vk == 0x11 && vk[1].Vk == 0x10 && vk[2].Vk == 0x7C, "a MilkSuite page key: Ctrl+Shift+F13, a key no keyboard has");
+            vk = DockKeys.Keys("Shift+F16");
+            Check(vk != null && vk.Length == 2 && vk[0].Vk == 0x10 && vk[1].Vk == 0x7F, "and Shift+F16");
 
             // What it says.
             var st = new DockState();
