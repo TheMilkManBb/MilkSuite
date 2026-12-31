@@ -54,19 +54,33 @@ function P.AddToTooltip(tip, id)
     vendor = tonumber(vendor) or 0
     local usual, age, count = P.Usual(id)
     local seen = P.Seen(id)
+    local show = db.show
     local gold, grey = 1, 0.82
+    local function Line(l, r, dim) tip:AddDoubleLine(l, r, gold, grey, 0, dim and 0.7 or 1, dim and 0.7 or 1, dim and 0.7 or 1) end
+    local main = usual and P.MainPrice(id)
     if usual then
         if seen == "listed" then
-            local lo = select(4, P.Usual(id))
-            local cheapest = (lo and lo < usual) and (", cheapest " .. P.Money(lo)) or ""
-            tip:AddDoubleLine("AH", P.Money(usual) .. " usual" .. cheapest .. " (" .. P.Age(age) .. ", " .. tostring(count or 0) .. " up)", gold, grey, 0, 1, 1, 1)
+            local last = P.Latest(id)
+            local name = show.main == "cheapest" and "cheapest" or show.main == "average" and "average" or "usual"
+            Line("AH " .. name, P.Money(main))
+            if show.cheapest and last.lo and last.lo < main then Line("   Cheapest", P.Money(last.lo)) end
+            if show.avg and last.avg and name ~= "average" then Line("   Average", P.Money(last.avg)) end
+            if show.high and last.hi and last.hi > 0 then Line("   Highest", P.Money(last.hi)) end
+            if show.count then
+                local out = (last.out or 0) > 0 and (" (" .. last.out .. " silly price" .. (last.out > 1 and "s" or "") .. " left out)") or ""
+                Line("   Up", tostring(count or 0) .. " up, " .. P.Age(age) .. out)
+            end
+            if show.sold then
+                local per = P.SoldPerDay(id)
+                Line("   Sold a day", per and ("about " .. per .. " (rough)") or "needs scans a few hours apart", not per)
+            end
         else
-            tip:AddDoubleLine("AH", "not listed in the last scan (went for " .. P.Money(usual) .. ")", gold, grey, 0, 0.7, 0.7, 0.7)
+            Line("AH", "not listed in the last scan (went for " .. P.Money(usual) .. ")", true)
         end
     end
-    if vendor > 0 and (usual or db.show.vendor) then
-        local hint = db.show.hint and P.Hint(usual, vendor)
-        tip:AddDoubleLine("Vendor", P.Money(vendor) .. (hint and (" - " .. hint) or ""), gold, grey, 0, 1, 1, 1)
+    if vendor > 0 and (usual or show.vendor) then
+        local hint = show.hint and P.Hint(main, vendor)
+        Line("Vendor", P.Money(vendor) .. (hint and (" - " .. hint) or ""))
     end
     if tip.Show and (usual or vendor > 0) then tip:Show() end
 end

@@ -271,7 +271,12 @@ option shows what it does. Some quick starts:
   auction house's 5% cut). Items the last scan didn't see say "not listed". Prices are kept per
   realm and faction. Soulbound items get no lines. It only reads what the auction house shows
   you: no login, no desktop program, nothing sent anywhere. Consumables uses these prices too.
-  `/prices scan` starts a scan at the auction house.
+  `/prices scan` starts a scan at the auction house. On its page in the MilkSuite window, each
+  tooltip line has its own box (Cheapest, Average, Highest, how many up and when, and a rough
+  **Sold a day** guess, off unless you want it: it counts what went between your scans, so
+  cancelled and expired listings count too). **Main price** picks Usual, Cheapest or Average for
+  the tooltip's first line and the hint. Listings over the **silly-price** limit (3, 5 or 10
+  times the going price; 5 unless changed) are left out of the average and the highest.
 - **Threat Callouts, Buffer, MilkMan-ager:** they work out of the box. Their tabs hold their
   options.
 

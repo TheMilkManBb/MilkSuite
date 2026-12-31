@@ -16,6 +16,10 @@ function P.SetUpDB()
     if type(db.show) ~= "table" then db.show = {} end
     if db.show.tip == nil then db.show.tip = true end
     if db.show.hint == nil then db.show.hint = true end
+    for _, k in ipairs({ "cheapest", "avg", "high", "count" }) do if db.show[k] == nil then db.show[k] = true end end
+    db.show.sold = db.show.sold == true
+    if db.show.main ~= "cheapest" and db.show.main ~= "average" then db.show.main = nil end   -- nil: the usual price
+    if not ({ [3] = true, [5] = true, [10] = true })[db.show.silly] then db.show.silly = nil end   -- nil: 5 times
     P.db = db
     return db
 end
@@ -38,8 +42,9 @@ end
 local function Entries(s)
     local list = {}
     for entry in tostring(s or ""):gmatch("[^;]+") do
-        local p, q, t, lo = entry:match("^(%d+),(%d+),(%d+),?(%d*)$")
-        if p then list[#list + 1] = { p = tonumber(p), q = tonumber(q), t = tonumber(t), lo = tonumber(lo) or tonumber(p) } end
+        local n = {}
+        for x in entry:gmatch("%d+") do n[#n + 1] = tonumber(x) end
+        if #n >= 3 then list[#list + 1] = { p = n[1], q = n[2], t = n[3], lo = n[4] or n[1], hi = n[5], avg = n[6], out = n[7] } end
     end
     return list
 end
@@ -55,10 +60,16 @@ function P.Record(prices, at)
         if id and e and tonumber(e.p) and e.p > 0 then
             local list = Entries(r.items[id])
             local lo = math.floor(tonumber(e.lo) or e.p)
-            list[#list + 1] = { p = math.floor(e.p), q = math.floor(tonumber(e.q) or 0), t = at, lo = lo }
+            list[#list + 1] = { p = math.floor(e.p), q = math.floor(tonumber(e.q) or 0), t = at, lo = lo,
+                hi = tonumber(e.hi) and math.floor(e.hi), avg = tonumber(e.avg) and math.floor(e.avg), out = tonumber(e.out) }
             while #list > P.KEEP do table.remove(list, 1) end
             local parts = {}
-            for i, x in ipairs(list) do parts[i] = x.p .. "," .. x.q .. "," .. x.t .. (x.lo ~= x.p and ("," .. x.lo) or "") end
+            for i, x in ipairs(list) do
+                local t = { x.p, x.q, x.t }
+                if x.hi then t[4], t[5], t[6], t[7] = x.lo, x.hi, x.avg or x.p, x.out or 0
+                elseif x.lo ~= x.p then t[4] = x.lo end
+                parts[i] = table.concat(t, ",")
+            end
             r.items[id] = table.concat(parts, ";")
             n = n + 1
         end
@@ -96,3 +107,38 @@ end
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:SetScript("OnEvent", function() P.SetUpDB() end)
+
+-- The latest scan's figures for one item: { p, q, t, lo, hi, avg, out } (hi, avg, out from full scans).
+function P.Latest(id)
+    local list = Entries(P.Realm().items[tonumber(id) or -1])
+    return list[#list]
+end
+
+-- The price the hint goes by: the usual (default), the cheapest, or the average, as set on the page.
+function P.MainPrice(id)
+    local usual = P.Usual(id)
+    if not usual then return nil end
+    local last = P.Latest(id)
+    local main = P.db and P.db.show.main
+    if main == "cheapest" then return last.lo or usual end
+    if main == "average" then return last.avg or usual end
+    return usual
+end
+
+function P.SillyLimit() return (P.db and P.db.show.silly) or 5 end
+
+-- Sold a day, a rough guess: how many went between scans (fewer up than before), over the time the
+-- scans cover. Listings that were cancelled or ran out count too, so it's only a guess. Needs scans
+-- at least 2 hours apart.
+function P.SoldPerDay(id)
+    local list = Entries(P.Realm().items[tonumber(id) or -1])
+    if #list < 2 then return nil end
+    local span = list[#list].t - list[1].t
+    if span < 2 * 3600 then return nil end
+    local gone = 0
+    for i = 2, #list do
+        local d = list[i - 1].q - list[i].q
+        if d > 0 then gone = gone + d end
+    end
+    return math.floor(gone / (span / 86400) + 0.5)
+end

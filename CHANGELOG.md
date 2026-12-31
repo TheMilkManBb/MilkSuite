@@ -14,6 +14,13 @@ Versions before 1.4.0 were not kept.
 - **Fail-safe:** if the auction house window stays blank for 3 seconds anyway (a row click that
   never opens its item, or the game hanging up), it goes back to the MilkSuite tab you used last
   and says so.
+- **Price Check: fewer silly prices, a longer tooltip, and settings.** A full scan now leaves out
+  listings priced far above the going price (5 times by default) when working out the average and
+  the highest, and the tooltip says how many it left out. The tooltip can show the cheapest, the
+  average, the highest, how many were up and when, and (switched off unless you want it) a rough
+  guess of how many sell a day from what went between your scans. Each line has its own box on the
+  Price Check page, along with the **Main price** (Usual, Cheapest or Average: the one the tooltip
+  leads with and the vendor-or-auction hint goes by) and the silly-price limit (3, 5 or 10 times).
 
 ## 2.5.13
 

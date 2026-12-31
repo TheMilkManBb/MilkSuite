@@ -115,7 +115,14 @@ do
     function tip:Show() end
     P.AddToTooltip(tip, 40000)
     local spread = table.concat(tip.added, "\n")
-    check(spread:find("83|T", 1, true) and spread:find("cheapest 50|T", 1, true), "listed at many prices: usual, and the cheapest too: " .. spread)
+    check(spread:find("AH usual | 83|T", 1, true) and spread:find("Cheapest | 50|T", 1, true), "listed at many prices: usual, and the cheapest too: " .. spread)
+    check(spread:find("Average | 94|T", 1, true) and spread:find("Highest | 1|T", 1, true), "the average and the highest, with the silly 10s listing left out: " .. spread)
+    check(spread:find("1 silly price left out", 1, true), "and says it left it out")
+    check(not spread:find("Sold a day", 1, true), "sold a day is off unless switched on")
+    MilkSuite_PricesDB.show.high = false
+    tip.added = {}; P.AddToTooltip(tip, 40000)
+    check(not table.concat(tip.added, "\n"):find("Highest", 1, true), "each line can be switched off (Highest)")
+    MilkSuite_PricesDB.show.high = true
 end
 check(P.Usual(40000) == 83 and select(4, P.Usual(40000)) == 50, "full scan: usual from the cheaper listings (83), cheapest 50: " .. tostring(P.Usual(40000)) .. " " .. tostring(select(4, P.Usual(40000))))
 check(not bar:IsShown() and pane.total:GetText():find("916 listings", 1, true) and pane.total:GetText():find("904 different items", 1, true), "then the auction house's totals: " .. tostring(pane.total:GetText()))
@@ -166,7 +173,7 @@ local function Tip(id, lines)
     return table.concat(tip.added, "\n"), tip
 end
 local listed = Tip(2770)
-check(listed:find("AH", 1, true) and listed:find("15|TInterface\\MoneyFrame\\UI-CopperIcon", 1, true) and listed:find("200 up", 1, true), "a listed item: its usual price, how many were up: " .. listed)
+check(listed:find("AH usual | 15|TInterface\\MoneyFrame\\UI-CopperIcon", 1, true) and listed:find("200 up", 1, true), "a listed item: its usual price, how many were up: " .. listed)
 check(listed:find("ago", 1, true), "and how old the price is")
 check(P.Money(12345):find("1|TInterface\\MoneyFrame\\UI-GoldIcon", 1, true) and P.Money(12345):find("23|TInterface\\MoneyFrame\\UI-SilverIcon", 1, true)
     and P.Money(12345):find("45|TInterface\\MoneyFrame\\UI-CopperIcon", 1, true) and not P.Money(12345):find("g ", 1, true), "money shows gold, silver and copper coins, not letters: " .. P.Money(12345))
@@ -187,6 +194,12 @@ check(Tip(2589) == "", "switched off: nothing")
 MilkSuite_PricesDB.show.tip = true
 check(TooltipDataProcessor_HOOKED or GameTooltip._scripts and GameTooltip._scripts.OnTooltipSetItem or HOOKED_TIP, "hooked into the game's item tooltips")
 
+-- The main price for the hint can be the cheapest instead.
+MilkSuite_PricesDB.show.main = "cheapest"
+check(P.MainPrice(40000) == select(4, P.Usual(40000)), "main price: the cheapest when chosen")
+MilkSuite_PricesDB.show.main = nil
+check(P.MainPrice(40000) == P.Usual(40000), "the usual by default")
+
 -- Its page and commands.
 check(Suite.modules.prices ~= nil, "a page in the MilkSuite window")
 local lines = Suite.modules.prices.GetStatusLines()
@@ -202,6 +215,39 @@ if C then
     local p, age = C.Price(2770)
     check(p == 15 and age ~= nil, "Consumables uses Price Check's prices: " .. tostring(p))
 end
+
+-- Sold a day (rough): what went from scan to scan. Needs two scans a few hours apart.
+local T0 = NOW
+P.Record({ [50000] = { p = 100, q = 40 } }, T0)
+check(P.SoldPerDay(50000) == nil, "one scan: no guess")
+P.Record({ [50000] = { p = 100, q = 25 } }, T0 + 12 * 3600)
+NOW = T0 + 12 * 3600
+check(P.SoldPerDay(50000) == 30, "15 gone in half a day: about 30 a day: " .. tostring(P.SoldPerDay(50000)))
+P.Record({ [50000] = { p = 100, q = 45 } }, T0 + 24 * 3600)
+NOW = T0 + 24 * 3600
+check(P.SoldPerDay(50000) == 15, "more listed later doesn't count as sold: " .. tostring(P.SoldPerDay(50000)))
+MilkSuite_PricesDB.show.sold = true
+local soldTip = Tip(50000)
+check(soldTip:find("Sold a day | about 15 (rough)", 1, true), "switched on, it shows: " .. soldTip)
+-- The silly-price limit can be changed.
+MilkSuite_PricesDB.show.silly = 10
+check(P.SillyLimit() == 10, "the silly-price limit is a setting")
+local _, _, _, outN = P.Market({ 600, 1, 100, 8, 50, 1 })
+check(outN == 0, "at 10 times, a 6s listing stays in (left out at 5 times)")
+
+-- The page: a box for each tooltip line, and buttons for the main price and the silly-price limit.
+local page = CreateFrame("Frame", nil, UIParent)
+local okPage, errPage = pcall(Suite.modules.prices.BuildPage, page)
+check(okPage, "the Price Check page builds: " .. tostring(errPage))
+MilkSuite_PricesDB.show.main = nil
+P.CycleMain(); check(MilkSuite_PricesDB.show.main == "cheapest", "main price: usual, then cheapest")
+P.CycleMain(); check(MilkSuite_PricesDB.show.main == "average", "then average")
+P.CycleMain(); check(MilkSuite_PricesDB.show.main == nil, "then back to usual")
+MilkSuite_PricesDB.show.silly = nil
+P.CycleSilly(); check(P.SillyLimit() == 10, "silly limit: 5, then 10")
+P.CycleSilly(); check(P.SillyLimit() == 3, "then 3")
+P.CycleSilly(); check(P.SillyLimit() == 5, "then back to 5")
+check(P.MainText():find("Usual", 1, true) and P.SillyText():find("5", 1, true), "the buttons say what's chosen: " .. P.MainText() .. " / " .. P.SillyText())
 
 out(fails == 0 and "ALL GOOD" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)

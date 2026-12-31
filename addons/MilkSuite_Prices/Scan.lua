@@ -71,6 +71,7 @@ end
 local function Count(acc) local n = 0; for _ in pairs(acc) do n = n + 1 end return n end
 
 -- The going price from every listing of one item: { unit1, count1, unit2, count2, ... }.
+-- Returns going price, cheapest, units up, silly listings left out, highest and average (without them).
 function P.Market(pairs_)
     local list, units = {}, 0
     for i = 1, #pairs_, 2 do list[#list + 1] = { pairs_[i], pairs_[i + 1] }; units = units + pairs_[i + 1] end
@@ -82,7 +83,18 @@ function P.Market(pairs_)
         sum, n = sum + l[1] * take, n + take
         if n >= want then break end
     end
-    return math.floor(sum / n + 0.5), list[1][1], units
+    local p = math.floor(sum / n + 0.5)
+    -- Silly listings (far above the going price) don't count for the average or the highest.
+    local limit = p * P.SillyLimit()
+    local out, hi, aSum, aN = 0, 0, 0, 0
+    for _, l in ipairs(list) do
+        if l[1] > limit then out = out + 1
+        else
+            if l[1] > hi then hi = l[1] end
+            aSum, aN = aSum + l[1] * l[2], aN + l[2]
+        end
+    end
+    return p, list[1][1], units, out, hi, aN > 0 and math.floor(aSum / aN + 0.5) or p
 end
 
 -- full: a whole scan (items it didn't see are gone from the AH). A part scan keeps prices but marks nothing gone.
@@ -95,8 +107,8 @@ local function Finish(full, why)
     if s.mode == "replicate" then
         prices = {}
         for id, l in pairs(s.listings) do
-            local p, lo, units = P.Market(l)
-            prices[id] = { p = p, lo = lo, q = units }
+            local p, lo, units, out, hi, avg = P.Market(l)
+            prices[id] = { p = p, lo = lo, q = units, out = out, hi = hi, avg = avg }
         end
     end
     local n = Count(prices)
