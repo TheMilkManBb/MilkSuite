@@ -24,6 +24,14 @@ namespace MilkSuitePhone
             Check(Qr.Encode(texts[0]).GetLength(0) == 33, "the phone link fits version 4");
             bool threw = false; try { Qr.Encode(new string('z', 300)); } catch (ArgumentException) { threw = true; }
             Check(threw, "too long is refused, not garbled");
+            // Item pictures and names: looked up in the background once asked for.
+            var iconFile = Path.Combine(dir, "icons.json");
+            var cache = PhoneForm.MakeIcons(iconFile, id => new MilkSuiteLog.IconCache.Info { Icon = "inv_misc_bag_10", Name = "Linen Bag" });
+            Check(cache.Get(4238) == null, "an item not known yet: looked up");
+            var until = DateTime.UtcNow.AddSeconds(5);
+            while (cache.Get(4238) == null && DateTime.UtcNow < until) System.Threading.Thread.Sleep(100);
+            var got = cache.Get(4238);
+            Check(got != null && got.Icon == "inv_misc_bag_10" && got.Name == "Linen Bag", "and its picture and name arrive on their own (the lookup runs)");
             ServerTests();
             FileTests(dir);
             Console.WriteLine(fails == 0 ? "ALL GOOD" : fails + " FAILED");

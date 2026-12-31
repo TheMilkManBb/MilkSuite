@@ -41,7 +41,7 @@ namespace MilkSuitePhone
         {
             Directory.CreateDirectory(PhoneSettings.Folder);
             reader = new MiniReader(Path.Combine(PhoneSettings.Folder, "mini-state.json")) { MapAnyPage = true };
-            icons = new IconCache(Path.Combine(PhoneSettings.Folder, "item-icons.json"));
+            icons = MakeIcons(Path.Combine(PhoneSettings.Folder, "item-icons.json"), null);
             reader.MapImage += jpg => map = jpg;
 
             Text = "MilkSuite Phone";
@@ -65,6 +65,14 @@ namespace MilkSuitePhone
             Load += (s, e) => { Restart(); reader.Start(); tick.Start(); };
             Shown += (s, e) => { ActiveControl = null; link.SelectionLength = 0; };
             FormClosed += (s, e) => { tick.Stop(); reader.Stop(); if (server != null) server.Stop(); };
+        }
+
+        /// <summary>The item picture and name list, with its background lookup running (Wowhead unless told otherwise).</summary>
+        internal static IconCache MakeIcons(string file, Func<int, IconCache.Info> lookup)
+        {
+            var c = new IconCache(file, lookup);
+            c.Start();
+            return c;
         }
 
         void Place()

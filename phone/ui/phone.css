@@ -1,5 +1,5 @@
 /* MilkSuite Phone: the mini screen's look (mini.css), on a phone, with tabs at the bottom. */
-html, body { cursor: auto; -webkit-tap-highlight-color: transparent; }
+html, body { cursor: auto; -webkit-tap-highlight-color: transparent; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
 :root { --tabs: calc(58px + env(safe-area-inset-bottom, 0px)); }
 /* the mini screen sizes its top bar for a small monitor; a phone gets a fixed one that never runs off the side */
 html { --top: 40px !important; }

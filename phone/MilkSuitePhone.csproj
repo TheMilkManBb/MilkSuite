@@ -9,7 +9,7 @@
     <RootNamespace>MilkSuitePhone</RootNamespace>
     <ApplicationIcon>..\app\assets\hearthstone.ico</ApplicationIcon>
     <ApplicationManifest>..\app\src\app.manifest</ApplicationManifest>
-    <Version>0.1.1</Version>
+    <Version>0.1.2</Version>
     <Product>MilkSuite Phone</Product>
     <Company>MilkMan</Company>
     <Description>Shows the MilkSuite mini screen on your phone, on your home Wi-Fi.</Description>
