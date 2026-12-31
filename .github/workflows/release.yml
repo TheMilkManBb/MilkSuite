@@ -43,6 +43,6 @@ jobs:
           title="MilkSuite $newest"
           if [ "${newest%%.*}" -lt 3 ]; then
             title="MilkSuite $newest (test build, unstable)"
-            { echo "**Test build (unstable).** 3.0 will be the next stable release."; echo; cat notes.md; } > notes2.md && mv notes2.md notes.md
+            grep -q "Test build" notes.md || { { echo "**Test build (unstable).** 3.0 will be the next stable release."; echo; cat notes.md; } > notes2.md && mv notes2.md notes.md; }
           fi
           gh release create "$tag" "$zip" SHA256SUMS.txt --repo "$REPO" --title "$title" --notes-file notes.md --target "$GITHUB_SHA"
