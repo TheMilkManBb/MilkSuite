@@ -323,28 +323,6 @@
         }
       ],
       "PropertyInspectorPath": "propertyInspector/gamekey/index.html"
-    },
-    {
-      "UUID": "com.milksuite.streamdock.milksuite.page",
-      "Name": "MilkSuite page",
-      "Tooltip": "Opens a MilkSuite part's page in WoW (GoldTrail, Journey, Finder...), with its own icon",
-      "Icon": "static/milksuite.svg",
-      "Controllers": [
-        "Keypad",
-        "Knob"
-      ],
-      "DisableAutomaticStates": true,
-      "UserTitleEnabled": false,
-      "SupportedInMultiActions": false,
-      "Settings": {},
-      "States": [
-        {
-          "Image": "static/milksuite.svg",
-          "TitleAlignment": "bottom",
-          "FontSize": "10"
-        }
-      ],
-      "PropertyInspectorPath": "propertyInspector/page/index.html"
     }
   ]
 }

@@ -238,11 +238,11 @@ option shows what it does. Some quick starts:
   Craft and press your key in its **Key in WoW** box (or type it as WoW's Key Bindings show
   it, such as `SHIFT-C`). Left empty, a button presses MilkSuite's own key, Ctrl+Shift+F1 to
   F6, which the part binds while it's on (only out of combat); leave those free in WoW. A
-  **MilkSuite page** button opens the part you pick (GoldTrail, Journey, Finder, MilkTable...)
-  with its own icon, and closes it on the next press. A
+  **MilkSuite parts** group in VSD Craft has a button for each part (GoldTrail, Journey, Finder,
+  MilkTable...) with its own icon: it opens that part's page, and closes it on the next press. A
   **Game key** button presses any key you've bound in WoW (pick a bound key and its name and
-  icon fill in, from your bindings as of your last logout or /reload), with a name and game icon you
-  pick. Key buttons press only while WoW is the window in front, and never Alt+F4 or the
+  icon fill in, pet and stance bar keys and macros included; type `/streamdock binds` then
+  `/reload` in WoW after changing your bindings), with a name and game icon you pick. Key buttons press only while WoW is the window in front, and never Alt+F4 or the
   Windows key. Per-hour figures start after two minutes of play and carry
   over a /reload. Mini Screen doesn't have to be on. To remove it, delete it in VSD Craft (or
   its folder `com.milksuite.streamdock.milksuite.sdPlugin` in

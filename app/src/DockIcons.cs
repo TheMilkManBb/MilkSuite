@@ -159,6 +159,15 @@ namespace MilkSuiteLog
             return null;
         }
 
+        /// <summary>The pictures both plugins ask for: the main one's (dock-want.txt) and MilkSuite parts' (dock-want-parts.txt).</summary>
+        public static List<string> WantLines(string root)
+        {
+            var lines = new List<string>();
+            foreach (var f in new[] { "dock-want.txt", "dock-want-parts.txt" })
+                try { string p = Path.Combine(root, f); if (File.Exists(p)) lines.AddRange(File.ReadAllLines(p)); } catch { }
+            return lines;
+        }
+
         /// <summary>Writes dock-img\&lt;button&gt;.png for each icon button whose look changed.</summary>
         public static void WriteAll(string root, DockState st, bool wowFound)
         {
@@ -167,8 +176,7 @@ namespace MilkSuiteLog
             var faces = Buttons(st, wowFound, DateTime.UtcNow);
             try
             {
-                string want = Path.Combine(root, "dock-want.txt");
-                if (File.Exists(want)) foreach (var w in ReadWants(File.ReadAllLines(want), wowFound)) faces[w.File] = w.Face;
+                foreach (var w in ReadWants(WantLines(root), wowFound)) faces[w.File] = w.Face;
             }
             catch { }
             foreach (var kv in faces)

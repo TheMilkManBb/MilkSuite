@@ -116,5 +116,23 @@ for k, b in pairs(WL.statButtons) do if b:GetWidth() < words(b) * 7 + 12 then ti
 for k, b in pairs(WL.typeButtons) do if b:GetWidth() < words(b) * 7 + 12 then tight = k end end
 check(tight == nil, "every button is wide enough for its word: " .. tostring(tight))
 
+-- Placing the tab when the auction house keeps its tabs another way (no Tabs list).
+local AH2 = CreateFrame("Frame", nil, UIParent)
+AH2.BuyTab = CreateFrame("Button", nil, AH2); AH2.SellTab = CreateFrame("Button", nil, AH2); AH2.AuctionsTab = CreateFrame("Button", nil, AH2)
+AuctionHouseFrameTab4 = CreateFrame("Button", "AuctionHouseFrameTab4", AH2)   -- another addon's tab, by the usual name
+AuctionHouseFrameTab5 = CreateFrame("Button", "AuctionHouseFrameTab5", AH2)
+local tabs = C.FindTabs(AH2)
+check(#tabs == 5 and tabs[#tabs] == AuctionHouseFrameTab5, "finds the game's tabs and other addons' without a Tabs list: " .. #tabs)
+AuctionHouseFrameTab4, AuctionHouseFrameTab5 = nil, nil
+check(#C.FindTabs(AuctionHouseFrame) == 4, "and uses the Tabs list when there is one (our own tab left out)")
+-- The tab's look: a template the game really has, else a plain tab that still shows.
+C_XMLUtil = { GetTemplateInfo = function(n) if n == "AuctionHouseFrameDisplayModeTabTemplate" then return { type = "Button" } end end }
+check(C.TabTemplate() == "AuctionHouseFrameDisplayModeTabTemplate", "picks a template the game has: " .. tostring(C.TabTemplate()))
+C_XMLUtil = { GetTemplateInfo = function() return nil end }
+check(C.TabTemplate() == nil, "none known: no template")
+local plain = C.MakeTab(AH2, nil, AH2.AuctionsTab)
+check(plain:GetWidth() >= 80 and plain:GetText() == "Consumables" and plain._fs ~= nil, "a plain tab has a size and its word")
+C_XMLUtil = nil
+
 out(fails == 0 and "ALL GOOD" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)

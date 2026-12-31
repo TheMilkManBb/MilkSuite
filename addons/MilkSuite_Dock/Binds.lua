@@ -1,7 +1,7 @@
 -- Stream Dock: your own key bindings, kept in the saved table when you log out or /reload, so a Game key
 -- button on the N4 can fill in a name and an icon when you pick a key that's bound in WoW. The app reads
 -- them from the saved file; nothing is sent while you play.
---   MilkSuite_DockDB.binds = { who, at, keys = { ["SHIFT-M"] = { n = name, i = icon name, s = spell, t = item } } }
+--   MilkSuite_DockDB.binds = { who, at, keys = { ["SHIFT-M"] = { n = name, i = icon name, f = icon file number, s = spell, t = item } } }
 local _, D = ...
 local Binds = {}
 D.Binds = Binds
@@ -32,9 +32,16 @@ local function Slot(cmd)
 end
 local function IconName(tex)
     if type(tex) ~= "string" then return nil end
+    if _G[tex] and type(_G[tex]) == "string" and not tex:find("[\\/]") then tex = _G[tex] end
     local n = tex:match("([^\\/]+)$")
     n = n and n:gsub("%.%a+$", ""):lower()
     return n and n:match("^[a-z0-9_]+$") and n or nil
+end
+-- An icon as the game gives it: a file path (kept as its name, i) or a file number (kept as f, for the app to name).
+local function Icon(e, tex)
+    if type(tex) == "number" and tex > 0 then e.f = tex
+    else e.i = IconName(tex) end
+    return e
 end
 local function SpellName(id)
     if C_Spell and C_Spell.GetSpellName then local ok, n = pcall(C_Spell.GetSpellName, id); if ok and n then return n end end
@@ -50,7 +57,7 @@ local function FromSlot(slot)
     if not (slot and GetActionInfo) then return nil end
     local kind, id = GetActionInfo(slot)
     if not kind then return nil end
-    local e = { i = IconName(GetActionTexture and GetActionTexture(slot)) }
+    local e = Icon({}, GetActionTexture and GetActionTexture(slot))
     if kind == "spell" then e.n, e.s = SpellName(id), id
     elseif kind == "item" then e.n, e.t = ItemName(id), id
     elseif kind == "summonmount" and C_MountJournal and C_MountJournal.GetMountInfoByID then
@@ -62,12 +69,35 @@ local function FromSlot(slot)
     end
     return e.n and e or nil
 end
+-- The pet bar. Newer clients give name, icon, isToken, ..., spell; older ones name, subtext, icon, isToken.
+-- Attack, Follow and the like come as the game's own words ("PET_ACTION_ATTACK"), looked up here.
+local function FromPet(i)
+    if not GetPetActionInfo then return nil end
+    local r = { GetPetActionInfo(i) }
+    if not r[1] then return nil end
+    local name, tex, token, spell
+    if type(r[3]) == "boolean" or r[3] == nil then name, tex, token, spell = r[1], r[2], r[3], r[7]
+    else name, tex, token = r[1], r[3], r[4] end
+    if token then name = _G[name] or name; if type(tex) == "string" then tex = _G[tex] or tex end end
+    local e = Icon({ n = name }, tex)
+    if type(spell) == "number" then e.s = spell end
+    return e
+end
+-- The stance / form bar: icon, active, castable, spell.
+local function FromStance(i)
+    if not GetShapeshiftFormInfo then return nil end
+    local tex, _, _, spell = GetShapeshiftFormInfo(i)
+    if not tex then return nil end
+    local e = Icon({ s = tonumber(spell) }, tex)
+    e.n = e.s and SpellName(e.s) or nil
+    return e.n and e or nil
+end
 -- A button that a key clicks: the game's own bars, or a bar addon's (Bartender, ElvUI, Dominos...).
 local function FromButton(name)
     local f = _G[name]
     if type(f) ~= "table" then return nil end
     local st, sa = f._state_type, f._state_action          -- LibActionButton (Bartender, ElvUI)
-    if st == "spell" and sa then return { n = SpellName(sa), s = sa } end
+    if st == "spell" and sa then return Icon({ n = SpellName(sa), s = sa }, GetSpellTexture and GetSpellTexture(sa)) end
     if st == "item" and sa then local id = tonumber(tostring(sa):match("%d+")); return { n = ItemName(id), t = id } end
     local slot = (st == "action" and tonumber(sa)) or tonumber(f.action)
         or (f.GetAttribute and tonumber(f:GetAttribute("action")))
@@ -83,13 +113,16 @@ local function What(cmd)
         local e = { n = rest }
         if C_Spell and C_Spell.GetSpellInfo then local ok, i = pcall(C_Spell.GetSpellInfo, rest); if ok and type(i) == "table" then e.s = i.spellID end end
         if not e.s and GetSpellInfo then e.s = select(7, GetSpellInfo(rest)) end
-        e.i = IconName(GetSpellTexture and GetSpellTexture(e.s or rest))
-        return e
+        return Icon(e, GetSpellTexture and GetSpellTexture(e.s or rest))
     end
     rest = cmd:match("^ITEM (.+)$")
     if rest then return { n = rest, t = GetItemInfoInstant and GetItemInfoInstant(rest) or nil } end
     rest = cmd:match("^MACRO (.+)$")
-    if rest then local _, tex = GetMacroInfo and GetMacroInfo(rest); return { n = rest, i = IconName(tex) } end
+    if rest then local tex; if GetMacroInfo then tex = select(2, GetMacroInfo(rest)) end; return Icon({ n = rest }, tex) end
+    local n = tonumber(cmd:match("^BONUSACTIONBUTTON(%d+)$") or "")
+    if n then return FromPet(n) end
+    n = tonumber(cmd:match("^SHAPESHIFTBUTTON(%d+)$") or "")
+    if n then return FromStance(n) end
     local e = FromSlot(Slot(cmd))
     if e then return e end
     e = { n = _G["BINDING_NAME_" .. cmd] or (GetBindingName and GetBindingName(cmd)) or nil, i = ICON[cmd] }

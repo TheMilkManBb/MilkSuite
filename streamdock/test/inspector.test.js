@@ -121,17 +121,4 @@ test('the settings panels', { skip: !chromium }, async (t) => {
         assert.match(await page.textContent('#binds'), /\/reload/, 'tells you to /reload once');
     });
 
-    await t.test('a MilkSuite page button: pick the part', async () => {
-        const { page, errors, saved } = await open(browser, 'page', 'com.milksuite.streamdock.milksuite.page', {});
-        const opts = await page.$$eval('#part option', o => o.map(x => x.textContent));
-        assert.strictEqual(opts.length, 17, 'every part, and MilkTable: ' + opts.join(', '));
-        assert.strictEqual(await page.inputValue('#part'), 'general', 'not chosen yet: the main MilkSuite page');
-        await page.selectOption('#part', 'gold');
-        assert.deepStrictEqual((await saved()).pop(), { part: 'gold' });
-        assert.match(await page.textContent('#note'), /GoldTrail/, 'says what it opens');
-        assert.match(await page.textContent('#note'), /Stream Dock part/i, 'and that the Stream Dock part must be on');
-        const again = await open(browser, 'page', 'com.milksuite.streamdock.milksuite.page', { part: 'finder' });
-        assert.strictEqual(await again.page.inputValue('#part'), 'finder', 'shows the saved choice');
-        assert.deepStrictEqual(errors.concat(again.errors), []);
-    });
 });

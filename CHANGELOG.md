@@ -15,6 +15,17 @@ Versions before 1.4.0 were not kept.
   clicking a row searches for it on Buy. 2.5.9 only had the tab for the older auction house.
 - **Consumables list:** the buttons fit their words (Ranged AP, Spell dmg, Enhance, Bandage no longer overlap),
   and rows fill in what an item gives as soon as the game has loaded it.
+- **Stream Dock: MilkSuite parts.** MilkSuite's pages are now a group of their own in VSD Craft,
+  **MilkSuite parts**, with one button per part (GoldTrail, Journey, Finder, Consumables...) and nothing to
+  set, apart from the in-game buttons (gold, XP per hour and the rest). Install the plugin from the app again
+  to get it; the old MilkSuite page button is gone.
+- **Stream Dock: page buttons work.** Newer WoW clients pass a bound key to a button as a press down, which
+  the page buttons ignored, so pressing one did nothing. The app also sends F13-F24 with their keyboard codes.
+- **Stream Dock game keys: more icons.** Pet bar and stance bar keys now show their ability's name and icon,
+  and macros (a /sit macro with a campfire icon, say) show the icon you gave them: WoW gives these icons as a
+  number, and the app now turns that number into the picture, using a list of the game's icons built in.
+- **Consumables tab:** found and placed however the auction house keeps its tabs (with TSM and others' tabs
+  too), with a look the game really has, so it shows up instead of being an invisible button.
 - **`/streamdock binds`** saves your key bindings straight away and says how many it found; then /reload so
   the app can read them. They're also saved a few seconds after you log in and whenever a binding changes,
   not only at logout.

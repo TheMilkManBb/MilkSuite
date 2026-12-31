@@ -44,6 +44,7 @@ function Frame:IsShown() return self._shown end
 function Frame:IsVisible() local f = self; while f do if not f._shown then return false end f = f._parent end return true end
 function Frame:SetScript(n, fn) self._scripts[n] = fn end
 function Frame:GetScript(n) return self._scripts[n] end
+function Frame:RegisterForClicks(...) self._clicks = {}; for _, c in ipairs({ ... }) do self._clicks[c] = true end end
 function Frame:HookScript(n, fn) local old = self._scripts[n]; self._scripts[n] = function(...) if old then old(...) end fn(...) end end
 function Frame:RegisterEvent(e) eventFrames[e] = eventFrames[e] or {}; table.insert(eventFrames[e], self) end
 function Frame:UnregisterEvent(e) end
@@ -61,6 +62,7 @@ function Frame:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
 function Frame:GetCenter() return 0, 0 end
 function Frame:GetRect() return 10, 10, 30, 30 end
 function Frame:GetChildren() return end
+function Frame:GetParent() return self._parent end
 function Frame:SetAttribute(k, v) self._attrs[k] = v end
 function Frame:GetAttribute(k) return self._attrs[k] end
 function Frame:Click(button) if self._scripts.OnClick then self._scripts.OnClick(self, button or "LeftButton") end end

@@ -200,7 +200,7 @@ local newTab, newPanel
 local hooked = {}
 local function HideNew() if newPanel then newPanel:Hide() end end
 local function HookTabs()
-    for _, t in ipairs(AuctionHouseFrame.Tabs or {}) do
+    for _, t in ipairs(C.FindTabs(AuctionHouseFrame)) do
         if t ~= newTab and not hooked[t] and t.HookScript then hooked[t] = true; t:HookScript("OnClick", HideNew) end
     end
 end
@@ -230,22 +230,76 @@ local function SearchBuy(id)
         if bar.StartSearch then pcall(bar.StartSearch, bar) end
     end
 end
-local function MakeTab(AH)
-    for _, tpl in ipairs({ "AuctionHouseFrameTabTemplate", "AuctionHouseFrameDisplayModeTabTemplate", "AuctionTabTemplate" }) do
-        local ok, b = pcall(CreateFrame, "Button", "MilkSuite_ConsumablesAHTab", AH, tpl)
-        if ok and b then return b end
+-- Every tab along the bottom: the game's (a Tabs list, or BuyTab/SellTab/AuctionsTab) and other addons'
+-- (TSM and the like, usually AuctionHouseFrameTab4, 5...).
+function C.FindTabs(AH)
+    local list, seen = {}, {}
+    local function Add(t)
+        if type(t) == "table" and t ~= newTab and not seen[t] and not (t.GetParent and t:GetParent() ~= AH) then seen[t] = true; list[#list + 1] = t end
     end
-    return CreateFrame("Button", "MilkSuite_ConsumablesAHTab", AH)
+    for _, t in ipairs(type(AH.Tabs) == "table" and AH.Tabs or {}) do Add(t) end
+    Add(AH.BuyTab); Add(AH.SellTab); Add(AH.AuctionsTab)
+    for i = 1, 20 do Add(_G["AuctionHouseFrameTab" .. i]) end
+    -- With real positions, the rightmost one goes last (otherwise the order found stands).
+    pcall(function()
+        local right = {}
+        for _, t in ipairs(list) do right[t] = t.GetRight and t:GetRight() or nil; if not right[t] then error("no place") end end
+        table.sort(list, function(x, y) return right[x] < right[y] end)
+    end)
+    return list
 end
+
+-- A tab template this game really has (asking first, since a missing one gives a bare, invisible button).
+local TEMPLATES = { "AuctionHouseFrameDisplayModeTabTemplate", "AuctionHouseFrameTabTemplate", "PanelTabButtonTemplate", "CharacterFrameTabButtonTemplate" }
+function C.TabTemplate()
+    local X = C_XMLUtil
+    if not (X and X.GetTemplateInfo) then return nil end
+    for _, t in ipairs(TEMPLATES) do
+        local ok, info = pcall(X.GetTemplateInfo, t)
+        if ok and info then return t end
+    end
+end
+
+function C.MakeTab(AH, template, like)
+    local b
+    if template then
+        local ok, made = pcall(CreateFrame, "Button", "MilkSuite_ConsumablesAHTab", AH, template)
+        if ok then b = made end
+    end
+    if not b then
+        -- A plain tab that still shows: sized like the others, with its word.
+        local okB, made = pcall(CreateFrame, "Button", "MilkSuite_ConsumablesAHTab", AH, BackdropTemplateMixin and "BackdropTemplate" or nil)
+        b = okB and made or CreateFrame("Button", "MilkSuite_ConsumablesAHTab", AH)
+        local w, h = 100, 32
+        if like and like.GetHeight then local ok, lh = pcall(like.GetHeight, like); if ok and lh and lh > 10 then h = lh end end
+        b:SetSize(w, h)
+        local fs = b:GetFontString() or b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        if b.SetFontString then b:SetFontString(fs) end
+        if b.SetNormalFontObject then b:SetNormalFontObject("GameFontNormalSmall") end
+        if b.SetBackdrop then
+            pcall(b.SetBackdrop, b, { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12,
+                insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+            pcall(b.SetBackdropColor, b, 0.15, 0.1, 0.05, 0.95)
+        end
+        b.plain = true
+    end
+    b:SetText("Consumables")
+    if not b.plain and PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, b, 0) end
+    if (b:GetWidth() or 0) < 40 then b:SetWidth(100) end
+    return b
+end
+
 function C.AddNewTab()
     local AH = AuctionHouseFrame
     if newTab or not AH then return end
+    local found = C.FindTabs(AH)
+    local last = found[#found]
+    local template = C.TabTemplate()
+    newTab = C.MakeTab(AH, template, last)
+    if last then newTab:SetPoint("LEFT", last, "RIGHT", template and -15 or 2, 0)
+    else newTab:SetPoint("TOPLEFT", AH, "BOTTOMLEFT", 10, 2) end
+    newTab:Show()
     AH.Tabs = AH.Tabs or {}
-    local last = AH.Tabs[#AH.Tabs]
-    newTab = MakeTab(AH)
-    newTab:SetText("Consumables")
-    if last then newTab:SetPoint("LEFT", last, "RIGHT", -15, 0) end
-    if PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, newTab, 0) end
     AH.Tabs[#AH.Tabs + 1] = newTab
     newTab.tabIndex = #AH.Tabs
     if newTab.SetID then newTab:SetID(newTab.tabIndex) end

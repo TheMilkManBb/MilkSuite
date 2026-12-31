@@ -1,4 +1,4 @@
-// The settings panel for MilkSuite's key buttons, Game key buttons and MilkSuite page buttons in VSD Craft.
+// The settings panel for MilkSuite's key buttons and Game key buttons in VSD Craft.
 // VSD Craft opens this page and calls connectElgatoStreamDeckSocket; settings are saved with setSettings
 // and reach the plugin as didReceiveSettings. Keys are checked with keys.js, as the plugin and app check them.
 (function () {

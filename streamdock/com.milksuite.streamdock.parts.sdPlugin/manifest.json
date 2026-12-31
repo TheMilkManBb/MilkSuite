@@ -1,0 +1,367 @@
+{
+  "SDKVersion": 3,
+  "Author": "MilkSuite",
+  "Name": "MilkSuite parts",
+  "Description": "One button for each MilkSuite page in WoW (GoldTrail, Journey, Finder, Consumables...), each with its own tab icon, through the MilkSuite Log app.",
+  "Category": "MilkSuite parts",
+  "Icon": "static/milksuite.svg",
+  "CategoryIcon": "static/milksuite.svg",
+  "URL": "https://github.com/TheMilkManBb/MilkSuite",
+  "Version": "2.5.10",
+  "CodePathWin": "plugin/index.js",
+  "CodePathMac": "plugin/index.js",
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Software": {
+    "MinimumVersion": "3.10.188.226"
+  },
+  "Nodejs": {
+    "Version": "20"
+  },
+  "Actions": [
+    {
+      "UUID": "com.milksuite.streamdock.parts.general",
+      "Name": "MilkSuite",
+      "Tooltip": "Opens MilkSuite's main window in WoW (the Stream Dock part must be on)",
+      "Icon": "static/milksuite.svg",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Settings": {},
+      "States": [
+        {
+          "Image": "static/milksuite.svg",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ]
+    },
+    {
+      "UUID": "com.milksuite.streamdock.parts.threat",
+      "Name": "Threat",
+      "Tooltip": "Opens Threat in WoW (the Stream Dock part must be on)",
+      "Icon": "static/milksuite.svg",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Settings": {},
+      "States": [
+        {
+          "Image": "static/milksuite.svg",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ]
+    },
+    {
+      "UUID": "com.milksuite.streamdock.parts.buffer",
+      "Name": "Buffer",
+      "Tooltip": "Opens Buffer in WoW (the Stream Dock part must be on)",
+      "Icon": "static/milksuite.svg",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Settings": {},
+      "States": [
+        {
+          "Image": "static/milksuite.svg",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ]
+    },
+    {
+      "UUID": "com.milksuite.streamdock.parts.manager",
+      "Name": "MilkMan-ager",
+      "Tooltip": "Opens MilkMan-ager in WoW (the Stream Dock part must be on)",
+      "Icon": "static/milksuite.svg",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Settings": {},
+      "States": [
+        {
+          "Image": "static/milksuite.svg",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ]
+    },
+    {
+      "UUID": "com.milksuite.streamdock.parts.journey",
+      "Name": "Journey",
+      "Tooltip": "Opens Journey in WoW (the Stream Dock part must be on)",
+      "Icon": "static/milksuite.svg",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Settings": {},
+      "States": [
+        {
+          "Image": "static/milksuite.svg",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ]
+    },
+    {
+      "UUID": "com.milksuite.streamdock.parts.meme",
+      "Name": "MemeBoard",
+      "Tooltip": "Opens MemeBoard in WoW (the Stream Dock part must be on)",
+      "Icon": "static/milksuite.svg",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Settings": {},
+      "States": [
+        {
+          "Image": "static/milksuite.svg",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ]
+    },
+    {
+      "UUID": "com.milksuite.streamdock.parts.gold",
+      "Name": "GoldTrail",
+      "Tooltip": "Opens GoldTrail in WoW (the Stream Dock part must be on)",
+      "Icon": "static/milksuite.svg",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Settings": {},
+      "States": [
+        {
+          "Image": "static/milksuite.svg",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ]
+    },
+    {
+      "UUID": "com.milksuite.streamdock.parts.whatsit",
+      "Name": "Whatsit4",
+      "Tooltip": "Opens Whatsit4 in WoW (the Stream Dock part must be on)",
+      "Icon": "static/milksuite.svg",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Settings": {},
+      "States": [
+        {
+          "Image": "static/milksuite.svg",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ]
+    },
+    {
+      "UUID": "com.milksuite.streamdock.parts.frametune",
+      "Name": "FrameTune",
+      "Tooltip": "Opens FrameTune in WoW (the Stream Dock part must be on)",
+      "Icon": "static/milksuite.svg",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Settings": {},
+      "States": [
+        {
+          "Image": "static/milksuite.svg",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ]
+    },
+    {
+      "UUID": "com.milksuite.streamdock.parts.bagsort",
+      "Name": "OneBagSort",
+      "Tooltip": "Opens OneBagSort in WoW (the Stream Dock part must be on)",
+      "Icon": "static/milksuite.svg",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Settings": {},
+      "States": [
+        {
+          "Image": "static/milksuite.svg",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ]
+    },
+    {
+      "UUID": "com.milksuite.streamdock.parts.journal",
+      "Name": "Quest Journal",
+      "Tooltip": "Opens Quest Journal in WoW (the Stream Dock part must be on)",
+      "Icon": "static/milksuite.svg",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Settings": {},
+      "States": [
+        {
+          "Image": "static/milksuite.svg",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ]
+    },
+    {
+      "UUID": "com.milksuite.streamdock.parts.finder",
+      "Name": "Finder",
+      "Tooltip": "Opens Finder in WoW (the Stream Dock part must be on)",
+      "Icon": "static/milksuite.svg",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Settings": {},
+      "States": [
+        {
+          "Image": "static/milksuite.svg",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ]
+    },
+    {
+      "UUID": "com.milksuite.streamdock.parts.emotes",
+      "Name": "Emote bar",
+      "Tooltip": "Opens Emote bar in WoW (the Stream Dock part must be on)",
+      "Icon": "static/milksuite.svg",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Settings": {},
+      "States": [
+        {
+          "Image": "static/milksuite.svg",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ]
+    },
+    {
+      "UUID": "com.milksuite.streamdock.parts.screen",
+      "Name": "Mini Screen",
+      "Tooltip": "Opens Mini Screen in WoW (the Stream Dock part must be on)",
+      "Icon": "static/milksuite.svg",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Settings": {},
+      "States": [
+        {
+          "Image": "static/milksuite.svg",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ]
+    },
+    {
+      "UUID": "com.milksuite.streamdock.parts.dock",
+      "Name": "Stream Dock",
+      "Tooltip": "Opens Stream Dock in WoW (the Stream Dock part must be on)",
+      "Icon": "static/milksuite.svg",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Settings": {},
+      "States": [
+        {
+          "Image": "static/milksuite.svg",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ]
+    },
+    {
+      "UUID": "com.milksuite.streamdock.parts.milktable",
+      "Name": "MilkTable",
+      "Tooltip": "Opens MilkTable in WoW (the Stream Dock part must be on)",
+      "Icon": "static/milksuite.svg",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Settings": {},
+      "States": [
+        {
+          "Image": "static/milksuite.svg",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ]
+    },
+    {
+      "UUID": "com.milksuite.streamdock.parts.consumables",
+      "Name": "Consumables",
+      "Tooltip": "Opens Consumables in WoW (the Stream Dock part must be on)",
+      "Icon": "static/milksuite.svg",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Settings": {},
+      "States": [
+        {
+          "Image": "static/milksuite.svg",
+          "TitleAlignment": "bottom",
+          "FontSize": "10"
+        }
+      ]
+    }
+  ]
+}

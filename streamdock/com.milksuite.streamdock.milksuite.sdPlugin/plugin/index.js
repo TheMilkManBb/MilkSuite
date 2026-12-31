@@ -12,7 +12,10 @@ const DIR = process.env.MILKSUITE_DOCK_DIR || path.join(process.env.LOCALAPPDATA
 const DATA = path.join(DIR, 'dock.json');
 const REQUEST = path.join(DIR, 'dock-request.txt');
 const IMG = path.join(DIR, 'dock-img');
-const WANT = path.join(DIR, 'dock-want.txt');
+// The MilkSuite parts plugin runs this same program in its "parts" role, with its picture list in a file of its own.
+const PARTS_ROLE = process.env.MILKSUITE_DOCK_ROLE === 'parts';
+const PART_ACTION = 'com.milksuite.streamdock.parts.';
+const WANT = path.join(DIR, PARTS_ROLE ? 'dock-want-parts.txt' : 'dock-want.txt');
 const BINDS = path.join(DIR, 'dock-binds.json');   // your WoW key bindings, kept by the game at logout or /reload
 const STALE_MS = 10000;
 const PER_HOUR_AFTER = 120;   // seconds of play before per-hour figures mean much
@@ -37,7 +40,7 @@ function gameLine(b) {
     const icon = K.iconOk(s.icon) ? s.icon : 'inv_misc_questionmark';
     return icon + '|' + K.cleanLabel(s.label) + '|' + (ownKey(b).combo || '');
 }
-// A MilkSuite page button: the part chosen in its settings, with that part's key and tab icon.
+// A MilkSuite page button (one per part, in the MilkSuite parts plugin): that part's key and tab icon.
 function pageLine(b) {
     const p = K.part(b.settings && b.settings.part);
     return p.icon + '|' + p.title + '|' + p.combo;
@@ -212,8 +215,11 @@ function press(context) {
 }
 
 sd = connect(m => {
-    const kind = (m.action || '').split('.').pop();
     const ctx = m.context, p = m.payload || {};
+    // A part's own button (MilkSuite parts): a page button for that part, with nothing to set.
+    const partButton = (m.action || '').startsWith(PART_ACTION);
+    const kind = partButton ? 'page' : (m.action || '').split('.').pop();
+    if (partButton) p.settings = { part: m.action.slice(PART_ACTION.length) };
     switch (m.event) {
         case 'willAppear': {
             if (!INFO.includes(kind) && !KEYS[kind] && kind !== 'gamekey' && kind !== 'page') return;

@@ -19,7 +19,7 @@ function svgOf(msg) {
 const isSvg = m => m.payload.image.startsWith('data:image/svg+xml');
 const text = m => isSvg(m) ? svgOf(m) : '';
 
-async function start(dir) {
+async function start(dir, entry = ENTRY) {
     const wss = new WebSocketServer({ port: 0, host: '127.0.0.1' });
     await new Promise(r => wss.on('listening', r));
     const port = wss.address().port;
@@ -36,8 +36,8 @@ async function start(dir) {
         r();
     }));
     const info = JSON.stringify({ application: { language: 'en', platform: 'windows', version: '3.10.200' }, devices: [] });
-    const child = spawn(process.execPath, [ENTRY, '-port', String(port), '-pluginUUID', 'PLUGINID', '-registerEvent', 'registerPlugin', '-info', info],
-        { env: { ...process.env, MILKSUITE_DOCK_DIR: dir }, cwd: path.dirname(ENTRY), stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, [entry, '-port', String(port), '-pluginUUID', 'PLUGINID', '-registerEvent', 'registerPlugin', '-info', info],
+        { env: { ...process.env, MILKSUITE_DOCK_DIR: dir }, cwd: path.dirname(entry), stdio: ['ignore', 'pipe', 'pipe'] });
     let stderr = '';
     child.stderr.on('data', d => stderr += d);
     await connected;
@@ -282,6 +282,39 @@ test('the MilkSuite Stream Dock plugin', async (t) => {
 
 // With DOCK_SAMPLE set to a dock.json the app itself wrote (MilkSuiteLog.exe --docktest <strip> <file>),
 // the plugin reads it as the app means it.
+// MilkSuite's own pages, in their own group in VSD Craft ("MilkSuite parts"): one button per part.
+const PARTS_ENTRY = process.env.PARTS_ENTRY || path.join(__dirname, '..', 'com.milksuite.streamdock.parts.sdPlugin', 'plugin', 'index.js');
+test('the MilkSuite parts plugin', async (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'msparts-'));
+    writeDock(dir, { live: true, wow: true });
+    const sd = await start(dir, PARTS_ENTRY);
+    t.after(() => { sd.stop(); fs.rmSync(dir, { recursive: true, force: true }); });
+    const Q = 'com.milksuite.streamdock.parts.';
+    const wantParts = () => { try { return fs.readFileSync(path.join(dir, 'dock-want-parts.txt'), 'utf8').split('\n').filter(Boolean); } catch { return []; } };
+    sd.send({ event: 'willAppear', action: Q + 'gold', context: 'G', payload: { settings: {}, controller: 'Keypad', coordinates: { column: 0, row: 0 } } });
+    assert.match(await sd.image('G'), /GoldTrail/, 'the GoldTrail button, with no settings to fill in');
+    assert.ok(await waitFor(() => wantParts().includes('inv_misc_coin_01|GoldTrail|Ctrl+Shift+F19')), 'asks the app for its picture in its own file');
+    assert.deepStrictEqual(readWant(dir), [], 'and leaves the main plugin\'s file alone');
+    let before = readRequest(dir);
+    sd.send({ event: 'keyUp', action: Q + 'gold', context: 'G', payload: { settings: {}, coordinates: { column: 0, row: 0 } } });
+    assert.ok(await waitFor(() => readRequest(dir) !== before && readRequest(dir).startsWith('press Ctrl+Shift+F19 ')), 'pressing it presses GoldTrail\'s key');
+    sd.send({ event: 'willAppear', action: Q + 'consumables', context: 'C', payload: { settings: {}, controller: 'Keypad', coordinates: { column: 1, row: 0 } } });
+    assert.ok(await waitFor(() => wantParts().includes('inv_potion_32|Consumables|Shift+F17')));
+    before = readRequest(dir);
+    sd.send({ event: 'keyUp', action: Q + 'consumables', context: 'C', payload: { settings: {}, coordinates: { column: 1, row: 0 } } });
+    assert.ok(await waitFor(() => readRequest(dir) !== before && readRequest(dir).startsWith('press Shift+F17 ')));
+});
+
+test('the two plugins\' button lists', () => {
+    const K = require('../com.milksuite.streamdock.milksuite.sdPlugin/propertyInspector/keys.js');
+    const main = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'com.milksuite.streamdock.milksuite.sdPlugin', 'manifest.json'), 'utf8'));
+    const parts = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'com.milksuite.streamdock.parts.sdPlugin', 'manifest.json'), 'utf8'));
+    assert.ok(!main.Actions.some(a => a.UUID.endsWith('.page')), 'the in-game buttons no longer hold the MilkSuite pages');
+    assert.notStrictEqual(parts.Category, main.Category, 'the pages are a group of their own');
+    assert.deepStrictEqual(parts.Actions.map(a => [a.UUID, a.Name]), K.PARTS.map(p => ['com.milksuite.streamdock.parts.' + p.part, p.title]), 'one button per part, in the parts list\'s order');
+    assert.strictEqual(parts.Version, main.Version);
+});
+
 test('reads the file the app writes', { skip: !process.env.DOCK_SAMPLE }, async (t) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dock-'));
     const d = JSON.parse(fs.readFileSync(process.env.DOCK_SAMPLE, 'utf8'));

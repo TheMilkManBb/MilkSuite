@@ -111,13 +111,15 @@ namespace MilkSuiteLog
         {
             string root = DockLink.PluginsRoot();
             var bytes = DockLink.PluginBytes();
+            var parts = DockLink.PluginBytes(DockLink.PartsFolder);
             if (bytes == null) dockNote = "This copy of the app has no Stream Dock plugin inside.";
             else if (!Directory.Exists(Path.GetDirectoryName(root))) dockNote = "VSD Craft isn't installed on this PC (or hasn't been opened yet). Install it from VSDinside, open it once, then try again.";
             else
             {
                 Directory.CreateDirectory(root);
                 string err = DockLink.Install(bytes, root);
-                dockNote = err ?? "Installed. Close and reopen VSD Craft to see MilkSuite in its list.";
+                if (err == null && parts != null) err = DockLink.Install(parts, root, DockLink.PartsFolder);
+                dockNote = err ?? "Installed. Close and reopen VSD Craft to see MilkSuite (the in-game buttons) and MilkSuite parts (a button for each page) in its list.";
                 if (err == null && !settings.DockOn) { settings.DockOn = true; settings.Save(settingsFile); StartDock(); }
             }
             WebDock();

@@ -212,6 +212,15 @@ check(tableMsg == "", "the MilkTable key opens MilkTable")
 SlashCmdList.MILKTABLE = nil
 _G.MilkSuite_DockPart16:Click()
 check(printed[2] and printed[2]:find("MilkTable"), "no MilkTable: says so")
+-- A key press reaches a button as a press down (and sometimes a release too): the page opens once, not open-then-shut.
+local P = _G.MilkSuite_DockPart7
+check(P._clicks and P._clicks.AnyDown, "page buttons answer the key going down (the way WoW sends bound keys now)")
+local n0 = #toggled
+P:GetScript("OnClick")(P, "LeftButton", true); P:GetScript("OnClick")(P, "LeftButton", false)
+check(#toggled == n0 + 1, "a press down then up opens the page once: " .. (#toggled - n0))
+Tick(1)
+P:GetScript("OnClick")(P, "LeftButton", false)
+check(#toggled == n0 + 2, "a release alone (older clients) still opens it")
 Suite.Toggle, Suite.ModuleAddonState, Suite.Print = realToggle, realState, realPrint
 
 COMBAT = true
@@ -267,6 +276,9 @@ local BINDINGS = {
     { "JUMP", "SPACE" },                      -- a game action with no icon of ours
     { "MULTIACTIONBAR3BUTTON9" },             -- no key: left out
     { "ACTIONBUTTON4", "4" },                 -- an empty slot: just the action's name
+    { "BONUSACTIONBUTTON1", "CTRL-1" },       -- the pet bar: a pet ability
+    { "BONUSACTIONBUTTON2", "CTRL-2" },       -- the pet bar: Attack (the game's own word and icon)
+    { "SHAPESHIFTBUTTON1", "CTRL-3" },        -- the stance / form bar
 }
 function GetNumBindings() return #BINDINGS end
 function GetBinding(i) local b = BINDINGS[i]; return b[1], "BINDING_HEADER_X", b[2], b[3] end
@@ -299,6 +311,15 @@ function GetSpellInfo(id) if id == 20572 then return "Blood Fury" end if id == "
 function GetSpellTexture(id) if id == "Fireball" or id == 133 then return 135812 end end
 function GetItemInfoInstant(n) if n == "Hearthstone" then return 6948 end end
 function GetMacroInfo(n) if n == "Pull" then return "Pull", 134400 end end
+-- Newer clients: name, icon, isToken, isActive, autoCastAllowed, autoCastEnabled, spell.
+function GetPetActionInfo(i)
+    if i == 1 then return "Claw", 132140, false, false, true, true, 16827 end
+    if i == 2 then return "PET_ACTION_ATTACK", "PET_ATTACK_TEXTURE", true end
+end
+PET_ACTION_ATTACK, PET_ATTACK_TEXTURE = "Attack", "Interface\\Icons\\Ability_GhoulFrenzy"
+function GetShapeshiftFormInfo(i) if i == 1 then return 132276, true, true, 5487 end end
+local realSpell2 = GetSpellInfo
+function GetSpellInfo(id) if id == 5487 then return "Bear Form" end if id == 16827 then return "Claw" end return realSpell2(id) end
 Fire("PLAYER_LOGOUT")
 local B = MilkSuite_DockDB.binds
 check(type(B) == "table" and type(B.keys) == "table" and B.who and B.at, "the key bindings are kept at logout")
@@ -315,20 +336,25 @@ check(k["ALT-CTRL-SHIFT-7"] and k["ALT-CTRL-SHIFT-7"].n == "Hearthstone" and k["
 check(k["SHIFT-G"] and k["SHIFT-G"].n == "Fireball" and k["SHIFT-G"].s == 133, "a key set to a spell by name")
 check(k["ALT-H"] and k["ALT-H"].n == "Hearthstone" and k["ALT-H"].t == 6948, "a key set to an item by name")
 check(k["CTRL-Q"] and k["CTRL-Q"].n == "Pull", "a key set to a macro by name")
+check(k["CTRL-1"] and k["CTRL-1"].n == "Claw" and k["CTRL-1"].f == 132140 and k["CTRL-1"].s == 16827, "a pet ability: its name, icon number and spell")
+check(k["CTRL-2"] and k["CTRL-2"].n == "Attack" and k["CTRL-2"].i == "ability_ghoulfrenzy", "the pet's Attack: the game's word and icon")
+check(k["CTRL-3"] and k["CTRL-3"].n == "Bear Form" and k["CTRL-3"].f == 132276, "a stance or form")
+check(k["F"].f == 135041, "a macro keeps its icon number, for the app to turn into a picture (a /sit macro with a campfire)")
+check(k["CTRL-Q"].f == 134400, "a key set to a macro by name: its icon number too")
 check(k["CTRL-SHIFT-F1"] == nil, "MilkSuite's own keys are left out")
 local n = 0; for _ in pairs(k) do n = n + 1 end
-check(n == 13, "only keys that are bound: " .. n)
-check(type(MilkSuite_DockDB.binds.n) == "number" and MilkSuite_DockDB.binds.n == 13, "and how many, for the app to show")
+check(n == 16, "only keys that are bound: " .. n)
+check(type(MilkSuite_DockDB.binds.n) == "number" and MilkSuite_DockDB.binds.n == 16, "and how many, for the app to show")
 
 -- Saved as you play too (in case anything goes wrong at logout), and on demand.
 MilkSuite_DockDB.binds = nil
 Fire("UPDATE_BINDINGS"); Tick(3); RunTimers()
-check(MilkSuite_DockDB.binds and MilkSuite_DockDB.binds.n == 13, "changing a key binding saves the list again")
+check(MilkSuite_DockDB.binds and MilkSuite_DockDB.binds.n == 16, "changing a key binding saves the list again")
 MilkSuite_DockDB.binds = nil
 CHAT = {}
 SlashCmdList.MILKSUITE_DOCK("binds")
-check(MilkSuite_DockDB.binds and MilkSuite_DockDB.binds.n == 13, "/streamdock binds saves them now")
-check((CHAT[#CHAT] or ""):find("13", 1, true) and (CHAT[#CHAT] or ""):find("/reload", 1, true), "and says how many, and to /reload so the app sees them: " .. tostring(CHAT[#CHAT]))
+check(MilkSuite_DockDB.binds and MilkSuite_DockDB.binds.n == 16, "/streamdock binds saves them now")
+check((CHAT[#CHAT] or ""):find("16", 1, true) and (CHAT[#CHAT] or ""):find("/reload", 1, true), "and says how many, and to /reload so the app sees them: " .. tostring(CHAT[#CHAT]))
 
 out(fails == 0 and "ALL GOOD" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)

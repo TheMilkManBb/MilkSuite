@@ -41,7 +41,8 @@ namespace MilkSuiteLog
                             string label = (e.Str("n") ?? "").Trim();
                             string icon = (e.Str("i") ?? "").ToLowerInvariant();
                             if (!IconName.IsMatch(icon)) icon = null;
-                            long s = e.Long("s"), t = e.Long("t");
+                            long s = e.Long("s"), t = e.Long("t"), f = e.Long("f");
+                            if (icon == null && f > 0 && f < int.MaxValue) icon = Ok(IconFiles.Name((int)f));   // the very icon the game shows
                             if (icon == null && s > 0 && spellIcon != null) icon = Ok(spellIcon((int)s));
                             if (icon == null && t > 0 && itemIcon != null) icon = Ok(itemIcon((int)t));
                             if (label.Length == 0 && icon == null) continue;

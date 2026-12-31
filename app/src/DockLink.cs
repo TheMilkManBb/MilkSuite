@@ -18,7 +18,9 @@ namespace MilkSuiteLog
     static class DockLink
     {
         public const string PluginFolder = "com.milksuite.streamdock.milksuite.sdPlugin";
-        public const string Resource = "dock/" + PluginFolder;
+        /// <summary>MilkSuite's pages, one button each, in a group of their own in VSD Craft.</summary>
+        public const string PartsFolder = "com.milksuite.streamdock.parts.sdPlugin";
+        public static readonly string[] Folders = { PluginFolder, PartsFolder };
 
         public static Dictionary<string, object> Info(DockState st, long? dayStart, bool wowFound, DateTime nowUtc)
         {
@@ -83,21 +85,27 @@ namespace MilkSuiteLog
         [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
         [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint type);
 
+        // F13-F24: few keyboards have them, so Windows may not know their keyboard codes; WoW needs the code.
+        static readonly byte[] FKeyScan = { 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x6B, 0x6C, 0x6D, 0x6E, 0x76 };
+        /// <summary>The keyboard code for F13-F24, or -1 to ask Windows.</summary>
+        public static int ScanCode(byte vk) { return vk >= 0x7C && vk <= 0x87 ? FKeyScan[vk - 0x7C] : -1; }
+        static byte Scan(byte vk) { int s = ScanCode(vk); return s >= 0 ? (byte)s : (byte)MapVirtualKey(vk, 0); }
+
         /// <summary>Presses these keys, only if WoW is the window in front. True if pressed.</summary>
         public static bool Press(DockKeys.Key[] keys, IntPtr wow)
         {
             if (keys == null || keys.Length == 0 || wow == IntPtr.Zero || GetForegroundWindow() != wow) return false;
             if (keys.Any(k => k.Vk == 0x5B || k.Vk == 0x5C) || (keys.Any(k => k.Vk == 0x12) && keys.Any(k => k.Vk == 0x73))) return false;   // never Windows or Alt+F4
-            foreach (var k in keys) keybd_event(k.Vk, (byte)MapVirtualKey(k.Vk, 0), k.Extended ? 1u : 0u, UIntPtr.Zero);
+            foreach (var k in keys) keybd_event(k.Vk, Scan(k.Vk), k.Extended ? 1u : 0u, UIntPtr.Zero);
             System.Threading.Thread.Sleep(30);
-            for (int i = keys.Length - 1; i >= 0; i--) keybd_event(keys[i].Vk, (byte)MapVirtualKey(keys[i].Vk, 0), (keys[i].Extended ? 1u : 0u) | 2u, UIntPtr.Zero);
+            for (int i = keys.Length - 1; i >= 0; i--) keybd_event(keys[i].Vk, Scan(keys[i].Vk), (keys[i].Extended ? 1u : 0u) | 2u, UIntPtr.Zero);
             return true;
         }
 
         /// <summary>The plugin's installer file, built into the app (null if this build has none).</summary>
-        public static byte[] PluginBytes()
+        public static byte[] PluginBytes(string folder = PluginFolder)
         {
-            using (var s = typeof(DockLink).Assembly.GetManifestResourceStream(Resource))
+            using (var s = typeof(DockLink).Assembly.GetManifestResourceStream("dock/" + folder))
             {
                 if (s == null) return null;
                 using (var ms = new MemoryStream()) { s.CopyTo(ms); return ms.ToArray(); }
@@ -111,9 +119,9 @@ namespace MilkSuiteLog
         }
 
         /// <summary>Unpacks the plugin into the plugins folder, replacing an older copy. Null if it worked, else what went wrong.</summary>
-        public static string Install(byte[] zip, string pluginsRoot)
+        public static string Install(byte[] zip, string pluginsRoot, string folder = PluginFolder)
         {
-            string target = Path.Combine(pluginsRoot, PluginFolder);
+            string target = Path.Combine(pluginsRoot, folder);
             string fresh = target + ".new";
             try
             {
@@ -124,8 +132,8 @@ namespace MilkSuiteLog
                     foreach (var e in z.Entries)
                     {
                         string name = e.FullName.Replace('\\', '/');
-                        if (!name.StartsWith(PluginFolder + "/")) return "The plugin file isn't right.";
-                        string rel = name.Substring(PluginFolder.Length + 1);
+                        if (!name.StartsWith(folder + "/")) return "The plugin file isn't right.";
+                        string rel = name.Substring(folder.Length + 1);
                         if (rel.Length == 0) continue;
                         string dest = Path.GetFullPath(Path.Combine(fresh, rel));
                         if (!dest.StartsWith(freshFull, StringComparison.OrdinalIgnoreCase)) return "The plugin file isn't right.";

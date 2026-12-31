@@ -31,7 +31,9 @@
     <Reference Include="System.Net.Http" />
     <EmbeddedResource Include="..\assets\hearthstone.ico" LogicalName="hearthstone.ico" />
     <EmbeddedResource Include="converter.html" LogicalName="converter.html" />
+    <EmbeddedResource Include="icon-files.txt.gz" LogicalName="icon-files.txt.gz" />
     <EmbeddedResource Include="..\..\streamdock\release\com.milksuite.streamdock.milksuite.sdPlugin" LogicalName="dock/com.milksuite.streamdock.milksuite.sdPlugin" Condition="Exists('..\..\streamdock\release\com.milksuite.streamdock.milksuite.sdPlugin')" />
+    <EmbeddedResource Include="..\..\streamdock\release\com.milksuite.streamdock.parts.sdPlugin" LogicalName="dock/com.milksuite.streamdock.parts.sdPlugin" Condition="Exists('..\..\streamdock\release\com.milksuite.streamdock.parts.sdPlugin')" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="..\ui\**\*" LogicalName="ui/%(RecursiveDir)%(Filename)%(Extension)" />

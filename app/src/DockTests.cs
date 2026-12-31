@@ -104,6 +104,8 @@ namespace MilkSuiteLog
             Check(vk != null && vk.Select(k => k.Vk).SequenceEqual(new byte[] { 0x11, 0x10, 0x4D }), "Ctrl+Shift+M presses Ctrl, Shift, M");
             vk = DockKeys.Keys("Up");
             Check(vk != null && vk.Length == 1 && vk[0].Vk == 0x26 && vk[0].Extended, "arrow keys are pressed as the arrow keys, not the number pad");
+            Check(DockLink.ScanCode(0x7C) == 0x64 && DockLink.ScanCode(0x83) == 0x6B && DockLink.ScanCode(0x87) == 0x76, "F13-F24 get their keyboard codes even where Windows doesn't give them");
+            Check(DockLink.ScanCode(0x70) == -1, "other keys: Windows' own code");
             Check(DockKeys.Keys("Alt+F4") == null && DockKeys.Keys("Win+R") == null && DockKeys.Keys("junk") == null, "a refused or unknown key presses nothing");
             Check(DockKeys.Keys("Numpad5")[0].Vk == 0x65 && DockKeys.Keys("'")[0].Vk == 0xDE && DockKeys.Keys("F24")[0].Vk == 0x87, "number pad, punctuation, F24");
             vk = DockKeys.Keys("Ctrl+Shift+F13");
@@ -218,11 +220,20 @@ namespace MilkSuiteLog
                 msg = DockLink.Install(Zip(new Dictionary<string, string> { { name + "/../evil.txt", "x" }, { name + "/manifest.json", "{}" } }), root);
                 Check(msg != null && !File.Exists(Path.Combine(root, "evil.txt")), "a file aiming outside the plugin's folder is refused");
                 Check(DockLink.Install(new byte[] { 1, 2, 3 }, root) != null, "a broken plugin file is refused");
+                string parts = DockLink.PartsFolder;
+                msg = DockLink.Install(Zip(new Dictionary<string, string> { { parts + "/manifest.json", "{}" } }), root, parts);
+                Check(msg == null && File.Exists(Path.Combine(root, parts, "manifest.json")) && File.Exists(Path.Combine(root, name, "manifest.json")),
+                    "the MilkSuite parts plugin installs beside the main one");
+                File.WriteAllText(Path.Combine(dir, "dock-want.txt"), "inv_misc_rune_01|Hearth|Shift+H\n");
+                File.WriteAllText(Path.Combine(dir, "dock-want-parts.txt"), "inv_misc_coin_01|GoldTrail|Ctrl+Shift+F19\n");
+                Check(DockIcons.WantLines(dir).Count == 2, "the pictures both plugins ask for are drawn");
             }
             finally { try { Directory.Delete(dir, true); } catch { } }
 
             var bundled = DockLink.PluginBytes();
             Check(bundled != null && bundled.Length > 1000, "the Stream Dock plugin is inside the app");
+            var bundledParts = DockLink.PluginBytes(DockLink.PartsFolder);
+            Check(bundledParts != null && bundledParts.Length > 1000, "and the MilkSuite parts plugin");
             if (sampleOut != null) DockLink.Write(sampleOut, DockLink.Info(st, 1200000, true, DateTime.UtcNow));
 
             // Your WoW key bindings, kept by the game at logout, for the Game key button's name and icon.
@@ -243,7 +254,14 @@ namespace MilkSuiteLog
             Check(bk != null && bf("Shift+M", "label") == "Swift Brown Horse" && bf("Shift+M", "icon") == "ability_mount_ridinghorse", "bindings: a mount, its icon found from its spell");
             Check(bf("3", "icon") == "spell_fire_flamebolt" && !asked.Contains("s133"), "an icon the game named is used as it is");
             Check(bf("Ctrl+E", "label") == "Hearthstone" && bf("Ctrl+E", "icon") == "inv_misc_rune_01", "an item's icon from the item");
-            Check(bf("F", "label") == "Pull" && bf("F", "icon") == null, "a macro: its name, no icon");
+            Check(bf("F", "label") == "Pull" && bf("F", "icon") == null, "a macro with no icon number: its name, no icon");
+            Check(IconFiles.Name(135041) == "inv_shoulder_10" && IconFiles.Name(134400) == "inv_misc_questionmark" && IconFiles.Name(1) == null,
+                "the game's icon numbers turn into icon names");
+            var fileBinds = DockBinds.Read("MilkSuite_DockDB = { [\"binds\"] = { [\"keys\"] = { [\"X\"] = { [\"n\"] = \"Sit\", [\"f\"] = 135041, }, "
+                + "[\"CTRL-1\"] = { [\"n\"] = \"Claw\", [\"f\"] = 132140, [\"s\"] = 16827, }, }, }, }", id => "wrong_from_spell", null);
+            var fk = fileBinds == null ? null : (Dictionary<string, object>)fileBinds["keys"];
+            Check(fk != null && fk.ContainsKey("X") && ((Dictionary<string, object>)fk["X"])["icon"] as string == "inv_shoulder_10", "a macro's icon number: its picture");
+            Check(fk != null && fk.ContainsKey("Ctrl+1") && ((Dictionary<string, object>)fk["Ctrl+1"])["icon"] as string == "ability_druid_rake", "a pet ability: the icon the game shows, before asking Wowhead");
             Check(!bk.ContainsKey("Alt+F4") && bk.Count == 5, "keys MilkSuite can't press are left out: " + string.Join(", ", bk.Keys));
             Check(bf("M", "icon") == null && bf("M", "label") == "Toggle World Map", "an odd icon name is dropped");
             Check(DockBinds.Read("junk {{", null, null) == null, "an unreadable file: nothing");

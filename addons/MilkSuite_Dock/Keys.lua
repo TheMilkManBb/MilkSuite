@@ -36,7 +36,16 @@ local function OpenPart(key)
 end
 for i, key in ipairs(Keys.PARTS) do
     local b = CreateFrame("Button", "MilkSuite_DockPart" .. i, UIParent)
-    b:SetScript("OnClick", function() OpenPart(key) end)
+    -- Newer clients send a bound key to a button as a press down (older ones as a release), and some send both:
+    -- answer the first and skip its release, so the page opens once instead of opening and shutting.
+    if b.RegisterForClicks then b:RegisterForClicks("AnyDown", "AnyUp") end
+    local downAt = nil
+    b:SetScript("OnClick", function(_, _, down)
+        local now = GetTime and GetTime() or 0
+        if down then downAt = now
+        elseif downAt and now - downAt < 0.5 then downAt = nil; return end
+        OpenPart(key)
+    end)
     b:Hide()
     Keys.LIST[#Keys.LIST + 1] = { key = (i <= 12 and "CTRL-SHIFT-F" .. (12 + i)) or ("SHIFT-F" .. i), click = "MilkSuite_DockPart" .. i }
 end
