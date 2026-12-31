@@ -74,6 +74,13 @@ namespace MilkSuiteLog
             return url != null && url.StartsWith(DownloadPrefix, StringComparison.Ordinal) && url.IndexOf("..", StringComparison.Ordinal) < 0;
         }
 
+        public const double EveryHours = 3;
+        /// <summary>Time to look for a newer app again? Every 3 hours, or if the clock went backwards.</summary>
+        public static bool Due(DateTime lastCheck, DateTime now)
+        {
+            return lastCheck > now || (now - lastCheck).TotalHours >= EveryHours;
+        }
+
         /// <summary>The newest public release if it's newer than this app, else null. Throws if GitHub can't be reached.</summary>
         public static Release Check()
         {

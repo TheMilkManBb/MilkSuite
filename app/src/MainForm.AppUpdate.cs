@@ -14,15 +14,19 @@ namespace MilkSuiteLog
     {
         bool appCheckStarted, checkingApp;
 
-        /// <summary>Once per start, about half a minute in, and at most once a day: is there a newer app?</summary>
+        /// <summary>Is there a newer app? Half a minute after starting, then every 3 hours while it runs
+        /// (it often sits in the tray for days, and a release can come out at any time).</summary>
         void StartAppCheck()
         {
             if (appCheckStarted) return;
             appCheckStarted = true;
             if (Installer.ThisIsPrivate || OnlyWow != null) return;   // private copies update by zip; tests stay offline
-            var t = new System.Windows.Forms.Timer { Interval = 30000 };
-            t.Tick += (s, e) => { t.Stop(); t.Dispose(); CheckAppUpdate(false); };
-            t.Start();
+            var first = new System.Windows.Forms.Timer { Interval = 30000 };
+            first.Tick += (s, e) => { first.Stop(); first.Dispose(); CheckAppUpdate(false); };
+            first.Start();
+            var again = new System.Windows.Forms.Timer { Interval = 15 * 60 * 1000 };   // looks every 15 min whether 3 hours have passed
+            again.Tick += (s, e) => CheckAppUpdate(false);
+            again.Start();
         }
 
         void CheckAppUpdate(bool asked)
@@ -35,7 +39,8 @@ namespace MilkSuiteLog
                         "Check the public version on GitHub anyway? If you install it, it replaces this copy, and anything made only for this copy may go.",
                         AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             }
-            if (!asked && (DateTime.Now - settings.LastAppCheck).TotalHours < 20) return;
+            if (!asked && !SelfUpdate.Due(settings.LastAppCheck, DateTime.Now)) return;
+            if (!asked && pendingRelease != null) return;   // already told, waiting for a click
             checkingApp = true;
             if (asked) SetStatus("Checking GitHub for a newer MilkSuite Log...");
             ThreadPool.QueueUserWorkItem(_ =>

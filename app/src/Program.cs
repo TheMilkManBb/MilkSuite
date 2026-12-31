@@ -220,6 +220,12 @@ namespace MilkSuiteLog
             string tmp = args[1];
             int fails = 0;
             Action<bool, string> check = (c, w) => { Console.WriteLine((c ? "ok:   " : "FAIL: ") + w); if (!c) fails++; };
+            // When to look for a newer app: a few minutes after starting, then every 3 hours while it runs.
+            var t0 = new DateTime(2026, 12, 31, 12, 0, 0);
+            check(SelfUpdate.Due(DateTime.MinValue, t0), "never checked: check");
+            check(!SelfUpdate.Due(t0.AddHours(-1), t0), "checked an hour ago: wait");
+            check(SelfUpdate.Due(t0.AddHours(-3), t0), "checked 3 hours ago: check again");
+            check(SelfUpdate.Due(t0.AddHours(1), t0), "a check 'in the future' (clock changed): check");
             string pre = SelfUpdate.DownloadPrefix + "v2.5.0/";
             Func<string, string, string, string> json = (tag, zipUrl, extra) =>
                 "{\"tag_name\":\"" + tag + "\",\"body\":\"**New** stuff\",\"html_url\":\"https://github.com/x\",\"draft\":false,\"prerelease\":false" + extra +

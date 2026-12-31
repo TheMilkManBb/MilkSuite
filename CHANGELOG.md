@@ -4,6 +4,15 @@ From 2.0.0 the addons and the MilkSuite Log app share one version number and com
 Before that, each version lists the app version it shipped alongside.
 Versions before 1.4.0 were not kept.
 
+## 2.5.16
+
+**Test build (unstable).** 3.0 will be the next stable release.
+
+- **MilkSuite Log notices new versions sooner.** It used to look for an update only once, half a
+  minute after starting, and then not again for 20 hours, so if it sat in the tray a new release
+  could go unnoticed for a day or more. It now looks again every 3 hours while it runs, and tells
+  you (a tray notice if the window is hidden).
+
 ## 2.5.15
 
 **Test build (unstable).** 3.0 will be the next stable release.
