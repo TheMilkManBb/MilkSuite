@@ -78,11 +78,76 @@ G.AI = realAI
 for _ = 1, 12 do Tick(0.5) end
 check(t.state.moves >= 2 or t.status == "over", "once fixed, the computer carries on (it isn't stuck for good)")
 
+-- 4b. an error while drawing the board goes in the log too, and the log says if the animation timer runs
+ann.MT.UI.Safely("game", function() error("board broke") end)
+check(ann.MT.DebugText():find("drawing the game", 1, true) and ann.MT.DebugText():find("board broke", 1, true), "a drawing error is in the log")
+check(ann.MT.DebugText():find("Last drawing: the game", 1, true) and ann.MT.DebugText():find("FAILED", 1, true), "and the last drawing says it failed")
+Tick(0.1)
+check(ann.MT.DebugText():find("Animation timer: %d+ ticks"), "the log says whether the animation timer is ticking")
+
 -- 5. /table debug shows the log in a box to copy
 SlashCmdList = SlashCmdList or {}
 ann.env.SlashCmdList.MILKTABLE("debug")
 local box = ann.env.MilkTableDebug
 check(box and box:IsShown(), "/table debug opens a box with the log")
 check(box and box.edit and (box.edit:GetText() or ""):find("MilkTable", 1, true), "holding the log, ready to copy")
+
+-- 6. A game like the user's: no realm name from the game ("Economy-"), and messages signed
+-- "Name Something" with a space. Your own party message must be known as yours, and names
+-- must never get a dangling "-".
+NET = {}
+local P2 = {}
+local function Player2(name, group)
+  local env = setmetatable({}, { __index = _G })
+  env.UnitName = function(u)
+    if u == "player" then return name end
+    local i = tonumber(tostring(u):match("^party(%d+)$"))
+    local others = {}
+    for _, g in ipairs(group) do if g ~= name then others[#others + 1] = g end end
+    if i and others[i] then return others[i] .. " Overdraft" end
+  end
+  env.GetNormalizedRealmName = function() return nil end
+  env.GetRealmName = function() return "" end
+  env.IsInGroup = function() return true end
+  env.IsInRaid = function() return false end
+  env.GetNumGroupMembers = function() return #group end
+  env.UnitIsUnit = function(a, b) return a == b end
+  env.UnitInParty = function(n) n = tostring(n):match("^[^%- ]+"); for _, g in ipairs(group) do if g == n then return true end end end
+  env.C_ChatInfo = { RegisterAddonMessagePrefix = function() return true end,
+    SendAddonMessage = function(prefix, msg, chan, target)
+      NET[#NET + 1] = { prefix = prefix, msg = msg, chan = chan, target = target, from = name .. " Overdraft" }
+      return 0
+    end }
+  local MT = H.Load(DIR, env)
+  MT.SetUpDB(); if MT.OnReady then MT.OnReady() end
+  local p = { MT = MT, env = env }
+  MT.ShowInvite = function(inv) p.invite = inv end
+  P2[name] = p
+  return p
+end
+local function Deliver2()
+  while #NET > 0 do
+    local m = table.remove(NET, 1)
+    if m.chan == "WHISPER" then
+      local to = P2[(m.target or ""):match("^[^%- ]+")]
+      if to then to.MT.Receive(m.prefix, m.msg, m.chan, m.from) end
+    else
+      for _, p in pairs(P2) do p.MT.Receive(m.prefix, m.msg, m.chan, m.from) end   -- you hear your own party message too
+    end
+  end
+end
+local function Pump2(n) for _ = 1, n or 6 do Deliver2(); Tick(0.5); Deliver2() end end
+local eco = Player2("Economy", { "Economy", "Bot" })
+local bot = Player2("Bot", { "Economy", "Bot" })
+check(not eco.MT.Me():find("-$"), "no dangling '-' on my own name: " .. eco.MT.Me())
+check(eco.MT.IsMe("Economy Overdraft") and not eco.MT.IsMe("Bot Overdraft") and not eco.MT.IsMe("Economyx"), "'Economy Overdraft' is me; 'Bot Overdraft' isn't")
+eco.MT.Host("rps"); eco.MT.InviteParty(); Pump2()
+check(not eco.invite, "my own party invite doesn't pop up an invite to myself")
+check(bot.invite, "Bot is invited")
+for _, l in ipairs(eco.MT.log) do check(not l:find("WHISPER [^:]*%-:"), "no whisper to a name ending in '-': " .. l) end
+bot.MT.AcceptInvite(); Pump2()
+check(#eco.MT.table.seats == 2, "Bot sits down at Economy's table")
+eco.MT.Start(); Pump2()
+check(bot.MT.table and bot.MT.table.status == "playing" and bot.MT.MySeat() == 2, "the game starts for Bot, in seat 2")
 
 H.Finish()

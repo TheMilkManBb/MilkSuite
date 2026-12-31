@@ -37,7 +37,9 @@ end
 -- still called, so nothing is left half-way).
 local runs, loops = {}, {}
 local clock = CreateFrame("Frame", nil, UIParent)
+K.clock = { ticks = 0, at = nil, running = function() local n = 0; for _ in pairs(runs) do n = n + 1 end; return n end }
 clock:SetScript("OnUpdate", function(_, elapsed)
+    K.clock.ticks, K.clock.at = K.clock.ticks + 1, GetTime()
     local now_ = {}
     for key, r in pairs(runs) do now_[#now_ + 1] = key end   -- a finished run may start another
     for _, key in ipairs(now_) do
@@ -46,10 +48,13 @@ clock:SetScript("OnUpdate", function(_, elapsed)
         r.t = r.t + (elapsed or 0)
         local p = math.min(1, r.t / r.len)
         local ok, err = pcall(r.step, p)
-        if not ok then geterrorhandler()(err) end
+        if not ok and MT.Caught then MT.Caught("animation step", err) end
         if p >= 1 and runs[key] == r then
             runs[key] = nil
-            if r.done then r.done() end
+            if r.done then
+                local ok2, err2 = pcall(r.done)
+                if not ok2 and MT.Caught then MT.Caught("animation end", err2) end
+            end
         end
         end
     end

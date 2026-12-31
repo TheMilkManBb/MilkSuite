@@ -15,22 +15,31 @@ local function Realm()
     if (not r or r == "") and GetRealmName then r = (GetRealmName() or ""):gsub("[%s%-]", "") end
     return r or ""
 end
-function MT.Me() return (UnitName("player") or "?") .. "-" .. Realm() end
+-- Some games give no realm name: then names have no "-Realm" at all (a dangling "Name-" can't be
+-- whispered to).
+function MT.Me()
+    local r = Realm()
+    return (UnitName("player") or "?") .. (r ~= "" and ("-" .. r) or "")
+end
 local function Norm(n)
     n = tostring(n or "")
     if n == "" then return n end
     n = n:sub(1, 1):upper() .. n:sub(2)
-    if not n:find("-", 1, true) then n = n .. "-" .. Realm() end
+    n = n:gsub("%-$", "")
+    local r = Realm()
+    if r ~= "" and not n:find("[%- ]") then n = n .. "-" .. r end
     return n
 end
 function MT.Short(n) return (tostring(n or ""):match("^[^-]+")) end
 -- 0.2.2: is this name me? Realm names can come written different ways ("Test Realm",
 -- "TestRealm", or left off), so only the parts that matter are compared.
 local function LooseRealm(r) return (tostring(r or ""):gsub("[%s%-']", ""):lower()) end
+-- Some games sign messages "Name Realm" (a space, not "-"), while UnitName gives just "Name".
 function MT.IsMe(n)
     n = tostring(n or "")
-    local name, realm = n:match("^([^-]+)%-?(.*)$")
-    if not name or name:lower() ~= tostring(UnitName("player") or ""):lower() then return false end
+    local name, realm = n:match("^([^%- ]+)[%- ]?(.*)$")
+    local mine = tostring(UnitName("player") or ""):match("^[^%- ]+") or ""
+    if not name or name:lower() ~= mine:lower() then return false end
     if realm == "" then return true end
     local mine = LooseRealm(Realm())
     return mine == "" or LooseRealm(realm) == mine
@@ -221,9 +230,11 @@ local function ApplyMove(t, move)
     local seat = (G.Mover and G.Mover(t.state, move)) or G.Turn(t.state)
     G.Apply(t.state, seat, move)
     t.seq = t.seq + 1
+    MT.Log("move " .. t.seq .. ": seat " .. tostring(seat) .. (t.ai[seat] and " (computer)" or "") .. " " .. tostring(move))
     t.lastMove = { seat = seat, move = move }
     t.aiAt = nil
     if G.Result(t.state) then
+        MT.Log("game over")
         t.status = "over"
         RecordResult(t)
     end
@@ -444,7 +455,10 @@ function MT.MakeMove(move)
     local t = T()
     if not (t and t.status == "playing") then return false end
     local G, seat = MT.Games[t.game], MT.MySeat()
-    if not (seat and G.Legal(t.state, seat, move)) then return false end
+    if not (seat and G.Legal(t.state, seat, move)) then
+        MT.Log("my move refused: " .. tostring(move) .. (seat and "" or " (I have no seat)"))
+        return false
+    end
     if MT.IsHost() then HostApply(t, move)
     else
         t.waiting = true
@@ -749,12 +763,15 @@ function MT.DebugText()
             local turn = G.Waiting and table.concat(G.Waiting(t.state), ",") or tostring(G.Turn(t.state))
             A("Moves: " .. t.seq .. ", waiting on seat " .. turn .. (t.aiAt and " (computer thinking)" or "") .. (t.waiting and ", my move sent, no answer yet" or ""))
         end
-        local now = GetTime()
         for n, at in pairs(t.heard) do if not MT.IsMe(n) and not MT.IsComputer(n) then A("Last heard from " .. n .. ": " .. math.floor(now - at) .. "s ago") end end
     else
         A("Table: none")
     end
     if MT.invite then A("Invite waiting from " .. MT.invite.host .. " (" .. MT.invite.game .. ")") end
+    local now = GetTime()
+    local ck = MT.Kit and MT.Kit.clock
+    if ck then A("Animation timer: " .. (ck.at and (ck.ticks .. " ticks, last " .. string.format("%.1f", now - ck.at) .. "s ago") or "never ticked") .. ", " .. ck.running() .. " animations running") end
+    if MT.lastDraw then A("Last drawing: the " .. MT.lastDraw.what .. ", " .. string.format("%.1f", now - MT.lastDraw.at) .. "s ago, " .. (MT.lastDraw.ok and "fine" or "FAILED")) end
     A("Errors: " .. (#MT.errors == 0 and "none" or ""))
     for _, e in ipairs(MT.errors) do A("  " .. e) end
     A("Messages (newest last):")

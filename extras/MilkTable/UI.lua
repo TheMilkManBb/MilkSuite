@@ -374,9 +374,11 @@ end
 -- instead of quietly leaving the whole window stuck.
 local told = {}
 function U.Safely(what, f, ...)
-    local ok, err = pcall(f, ...)
+    local ok, err = xpcall(f, function(e) return tostring(e) .. ((debugstack and ("\n" .. debugstack(2, 6, 0))) or "") end, ...)
+    MT.lastDraw = { at = GetTime(), what = what, ok = ok }
     if not ok then
-        err = tostring(err)
+        if MT.Caught then MT.Caught("drawing the " .. what, err) end
+        err = tostring(err):match("^[^\n]*")
         if not told[err] then
             told[err] = true
             MT.Notice("|cffff6060something went wrong drawing the " .. what .. "|r (please send this to MilkMan): " .. err)

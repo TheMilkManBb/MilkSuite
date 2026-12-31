@@ -10,6 +10,12 @@ Versions before 1.4.0 were not kept.
 
 - **Price Check: the crafting box fits.** It now takes the width of the panel it sits in, so the
   money on the right is no longer cut off, and its text is a size smaller.
+- **MilkTable 0.2.5: names on games with no realm name.** Your game gives no realm name and signs
+  messages "Name Something", so MilkTable didn't know your own party invite was yours (it invited
+  you to your own table) and whispered to names ending in "-". It now knows you either way, and
+  never adds a dangling "-".
+- **MilkTable: more in `/table debug`.** Every move (yours and the computer's), errors while drawing
+  the board (with where they happened), and whether the board's animation timer is running.
 
 ## 2.5.17
 
